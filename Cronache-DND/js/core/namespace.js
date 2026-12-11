@@ -56,6 +56,7 @@
     Media: existing.Media || {},
     AI: existing.AI || {},
     UI: existing.UI || {},
+    Net: existing.Net || {},
     Events: existing.Events || Events
   };
 })(window);

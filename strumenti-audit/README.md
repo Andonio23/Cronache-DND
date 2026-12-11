@@ -22,7 +22,7 @@ Dopo l'aggiunta della Mappa Tattica il progetto non è più una copia 1:1 del fi
 
 Senza argomenti (`python strumenti-audit/audit_progetto.py` dalla radice del repository) usa `../Cronache-DND` e scrive i report in `strumenti-audit/report/`. Su Windows lo script si rilancia da solo in modalità UTF-8 di Python e avvia ESLint tramite node.
 
-Esegue `verifica.py` e i punti 2, 3, 4 e 5 sul solo progetto. Il punto 4 comprende anche le simulazioni della mappa (`runtime_mappa.py`), della Fase 1 (`runtime_fase1.py`) e della Fase 2 (`runtime_fase2.py`: regie, Vista Master/Giocatori con PIN, editor mappa, nebbia di guerra, Schermo del Master, Suggeritore e Gobbo) e della barra laterale ridimensionabile (`runtime_aside.py`). Il comando scrive `report/audit-progetto.json`, `report/mappa.json`, `report/fase1.json`, `report/fase2.json`, `report/aside.json` e gli screenshot in `report/screenshot-mappa/`, `report/screenshot-fase1/`, `report/screenshot-fase2/` e `report/screenshot-aside/`. Il codice di uscita è 0 se tutti i controlli danno 0 errori.
+Esegue `verifica.py` e i punti 2, 3, 4 e 5 sul solo progetto. Il punto 4 comprende anche le simulazioni della mappa (`runtime_mappa.py`), della Fase 1 (`runtime_fase1.py`) e della Fase 2 (`runtime_fase2.py`: regie, Vista Master/Giocatori con PIN, editor mappa, nebbia di guerra, Schermo del Master, Suggeritore e Gobbo) della barra laterale ridimensionabile (`runtime_aside.py`) e della Fase 3 multigiocatore (`runtime_fase3.py`: tre contesti Chromium isolati collegati da un trasporto iniettato, senza rete). Il comando scrive `report/audit-progetto.json`, `report/mappa.json`, `report/fase1.json`, `report/fase2.json`, `report/aside.json`, `report/fase3.json` e gli screenshot in `report/screenshot-mappa/`, `report/screenshot-fase1/`, `report/screenshot-fase2/` e `report/screenshot-aside/`. Il codice di uscita è 0 se tutti i controlli danno 0 errori.
 
 Gli script si possono eseguire anche da soli. Con `-` al posto dell'originale si prova solo il progetto:
 
@@ -30,6 +30,7 @@ Gli script si possono eseguire anche da soli. Con `-` al posto dell'originale si
     python runtime_fase1.py ../Cronache-DND/index.html fase1.json screenshot
     python runtime_fase2.py ../Cronache-DND/index.html fase2.json screenshot
     python runtime_aside.py ../Cronache-DND/index.html aside.json screenshot
+    python runtime_fase3.py ../Cronache-DND/index.html fase3.json screenshot
     python runtime_test.py ../Cronache-DND/index.html - avvio.json
     python runtime_play.py ../Cronache-DND/index.html - partita.json
     python dom_check.py ../Cronache-DND -

@@ -3,7 +3,7 @@
 Repository: `Cronache-DND/` (l'app) + `strumenti-audit/` (verifiche automatiche).
 
 ## 1. Namespace unico
-- Tutto il codice pubblica su **un solo oggetto globale**: `window.Cronache` (layer `Core`, `Data`, `Engine`, `AI`, `Media`, `UI`).
+- Tutto il codice pubblica su **un solo oggetto globale**: `window.Cronache` (layer `Core`, `Data`, `Engine`, `AI`, `Media`, `UI`, `Net`).
 - La comunicazione tra moduli passa da **`Cronache.Events`** (`on` / `emit`), mai da nuovi globali o `EventTarget` paralleli.
 - Lo **stato condiviso** (`game`, `roster`, `providers`, `busy`, …) è esposto solo tramite **getter/setter** sul namespace: mai copiarlo per valore, mai destrutturarlo in modo da "congelarlo".
 - Nuovi script: caricati in `index.html` nell'ordine giusto (ogni accesso al namespace durante il caricamento deve puntare a proprietà già definite da uno script precedente).
@@ -14,6 +14,11 @@ Repository: `Cronache-DND/` (l'app) + `strumenti-audit/` (verifiche automatiche)
 - **ZERO** percorsi assoluti `/…` in `src`, `href`, `url()` o template JS: solo percorsi relativi.
 - Nessun attributo inline `on*="…"` e nessuno script inline (la CSP lo vieta).
 - `fetch()` solo verso API remote dei provider (o AI locale su `localhost`/`127.0.0.1`), mai verso file locali.
+- Librerie di terzi **copiate** in `Cronache-DND/vendor/` (con la licenza), mai da CDN. Unica: PeerJS, che definisce
+  `window.Peer` (unica eccezione al namespace unico; si usa solo da `js/net/transport.js`). Gli audit sul namespace
+  saltano `vendor/`.
+- La CSP si allarga solo per il signaling di PeerJS (`wss://0.peerjs.com https://0.peerjs.com` in `connect-src`);
+  `script-src` resta `'self' file:`.
 
 ## 3. Estetica "Grimorio a lume di candela"
 - Font: **Cinzel** (titoli), **Cormorant Garamond** (narrazione), **Figtree** (interfaccia).
@@ -24,7 +29,16 @@ Repository: `Cronache-DND/` (l'app) + `strumenti-audit/` (verifiche automatiche)
   larghezze in px alla colonna destra; ciò che sta in `<aside>` deve reggere da 300px a 75vw, la chat da 320px
   (le media query sul viewport non bastano). Sotto gli 860px la barra è un cassetto e non si ridimensiona.
 
-## 4. Pipeline a checkpoint (obbligatoria)
+## 4. Multigiocatore (`js/net/`)
+- Il party è `Core.game.pl` con `Core.game.cur`: **non** duplicarlo. La proprietà di un PG è in `ownerPeerId` / `ownerName`.
+- Lo stato della stanza è `Core.lobby` (`role`: `solo` | `host` | `client` | `display`): vale per il dispositivo, non si salva.
+- Il Master (`host`) è l'unica fonte di verità: ogni richiesta dei dispositivi va validata sull'Host.
+- Un trasporto ha sempre l'interfaccia `open({code, id, isHost, onMessage, onDown, onStatus}) → {kind, send, close}`;
+  i test ne iniettano uno con `Cronache.Net.setTransport` (nessuna rete reale). GitHub Pages è solo hosting statico.
+- Una partita ricevuta dal Master ha `game.remote` e non va mai salvata nell'archivio del dispositivo.
+- Nei test headless non usare `page.wait_for_function` con una stringa: la CSP vieta `eval`.
+
+## 5. Pipeline a checkpoint (obbligatoria)
 Dopo **OGNI** checkpoint, dalla root del repository:
 
     python Cronache-DND/verifica.py

@@ -2528,3 +2528,82 @@ body[data-rg]:not([data-rg="ai_full"]) .solo-ia {
 .mtk:has(.mtpf) .cd {
   margin-left: auto;
 }
+
+/* ================= Lobby & Schermo Tavolo (Fase 3) ================= */
+.lobbyd {
+    width: min(620px, 96vw);
+}
+.lobbyd .box > h3 {
+    margin-top: 0;
+}
+.lobbyd .box > .pri,
+.lobbyd .box > .row {
+    margin-top: 8px;
+}
+.lbstat {
+    display: block;
+    color: var(--acc);
+}
+.lbcode {
+    font: 700 30px var(--cin);
+    letter-spacing: 0.08em;
+    text-align: center;
+    color: var(--gold2);
+    margin: 6px 0 10px;
+    user-select: all;
+}
+.lbl {
+    margin-bottom: 6px;
+}
+.lbl input {
+    flex: 1 1 200px;
+    min-width: 0;
+}
+.lbpeers {
+    list-style: none;
+    margin: 0 0 10px;
+    padding: 0;
+    display: grid;
+    gap: 6px;
+}
+.lbpeers li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 6px 10px;
+    background: var(--panel);
+}
+.lbpeers select {
+    width: auto;
+    flex: 0 1 190px;
+    margin: 0;
+}
+.lbpeers button {
+    margin: 0;
+}
+.lbn {
+    flex: 1 1 140px;
+    min-width: 0;
+}
+.lbn b,
+.lbn small {
+    display: block;
+}
+.lbb {
+    font-size: calc(var(--fs) - 2px);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 1px 8px;
+    color: var(--mute);
+}
+.lbb.ok {
+    color: var(--ok);
+    border-color: var(--ok);
+}
+.lbb.off {
+    color: var(--bad);
+    border-color: var(--bad);
+}

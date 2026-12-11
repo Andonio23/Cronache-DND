@@ -581,6 +581,7 @@ async function createCampaign() {
       const copy = clone(character);
       copy.src = character.id;
       copy.id = '';
+      copy.ownerPeerId = copy.ownerName = '';
       return Core.cleanCharacter(copy);
     });
   if (!list.length) return;

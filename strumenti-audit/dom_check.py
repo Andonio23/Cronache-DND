@@ -21,7 +21,7 @@ class P(HTMLParser):
             if k.startswith('on'): s.handlers.append((t, k, v))
 p = P(); p.feed(html)
 
-scripts = re.findall(r'<script[^>]*src="([^"]+)"', html)
+scripts = [s for s in re.findall(r'<script[^>]*src="([^"]+)"', html) if not s.startswith('vendor/')]
 js = {s: open(os.path.join(proj, s), encoding='utf-8').read() for s in scripts}
 alljs = '\n'.join(js.values())
 

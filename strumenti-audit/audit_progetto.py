@@ -9,7 +9,8 @@ Riesegue tutti gli altri controlli sul solo progetto:
      simulazione della Mappa Tattica (runtime_mappa.py), della Fase 1 (runtime_fase1.py:
      inventario, riposi, compendio, memoria a lungo termine, AI locale, voce) e della Fase 2 (runtime_fase2.py:
      4 regie, Vista Master/Giocatori con PIN, editor mappa, nebbia di guerra, Schermo del Master,
-     Suggeritore e Gobbo) e della barra laterale ridimensionabile (runtime_aside.py), con 0 errori in console
+     Suggeritore e Gobbo) e della barra laterale ridimensionabile (runtime_aside.py) e della Fase 3
+     (runtime_fase3.py: multigiocatore su tre contesti isolati, senza rete), con 0 errori in console
   5. portabilità (portability.js) e analisi come script classici (acorn)
 uso: python audit_progetto.py [<cartella Cronache-DND> [<cartella output report>]]
    (senza argomenti: ../Cronache-DND accanto a questa cartella e report in strumenti-audit/report)
@@ -91,7 +92,7 @@ def point3():
             used_anim.update(names[:1])
     errs += ['@keyframes non definita: ' + a for a in sorted(used_anim - frames)]
     defined = set(re.findall(r'(--[\w-]+)\s*:', css_nc))
-    js_all = '\n'.join(open(os.path.join(PROJ, s), encoding='utf-8').read() for s in scripts)
+    js_all = '\n'.join(open(os.path.join(PROJ, s), encoding='utf-8').read() for s in scripts if not s.startswith('vendor/'))
     defined |= set(re.findall(r"setProperty\(\s*['\"](--[\w-]+)", js_all))
     used = set(re.findall(r'var\(\s*(--[\w-]+)\s*[,)]', css_nc + index + js_all))
     errs += ['variabile CSS non definita: ' + v for v in sorted(used - defined)]
@@ -132,6 +133,10 @@ def point4():
     py('runtime_aside.py', os.path.join(PROJ, 'index.html'), as_out, os.path.join(OUTDIR, 'screenshot-aside'), check=False)
     asd = json.load(open(as_out, encoding='utf-8')) if os.path.exists(as_out) else {'controlli': [], 'errori': ['runtime_aside.py non ha prodotto risultati']}
     errs += ['barra laterale: ' + e for e in asd['errori']]
+    f3_out = os.path.join(WORK, 'fase3.json')
+    py('runtime_fase3.py', os.path.join(PROJ, 'index.html'), f3_out, os.path.join(OUTDIR, 'screenshot-fase3'), check=False)
+    f3 = json.load(open(f3_out, encoding='utf-8')) if os.path.exists(f3_out) else {'controlli': [], 'errori': ['runtime_fase3.py non ha prodotto risultati']}
+    errs += ['fase 3: ' + e for e in f3['errori']]
     add('4', [
         f"Chromium headless via file://: {sum(f in local_loaded for f in expected)}/{len(expected)} file CSS/JS caricati, window.Cronache con i livelli {rt['project']['has_namespace']}",
         f"{len(rt['project']['states'])} stati dell'interfaccia percorsi senza errori",
@@ -140,7 +145,9 @@ def point4():
         f"Fase 1 (inventario, riposi, compendio, memoria a lungo termine, AI locale, Smart Buffering della voce): {sum(c['ok'] for c in f1['controlli'])}/{len(f1['controlli'])} controlli superati",
         f"Fase 2 (regie ai_full/human_master/hybrid_copilot/hybrid_director, Vista Master/Giocatori con PIN, editor mappa, nebbia di guerra, Schermo del Master): {sum(c['ok'] for c in f2['controlli'])}/{len(f2['controlli'])} controlli superati",
         f"Barra laterale ridimensionabile (maniglia, limiti, doppio clic, pulsante, tastiera, mappa che si adatta, persistenza, mobile): {sum(c['ok'] for c in asd['controlli'])}/{len(asd['controlli'])} controlli superati",
+        f"Fase 3 (lobby a tre ruoli, tre contesti isolati con trasporto iniettato, BroadcastChannel, adattatore PeerJS, CSP): {sum(c['ok'] for c in f3['controlli'])}/{len(f3['controlli'])} controlli superati",
     ], errs)
+    json.dump(f3, open(os.path.join(OUTDIR, 'fase3.json'), 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
     json.dump(asd, open(os.path.join(OUTDIR, 'aside.json'), 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
     json.dump(f2, open(os.path.join(OUTDIR, 'fase2.json'), 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
     json.dump(f1, open(os.path.join(OUTDIR, 'fase1.json'), 'w', encoding='utf-8'), indent=1, ensure_ascii=False)

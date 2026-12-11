@@ -7,8 +7,8 @@ const acorn = require('acorn'), walk = require('acorn-walk');
 const { bodyOf, patternNames } = require('./jsdecl');
 const dir = process.argv[2];
 const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
-const scripts = [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map(m => m[1]);
-const LAYERS = ['Core', 'Data', 'Engine', 'Media', 'AI', 'UI'];
+const scripts = [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map(m => m[1]).filter(s => !s.startsWith('vendor/'));
+const LAYERS = ['Core', 'Data', 'Engine', 'Media', 'AI', 'UI', 'Net'];
 const issues = [], mutableKeys = new Set(), info = [];
 const parsed = scripts.map(rel => ({ rel, code: fs.readFileSync(path.join(dir, rel), 'utf8') })).map(x => ({ ...x, ast: acorn.parse(x.code, { ecmaVersion: 'latest', sourceType: 'script', locations: true }) }));
 for (const { rel, ast } of parsed) {

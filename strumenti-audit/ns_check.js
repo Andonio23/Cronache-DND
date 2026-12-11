@@ -3,10 +3,10 @@
 const fs = require('fs'), path = require('path');
 const acorn = require('acorn'), walk = require('acorn-walk');
 const { bodyOf, patternNames } = require('./jsdecl');
-const LAYERS = ['Core', 'Data', 'Engine', 'Media', 'AI', 'UI', 'Events'];
+const LAYERS = ['Core', 'Data', 'Engine', 'Media', 'AI', 'UI', 'Net', 'Events'];
 const projDir = process.argv[2];
 const html = fs.readFileSync(path.join(projDir, 'index.html'), 'utf8');
-const scripts = [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map(m => m[1]).filter(s => !/^https?:|^\/\//.test(s));
+const scripts = [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map(m => m[1]).filter(s => !/^https?:|^\/\/|^vendor\//.test(s));
 
 const layerOf = node => {
   // Core | C.Core | window.Cronache.Core | Cronache.Core

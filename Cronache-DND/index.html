@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' https://generativelanguage.googleapis.com https://api.elevenlabs.io https://api.groq.com https://openrouter.ai https://api.mistral.ai http://localhost:* http://127.0.0.1:*; manifest-src data:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' https://generativelanguage.googleapis.com https://api.elevenlabs.io https://api.groq.com https://openrouter.ai https://api.mistral.ai wss://0.peerjs.com https://0.peerjs.com http://localhost:* http://127.0.0.1:*; manifest-src data:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0c0f12">
 <meta name="color-scheme" content="dark">
@@ -31,6 +31,7 @@
     <button id="npg">Crea personaggio</button>
     <button id="npgai">✨ Crea con IA</button>
     <button class="imp">Importa</button>
+    <button id="lobbyb">🕯 Lobby &amp; Schermo Tavolo</button>
     <button id="sethome">Impostazioni</button>
    </div>
    <p id="herr" role="alert" class="errt"></p>
@@ -53,7 +54,7 @@
 
 <div id="play">
 <main>
- <div class="top"><button id="cmenu" aria-label="Campagne">☰</button><h2 id="ttl"></h2><span id="st"></span><button id="cbb" hidden>Scontro</button><span class="bw"><button id="bpl" type="button" aria-label="Avvia la musica d'atmosfera" title="Avvia la musica d'atmosfera">▶</button><button id="bardo" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="bpop"><span aria-hidden="true">🎵</span><span class="bl">Atmosfera</span><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></button></span><span class="vw" id="vw"><button id="vtg" type="button" aria-pressed="true" aria-label="Narrazione vocale attiva: tocca per disattivarla" title="Narrazione vocale attiva: tocca per disattivarla"><span class="vi" aria-hidden="true">🔊</span><span class="bl">Voce ON</span><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></button><button id="vpp" type="button" aria-label="Metti in pausa la narrazione" title="Metti in pausa la narrazione" disabled>⏸</button><button id="vsk" type="button" aria-label="Salta la frase corrente" title="Salta la frase corrente" disabled>⏭</button></span><button id="mapb" type="button" hidden aria-label="Mappa tattica" title="Mappa tattica"><span aria-hidden="true">🗺</span><span class="bl">Mappa</span><i class="bd" id="mapbd" hidden>!</i></button><button id="mvb" class="solo-umano" type="button" aria-pressed="true" title="Passa alla Vista Giocatori (per condividere lo schermo)"><span aria-hidden="true">👁</span><span class="bl">Vista Master</span></button><button id="setb">Impostazioni</button><button id="sbt">Scheda</button></div>
+ <div class="top"><button id="cmenu" aria-label="Campagne">☰</button><h2 id="ttl"></h2><span id="st"></span><button id="cbb" hidden>Scontro</button><span class="bw"><button id="bpl" type="button" aria-label="Avvia la musica d'atmosfera" title="Avvia la musica d'atmosfera">▶</button><button id="bardo" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="bpop"><span aria-hidden="true">🎵</span><span class="bl">Atmosfera</span><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></button></span><span class="vw" id="vw"><button id="vtg" type="button" aria-pressed="true" aria-label="Narrazione vocale attiva: tocca per disattivarla" title="Narrazione vocale attiva: tocca per disattivarla"><span class="vi" aria-hidden="true">🔊</span><span class="bl">Voce ON</span><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></button><button id="vpp" type="button" aria-label="Metti in pausa la narrazione" title="Metti in pausa la narrazione" disabled>⏸</button><button id="vsk" type="button" aria-label="Salta la frase corrente" title="Salta la frase corrente" disabled>⏭</button></span><button id="mapb" type="button" hidden aria-label="Mappa tattica" title="Mappa tattica"><span aria-hidden="true">🗺</span><span class="bl">Mappa</span><i class="bd" id="mapbd" hidden>!</i></button><button id="mvb" class="solo-umano" type="button" aria-pressed="true" title="Passa alla Vista Giocatori (per condividere lo schermo)"><span aria-hidden="true">👁</span><span class="bl">Vista Master</span></button><button id="lobbyt" type="button" aria-label="Lobby e Schermo Tavolo" title="Lobby e Schermo Tavolo"><span aria-hidden="true">🕯</span><span class="bl"></span></button><button id="setb">Impostazioni</button><button id="sbt">Scheda</button></div>
  <div id="log" aria-live="polite"></div>
  <div id="err" role="alert"></div>
  <div id="req" hidden></div>
@@ -205,6 +206,26 @@
  <small id="cmpn" role="status" aria-live="polite"></small>
  <div id="cmpl" class="cpl"></div>
 </dialog>
+<dialog id="lobbyd" class="lobbyd" aria-labelledby="lbt">
+ <div class="cph"><h2 id="lbt">Lobby &amp; Schermo Tavolo</h2><button type="button" id="lbx" aria-label="Chiudi la lobby">✕</button></div>
+ <small id="lbstat" class="lbstat" role="status"></small>
+ <p id="lberr" class="errt" role="alert"></p>
+ <div id="lbjoin">
+  <section class="box">
+   <h3>Ospita la stanza (Master)</h3>
+   <small id="lbhosth"></small>
+   <button type="button" id="lbhostb" class="pri">Apri la stanza</button>
+  </section>
+  <section class="box">
+   <h3>Entra in una stanza</h3>
+   <label for="lbcode">Codice stanza</label><input id="lbcode" maxlength="20" autocomplete="off" spellcheck="false" placeholder="CRONACHE-AB3K">
+   <label for="lbname">Il tuo nome</label><input id="lbname" maxlength="40" autocomplete="nickname">
+   <div class="row"><button type="button" id="lbplay" class="pri">Entra come Giocatore</button><button type="button" id="lbtv">Collega come Schermo Tavolo / TV</button></div>
+   <small>Lo Schermo Tavolo (TV, secondo monitor, tablet) non ha un personaggio e non serve il nome.</small>
+  </section>
+ </div>
+ <div id="lbroom" hidden></div>
+</dialog>
 <script src="js/core/namespace.js"></script>
 <script src="data/dnd-rules.js"></script>
 <script src="data/prompts.js"></script>
@@ -232,6 +253,10 @@
 <script src="js/ui/render-map.js"></script>
 <script src="js/ui/master-panel.js"></script>
 <script src="js/engine/tag-parser.js"></script>
+<script src="vendor/peerjs.min.js"></script>
+<script src="js/net/transport.js"></script>
+<script src="js/net/lobby.js"></script>
+<script src="js/ui/lobby-ui.js"></script>
 <script src="js/ui/app.js"></script>
 </body>
 </html>

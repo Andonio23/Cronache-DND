@@ -11,17 +11,27 @@
    ===================================================================================== */
 (function (C) {
 'use strict';
-const { AI, Core, Data, Engine, UI } = C;
+const { AI, Core, Data, Engine, Events, UI } = C;
 const { ABILITIES, ALIGNMENTS, ARMORS, BACKGROUNDS, CAMPAIGN_TYPES, CLASSES, CONDITIONS, DEFAULT_PROVIDERS, OLD_DEFAULT_MODELS, RACES, REGIA_MODES, SKILLS, SKILL_BY_ID } = Data;
 const { clampInt, clampNum, clampStr, clone, emitState, isNumeric, isValidId, newId, normText, store } = Core;
 
 
 /* ================= modello dati ================= */
+/* identificativo di un dispositivo nella lobby: lungo e casuale, non si indovina */
+const isDeviceId = value => typeof value === 'string' && /^[a-z0-9]{12,32}$/.test(value);
+/* stato della lobby multigiocatore (js/net/lobby.js): vale per questo dispositivo e non entra nei salvataggi.
+   role: 'solo' (nessuna stanza) | 'host' (Master) | 'client' (Giocatore) | 'display' (Schermo Tavolo) */
+const newLobby = () => ({ role: 'solo', roomCode: '', status: '', note: '', error: '', name: '', ready: false, title: '', peers: [], pgs: [] });
+const lobby = newLobby();
+const resetLobby = () => Object.assign(lobby, newLobby());
 const blankCharacter = () => ({
   id: '',
   src: '',
   nome: '',
   giocatore: '',
+  /* multigiocatore: dispositivo della lobby che controlla questo personaggio (vuoto = libero) */
+  ownerPeerId: '',
+  ownerName: '',
   razza: '',
   razzaAlt: '',
   lignaggio: '',
@@ -142,6 +152,8 @@ function cleanCharacter(character) {
   const result = blankCharacter();
   result.id = isValidId(character.id) ? character.id : '';
   result.src = isValidId(character.src) ? character.src : '';
+  result.ownerPeerId = isDeviceId(character.ownerPeerId) ? character.ownerPeerId : '';
+  result.ownerName = clampStr(character.ownerName, 40);
   SHORT_FIELDS.forEach(key => (result[key] = clampStr(character[key], 80)));
   LONG_FIELDS.forEach(key => (result[key] = clampStr(character[key], 4000)));
   result.razza = Object.hasOwn(RACES, character.razza) || character.razza === 'Altra' ? character.razza : '';
@@ -665,6 +677,7 @@ async function boot() {
   UI.applyUI();
   UI.currentView = 'home';
   UI.route();
+  Events.emit('booted');
   try {
     if (game.started || roster.length) navigator.storage?.persist?.();
   } catch (entry) {}
@@ -704,7 +717,9 @@ const normalizeModelList = value =>
 let saveTimer;
 function saveData() {
   clearTimeout(saveTimer);
-  if (game.started) {
+  /* game.remote: copia della partita ricevuta dal Master (js/net/sync.js), non va mai nell'archivio di questo dispositivo */
+  if (game.remote) Events.emit('localEdit');
+  else if (game.started) {
     if (!game.id) game.id = newId();
     campaignIndex = [campaignMeta(game), ...campaignIndex.filter(meta => meta.id !== game.id)];
     Core.CronacheDB.put('camps', game.id, game);
@@ -746,6 +761,9 @@ try {
 
 /* ----- esportazione nel namespace ----- */
 Object.assign(Core, {
+  isDeviceId,
+  lobby,
+  resetLobby,
   blankCharacter,
   SHORT_FIELDS,
   LONG_FIELDS,
