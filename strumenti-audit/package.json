@@ -1,0 +1,12 @@
+{
+  "name": "cronache-audit",
+  "private": true,
+  "description": "Strumenti di audit di Cronache-DND rispetto all'HTML singolo originale",
+  "dependencies": {
+    "acorn": "^8.19.0",
+    "acorn-walk": "^8.3.5",
+    "css-tree": "^3.2.1",
+    "eslint": "^9.39.5",
+    "globals": "^17.15.0"
+  }
+}

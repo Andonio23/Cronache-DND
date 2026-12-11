@@ -1,0 +1,30 @@
+# Strumenti di audit
+
+Rieseguono i 5 controlli descritti in `Cronache-DND/AUDIT.md`.
+
+Preparazione (una volta sola, in questa cartella):
+
+    npm install
+    pip install playwright
+    python -m playwright install chromium
+
+Esecuzione:
+
+    python audit_cronache.py ../Cronache-DND percorso/di/cronache.html report
+
+Stampa gli errori per punto e scrive `report/audit.json`. Il codice di uscita è 0 se tutti i controlli danno 0 errori.
+
+## Audit senza il file originale (dopo nuove funzioni)
+
+Dopo l'aggiunta della Mappa Tattica il progetto non è più una copia 1:1 del file unico, quindi il punto 1 di `audit_cronache.py` segnala, come previsto, le nuove dichiarazioni, il nuovo markup e le nuove regole CSS. Per verificare il progetto così com'è:
+
+    python audit_progetto.py ../Cronache-DND report
+
+Esegue `verifica.py` e i punti 2, 3, 4 e 5 sul solo progetto. Il punto 4 comprende anche la simulazione della mappa (`runtime_mappa.py`). Il comando scrive `report/audit-progetto.json`, `report/mappa.json` e gli screenshot in `report/screenshot-mappa/`. Il codice di uscita è 0 se tutti i controlli danno 0 errori.
+
+Gli script si possono eseguire anche da soli. Con `-` al posto dell'originale si prova solo il progetto:
+
+    python runtime_mappa.py ../Cronache-DND/index.html mappa.json screenshot
+    python runtime_test.py ../Cronache-DND/index.html - avvio.json
+    python runtime_play.py ../Cronache-DND/index.html - partita.json
+    python dom_check.py ../Cronache-DND -

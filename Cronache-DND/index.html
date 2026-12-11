@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' https://generativelanguage.googleapis.com https://api.elevenlabs.io https://api.groq.com https://openrouter.ai https://api.mistral.ai http://localhost:11434; manifest-src data:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0c0f12">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cronache">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Cronache: giocare a D&amp;D 5e con un Narratore IA, direttamente nel browser.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cronache</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:wght@500;600&family=Figtree:wght@400;600&display=swap">
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/layout.css">
+<link rel="stylesheet" href="css/components.css">
+</head>
+<body data-v="boot">
+<section id="home"><div class="wrap">
+ <div class="hero">
+  <div>
+   <h1>Cronache</h1>
+   <p class="lead">Una campagna di Dungeons &amp; Dragons narrata dall'IA, con le vostre schede, i vostri dadi e scelte che lasciano il segno.</p>
+   <svg class="orn" viewBox="0 0 320 24" role="presentation" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12H112"/><path d="M112 12C122 12 124 5 132 5C138 5 140 10 136 12C133 13.5 130 11 132 9"/><path d="M312 12H208"/><path d="M208 12C198 12 196 5 188 5C182 5 180 10 184 12C187 13.5 190 11 188 9"/><path d="M146 12L160 5L174 12L160 19Z" fill="currentColor" fill-opacity=".16"/><path d="M155 12L160 9L165 12L160 15Z" fill="currentColor" stroke="none"/><circle cx="141" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="179" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="96" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="224" cy="12" r="1.4" fill="currentColor" stroke="none"/></g></svg>
+   <div class="cta">
+    <button class="pri" id="cont" hidden></button>
+    <button class="pri" id="n1">Nuova campagna</button>
+    <button id="npg">Crea personaggio</button>
+    <button id="npgai">✨ Crea con IA</button>
+    <button class="imp">Importa</button>
+    <button id="sethome">Impostazioni</button>
+   </div>
+   <p id="herr" role="alert" class="errt"></p>
+   <small id="hinfo"></small>
+   <details class="bdet"><summary>🎵 Atmosfera sonora</summary><div class="ba" id="bhome"></div></details>
+  </div>
+  <svg class="d20" viewBox="0 0 200 200" role="img" aria-label="Dado a venti facce"><defs><radialGradient id="d20g" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#d9a441" stop-opacity=".22"/><stop offset=".7" stop-color="#d9a441" stop-opacity=".05"/><stop offset="1" stop-color="#d9a441" stop-opacity="0"/></radialGradient></defs><circle class="halo" cx="100" cy="100" r="104" fill="url(#d20g)"/><path pathLength="1" d="M100 10L178 55L178 145L100 190L22 145L22 55Z M100 52L152 140L48 140Z M100 52L100 10 M100 52L22 55 M100 52L178 55 M152 140L178 55 M152 140L178 145 M152 140L100 190 M48 140L22 55 M48 140L22 145 M48 140L100 190"/><text x="100" y="124" text-anchor="middle">20</text></svg>
+ </div>
+ <div class="lists">
+  <section><h3>Le tue campagne</h3><div id="hcamps" class="lst"></div></section>
+  <section><h3>I tuoi personaggi</h3><div id="hpgs" class="lst"></div></section>
+ </div>
+ <ul class="feat">
+  <li><h3>Schede complete</h3><p>Caratteristiche, abilità, attacchi, incantesimi ed equipaggiamento: il Narratore conosce ogni dettaglio dei vostri personaggi.</p></li>
+  <li><h3>Dadi secondo le regole</h3><p>Modificatori, vantaggio, critici e tiri dei nemici li calcola il programma. Il Narratore racconta soltanto l'esito.</p></li>
+  <li><h3>Tutto viaggia con te</h3><p>Esporta una campagna, un personaggio o un backup completo e importalo su un altro dispositivo.</p></li>
+ </ul>
+ <p class="foot">Funziona solo sul tuo dispositivo. Le chiavi API restano nel browser e non entrano mai nei file esportati. Regole: D&amp;D 5ª edizione (2014).</p>
+</div></section>
+
+<div id="play">
+<main>
+ <div class="top"><button id="cmenu" aria-label="Campagne">☰</button><h2 id="ttl"></h2><span id="st"></span><button id="cbb" hidden>Scontro</button><span class="bw"><button id="bpl" type="button" aria-label="Avvia la musica d'atmosfera" title="Avvia la musica d'atmosfera">▶</button><button id="bardo" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="bpop"><span aria-hidden="true">🎵</span><span class="bl">Atmosfera</span><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></button></span><span class="vw" id="vw"><button id="vtg" type="button" aria-pressed="true" aria-label="Narrazione vocale attiva: tocca per disattivarla" title="Narrazione vocale attiva: tocca per disattivarla"><span class="vi" aria-hidden="true">🔊</span><span class="bl">Voce ON</span><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></button><button id="vpp" type="button" aria-label="Metti in pausa la narrazione" title="Metti in pausa la narrazione" disabled>⏸</button><button id="vsk" type="button" aria-label="Salta la frase corrente" title="Salta la frase corrente" disabled>⏭</button></span><button id="mapb" type="button" hidden aria-label="Mappa tattica" title="Mappa tattica"><span aria-hidden="true">🗺</span><span class="bl">Mappa</span><i class="bd" id="mapbd" hidden>!</i></button><button id="setb">Impostazioni</button><button id="sbt">Scheda</button></div>
+ <div id="log" aria-live="polite"></div>
+ <div id="err" role="alert"></div>
+ <div id="req" hidden></div>
+ <div class="bar">
+  <div id="cbn" hidden></div>
+  <div id="who" class="row" hidden></div>
+  <div id="qs" hidden></div>
+  <div class="cmp"><textarea id="in" rows="1" maxlength="2000" placeholder="Cosa fai?" aria-label="Il tuo messaggio al Narratore"></textarea><button id="go" class="pri">Invia</button></div>
+  <div class="aux"><button id="flush" hidden></button><button id="opt" class="lnk">✦ Dammi 3 opzioni</button><button id="rg" class="lnk">↻ Rigenera risposta</button><small class="kb">Invio per inviare · Maiusc+Invio per andare a capo</small></div>
+ </div>
+</main>
+<aside aria-label="Scheda, dadi, quaderno e mappa">
+ <div class="tabs" role="tablist"><button data-t="a" aria-selected="true">Scheda</button><button data-t="b" aria-selected="false">Dadi</button><button data-t="q" aria-selected="false">Quaderno</button><button data-t="m" aria-selected="false">Mappa<i class="bd" id="mtbd" hidden>!</i></button><button id="sbx" aria-label="Chiudi">✕</button></div>
+ <div class="pan" data-p="a" id="mini"></div>
+ <div class="pan" data-p="b" hidden>
+  <h3>Tiro libero</h3>
+  <small>Per i tiri che decidi tu. Il risultato resta nel registro e il Narratore lo vede al messaggio successivo.</small>
+  <select id="frk"></select>
+  <div class="row"><select id="fradv" style="flex:1"><option value="0">Normale</option><option value="1">Vantaggio</option><option value="-1">Svantaggio</option></select><button id="frgo" class="pri">Tira</button></div>
+  <h3>Dadi</h3><div class="row" id="dice"></div>
+  <div class="row"><input id="ff" placeholder="Formula, es. 2d6+3" maxlength="40" style="flex:1"><button id="ffgo">Tira</button></div>
+ </div>
+ <div class="pan" data-p="q" hidden id="qpan"></div>
+ <div class="pan mpan" data-p="m" hidden id="mpan">
+  <div id="mempty" class="mempty">
+   <h3>Mappa tattica</h3>
+   <small>Nessuna mappa attiva. Il Narratore la crea all'inizio di ogni scontro; in esplorazione chiedigliela (ad esempio «mostrami la mappa della stanza») oppure creane una qui. Ogni quadretto misura 1,5 m.</small>
+   <div class="fg mnf"><label class="f"><span>Ambientazione</span><select id="mntema"></select></label><label class="f"><span>Larghezza</span><input id="mnw" type="number" min="4" max="40" value="12" inputmode="numeric"></label><label class="f"><span>Altezza</span><input id="mnh" type="number" min="4" max="40" value="10" inputmode="numeric"></label></div>
+   <button id="mnew" class="pri">Crea mappa</button>
+  </div>
+  <div id="mmain" class="mmain" hidden>
+   <div class="mtb" role="toolbar" aria-label="Strumenti della mappa">
+    <span class="mseg" role="group" aria-label="Strumento"><button data-mtool="move" aria-pressed="true" title="Sposta le pedine e scorri la mappa"><span aria-hidden="true">✋</span><span class="ml">Sposta</span></button><button data-mtool="linea" aria-pressed="false" title="Misura in linea retta (linea larga 1,5 m)"><span aria-hidden="true">📏</span><span class="ml">Linea</span></button><button data-mtool="sfera" aria-pressed="false" title="Area a sfera o raggio"><span aria-hidden="true">◯</span><span class="ml">Sfera</span></button><button data-mtool="cono" aria-pressed="false" title="Area a cono"><span aria-hidden="true">◸</span><span class="ml">Cono</span></button><button data-mtool="disegna" aria-pressed="false" title="Disegna o togli ostacoli"><span aria-hidden="true">✎</span><span class="ml">Ostacoli</span></button></span>
+    <span class="mzm"><button id="mzo" type="button" aria-label="Riduci lo zoom" title="Riduci lo zoom">−</button><button id="mzi" type="button" aria-label="Aumenta lo zoom" title="Aumenta lo zoom">+</button><button id="mctr" type="button" title="Mostra tutta la mappa">Centra</button><button id="mexp" type="button" aria-pressed="false" aria-label="Espandi la mappa" title="Espandi la mappa">⤢</button></span>
+   </div>
+   <div id="mpaint" class="row mpaint" hidden><small>Elemento da disegnare</small><select id="mptype" aria-label="Elemento da disegnare"></select></div>
+   <div id="mbox" class="mbox"><canvas id="mcv" tabindex="0" role="application" aria-roledescription="mappa tattica" aria-label="Mappa tattica a griglia. Frecce: sposta la pedina selezionata o scorri; più e meno: zoom; C: centra." aria-describedby="mstat"></canvas></div>
+   <small id="mstat" class="mstat" role="status" aria-live="polite"></small>
+   <div class="mleg" aria-hidden="true"><span class="mlg mlg-pg">Personaggi</span><span class="mlg mlg-al">Alleati</span><span class="mlg mlg-ne">Nemici</span><span class="mlg mlg-mv">Movimento</span><span class="mlg mlg-da">Scatto</span><span class="mlg mlg-ar">Area</span></div>
+   <h3>Pedine</h3>
+   <div id="mtoks" class="mtoks"></div>
+   <div class="row madd"><input id="mtnew" maxlength="40" placeholder="Nome della nuova pedina" aria-label="Nome della nuova pedina"><select id="mtfz" aria-label="Fazione della nuova pedina"><option value="nemico">Nemico</option><option value="alleato">Alleato</option><option value="pg">Personaggio</option></select><button id="mtadd" type="button">+ Pedina</button></div>
+   <button id="mpgs" type="button" class="lnk">+ Metti sulla mappa tutti i personaggi</button>
+   <details class="mopt"><summary>Ambientazione e griglia</summary>
+    <div class="fg mnf"><label class="f"><span>Ambientazione</span><select id="mtheme"></select></label><label class="f"><span>Larghezza</span><input id="mw" type="number" min="4" max="40" inputmode="numeric"></label><label class="f"><span>Altezza</span><input id="mh" type="number" min="4" max="40" inputmode="numeric"></label><label class="f mdg"><span>Diagonali</span><select id="mdiag"><option value="0">1,5 m ciascuna (Manuale del Giocatore)</option><option value="1">1,5 m e 3 m alternate (Guida del DM)</option></select></label></div>
+    <div class="row"><button id="mapply" type="button">Applica</button><button id="mdel" type="button" class="lnk">Elimina la mappa</button></div>
+   </details>
+  </div>
+ </div>
+</aside>
+</div>
+
+<section id="ed">
+ <div class="edh"><button id="edback">← Indietro</button><h2 id="edt"></h2><small id="eds"></small><button id="edroster" hidden>Salva nei tuoi personaggi</button></div>
+ <div class="edstat" id="edstat" role="status"></div>
+ <div class="etabs" role="tablist" id="etabs"></div>
+ <div id="edb"></div>
+</section>
+
+<nav id="camps" aria-label="Campagne"><div class="ch"><span>Campagne</span><button id="cclose" aria-label="Chiudi">✕</button></div><button id="cnew" class="pri">+ Nuova campagna</button><button id="back">← Landing page</button><div id="clist" style="display:grid;gap:6px"></div></nav>
+<div id="scrim"></div>
+<div id="tray" aria-hidden="true"></div>
+<div id="toasts" aria-live="polite"></div>
+<input type="file" id="imp" accept=".json,application/json" hidden>
+<input type="file" id="bfile" accept="audio/*,.mp3,.ogg,.oga,.wav,.m4a" hidden>
+<div id="bpop" class="bpop" role="dialog" aria-label="Atmosfera sonora" hidden><h4>Atmosfera sonora</h4><div class="ba"></div><h4 class="vh">Voce del Narratore</h4><div class="vo-panel" data-vopanel></div></div>
+
+<dialog id="set">
+ <h2 style="font:600 26px var(--serif);margin:0 0 6px">Impostazioni</h2>
+ <p id="setmsg" style="color:var(--acc);margin:0 0 6px"></p>
+ <div class="pan" style="padding:0;overflow:visible">
+  <h3>Aspetto</h3>
+  <label><small>Testo dell'interfaccia <b id="v1" style="color:var(--acc)"></b></small><input type="range" min="11" max="20" step="1" data-u="fs"></label>
+  <label><small>Testo del Narratore <b id="v2" style="color:var(--acc)"></b></small><input type="range" min="14" max="30" step="1" data-u="ns"></label>
+  <label><small>Densità degli spazi <b id="v3" style="color:var(--acc)"></b></small><input type="range" min="0.6" max="1.4" step="0.05" data-u="d"></label>
+  <label><small>Animazione dei dadi <b id="v4" style="color:var(--acc)"></b></small><input type="range" min="0.6" max="2.5" step="0.1" data-u="dz"></label>
+  <label class="ck"><input type="checkbox" id="dtap"><span>Il risultato del dado resta sullo schermo finché non tocchi</span></label>
+  <div class="row"><button data-pre="c">Compatto</button><button data-pre="s">Standard</button><button data-pre="g">Ampio</button></div>
+  <h3>Atmosfera sonora</h3>
+  <div class="ba" id="bset"></div>
+  <small>Musica ed effetti sono sintetizzati dal browser, senza file né connessione. Le preferenze restano su questo dispositivo e la musica parte sempre in pausa.</small>
+  <h3>Voce del Narratore</h3>
+  <div class="vo-panel" data-vopanel></div>
+  <h3>Salvataggi</h3>
+  <div class="row"><button id="exp">Esporta campagna</button><button id="bak">Backup completo</button><button class="imp">Importa file</button></div>
+  <small>Importa accetta campagne, personaggi e backup completi. Nessun file contiene le chiavi API.</small>
+  <small id="dbinfo"></small>
+  <h3>Provider IA</h3>
+  <div class="warn" role="note"><b>Come vengono conservate le chiavi API</b>
+   <span>Restano soltanto in questo browser (archivio locale, in chiaro) e vengono inviate unicamente al provider a cui servono. Non entrano mai nei file di salvataggio. Chi usa questo dispositivo o questo profilo del browser, o un'estensione con accesso al sito, può leggerle: non inserirle su computer condivisi o pubblici e usa chiavi dedicate, con limiti di spesa dove il provider li offre.</span>
+   <label class="ck"><input type="checkbox" id="ack"><span>Ho capito e voglio tenere le chiavi su questo dispositivo</span></label></div>
+  <small>Se uno è esaurito o in errore, passa al successivo. Le chiavi restano solo in questo browser. Chiavi gratuite: <a href="https://aistudio.google.com" target="_blank" rel="noopener" style="color:var(--acc)">aistudio.google.com</a>, <a href="https://console.groq.com" target="_blank" rel="noopener" style="color:var(--acc)">console.groq.com</a>, <a href="https://openrouter.ai" target="_blank" rel="noopener" style="color:var(--acc)">openrouter.ai</a>, <a href="https://console.mistral.ai" target="_blank" rel="noopener" style="color:var(--acc)">console.mistral.ai</a>. Più modelli separati da virgola fanno da riserva: se il primo non esiste più si passa al successivo. Un provider che risponde 429 o 503 resta in pausa per 60 secondi.</small>
+  <div id="prov" style="display:grid;gap:8px"></div>
+  <h3>Sposta le chiavi tra dispositivi</h3>
+  <small>Crea un file cifrato (AES-256-GCM, chiave derivata dalla passphrase con PBKDF2) con le chiavi dei provider IA e quella di ElevenLabs per la voce e aprilo sull'altro dispositivo con la stessa passphrase. Il file non contiene nulla in chiaro. Se dimentichi la passphrase non si può recuperare: in tal caso reinserisci le chiavi a mano.</small>
+  <input type="password" id="kp1" autocomplete="new-password" maxlength="200" placeholder="Passphrase (almeno 8 caratteri)" aria-label="Passphrase">
+  <input type="password" id="kp2" autocomplete="new-password" maxlength="200" placeholder="Ripeti la passphrase (solo per esportare)" aria-label="Ripeti la passphrase">
+  <div class="row"><button id="kexp">Esporta le chiavi</button><button id="kimp">Importa le chiavi</button><input type="file" id="kfile" accept=".json,application/json" hidden></div>
+  <small id="kmsg" role="status"></small>
+  <button id="nokey">Dimentica tutte le chiavi</button>
+  <button id="sx" class="pri">Chiudi</button>
+ </div>
+</dialog>
+
+<dialog id="dlg">
+ <h2 style="font:600 26px var(--serif);margin:0">Nuova campagna</h2>
+ <small>Viene aggiunta alla lista delle tue campagne.</small>
+ <label>Categoria</label><select id="cat"></select>
+ <label>Tipo di campagna</label><select id="tipo"></select><small id="tipod"></small>
+ <label>Personaggi (tocca per scegliere; l'ordine è l'ordine dei turni)</label>
+ <div id="picks" style="display:grid;gap:6px;margin-top:6px"></div>
+ <div class="row" style="margin-top:8px"><button type="button" data-aiq>✨ Crea un personaggio con IA</button></div>
+ <div id="pkwarn" class="pkwarn" role="status" hidden></div>
+ <label>Note su ambientazione e tono (facoltative)</label><textarea id="amb" rows="2" maxlength="400" placeholder="Es. villaggio isolato nella nebbia, tono cupo ma non disperato"></textarea>
+ <p id="dlgerr" class="errt"></p>
+ <div class="row" style="margin-top:10px"><button id="mk" class="pri">Crea campagna</button><button id="cx">Annulla</button></div>
+</dialog>
+<dialog id="aid">
+ <h2 style="font:600 26px var(--serif);margin:0">Crea un personaggio con l'IA</h2>
+ <small>Lascia su "Scelta dell'IA" ciò che vuoi far decidere a lei. Il risultato è una scheda completa: caratteristiche, abilità, armi, equipaggiamento, incantesimi, privilegi e storia.</small>
+ <label for="aic">Idea del personaggio (facoltativa)</label><textarea id="aic" rows="2" maxlength="300" placeholder="Es. ladro mezzelfo elegante e sarcastico, ex borseggiatore"></textarea>
+ <div class="fg" style="margin-top:8px"><label class="f"><span>Razza</span><select id="air"></select></label><label class="f"><span>Classe</span><select id="aik"></select></label><label class="f"><span>Livello</span><input id="ail" type="number" min="1" max="20" value="1" inputmode="numeric"></label><label class="f"><span>Nome (facoltativo)</span><input id="ain" maxlength="60"></label></div>
+ <p id="aist" class="aist" role="status"></p><p id="aierr" class="errt"></p>
+ <div class="row" style="margin-top:10px"><button id="aigo" class="pri">Crea personaggio</button><button id="aicx">Annulla</button></div>
+</dialog>
+<script src="js/core/namespace.js"></script>
+<script src="data/dnd-rules.js"></script>
+<script src="data/prompts.js"></script>
+<script src="data/providers.js"></script>
+<script src="js/core/utils.js"></script>
+<script src="js/engine/rules.js"></script>
+<script src="js/core/db.js"></script>
+<script src="js/core/state.js"></script>
+<script src="js/engine/dice.js"></script>
+<script src="js/engine/combat.js"></script>
+<script src="js/engine/map.js"></script>
+<script src="js/media/audio.js"></script>
+<script src="js/media/voice.js"></script>
+<script src="js/ai/client.js"></script>
+<script src="js/ai/prompts.js"></script>
+<script src="js/ai/assistants.js"></script>
+<script src="js/ui/render-sheet.js"></script>
+<script src="js/ui/render-chat.js"></script>
+<script src="js/ui/render-map.js"></script>
+<script src="js/engine/tag-parser.js"></script>
+<script src="js/ui/app.js"></script>
+</body>
+</html>

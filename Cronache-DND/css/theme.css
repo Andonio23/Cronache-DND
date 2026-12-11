@@ -1,0 +1,141 @@
+/* =====================================================================================
+   CRONACHE — theme.css
+   Variabili :root, reset globale, font, grana SVG, vignettatura, bagliore a lume di candela,
+   barre di scorrimento e palette del grimorio. Estratto verbatim dal blocco <style> originale.
+   Ordine di caricamento in index.html: theme.css → layout.css → components.css
+   (l'ordine conta: le regole con pari specificità sono state distribuite per preservare la cascata).
+   ===================================================================================== */
+
+:root {
+  --fs: 14px;
+  --ns: 19px;
+  --d: 0.9;
+  --bg: #0c0f12;
+  --panel: #15191e;
+  --panel2: #0f1317;
+  --line: #2b2a27;
+  --ink: #e8e5db;
+  --mute: #98998f;
+  --acc: #d9a441;
+  --bad: #c9604f;
+  --ok: #5fa38a;
+  --serif: "Cormorant Garamond", Georgia, serif;
+  --sans: "Figtree", system-ui, sans-serif;
+  color-scheme: dark;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+body {
+  background:
+    radial-gradient(900px 520px at 80% -6%, #2a1f12, transparent 65%) fixed,
+    radial-gradient(760px 460px at 4% 108%, #d9a44118, transparent 70%) fixed,
+    var(--bg);
+  color: var(--ink);
+  font: var(--fs)/1.5 var(--sans);
+}
+small {
+  color: var(--mute);
+  font-size: calc(var(--fs) - 1.5px);
+  display: block;
+}
+[hidden] {
+  display: none !important;
+}
+.lead {
+  font-size: calc(var(--fs) + 4px);
+  max-width: 36ch;
+  color: #cfd0c6;
+  margin: 0 0 24px;
+}
+/* ================= tema grimorio: taverna a lume di candela ================= */
+:root {
+  --cin: "Cinzel", "Cormorant Garamond", Georgia, serif;
+  --gold2: #f0cf86;
+  --gold3: #9c6f22;
+  --crim: #8c342b;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.03'/%3E%3C/svg%3E");
+}
+html::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(620px 420px at 6% 104%, #d9a44118, transparent 70%),
+    radial-gradient(520px 360px at 96% 100%, #d9a4410f, transparent 70%);
+  animation: flick 7s ease-in-out infinite;
+}
+@keyframes flick {
+  0%,
+  100% {
+    opacity: 0.85;
+  }
+  22% {
+    opacity: 1;
+  }
+  41% {
+    opacity: 0.72;
+  }
+  63% {
+    opacity: 0.98;
+  }
+  82% {
+    opacity: 0.8;
+  }
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background-image: var(--grain);
+  background-size: 220px 220px;
+}
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  box-shadow: inset 0 0 90px #000000aa;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #8a6a2c #0f1317;
+}
+@supports not (scrollbar-color: auto) {
+    ::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f1317;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: linear-gradient(180deg, #9a7632, #6e531f);
+      border-radius: 8px;
+      border: 2px solid #0f1317;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #b48a38;
+    }
+}
+.lead {
+  margin-bottom: 18px;
+}
+.orn {
+  display: block;
+  width: min(320px, 80%);
+  height: auto;
+  margin: 0 0 22px;
+  color: var(--acc);
+  opacity: 0.9;
+}

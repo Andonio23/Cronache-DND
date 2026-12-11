@@ -1,0 +1,111 @@
+/* =====================================================================================
+   CRONACHE — js/core/utils.js
+   Utilità generali
+   Selettori DOM, escape HTML, archivio preferenze (localStorage con ripiego in memoria),
+   clamp, normalizzazione testo, id, clone, percorsi di oggetti e notifica di cambio stato
+   (Events.emit("state")).
+   Il codice è quello dell'originale, riga per riga; cambiano solo i riferimenti ad altri moduli
+   (nome → Layer.nome) e l'import iniziale dei dati statici. Il corpo non è indentato di proposito.
+   ===================================================================================== */
+(function (C) {
+'use strict';
+const { Core, Events } = C;
+
+
+/* ================= utilità ================= */
+const $ = selector => document.querySelector(selector),
+  $$ = selector => [...document.querySelectorAll(selector)];
+const escapeHtml = value =>
+  String(value ?? '').replace(
+    /[&<>"']/g,
+    char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]
+  );
+let storageFailed = false;
+const memoryStore = {};
+const store = {
+  get(key) {
+    try {
+      return localStorage.getItem(key);
+    } catch (err) {
+      return memoryStore[key] ?? null;
+    }
+  },
+  set(key, value) {
+    try {
+      localStorage.setItem(key, value);
+    } catch (err) {
+      memoryStore[key] = value;
+      storageFailed = true;
+    }
+  },
+  del(key) {
+    try {
+      localStorage.removeItem(key);
+    } catch (err) {}
+    delete memoryStore[key];
+  }
+};
+const isNumeric = value =>
+  value !== '' && value !== null && value !== undefined && typeof value !== 'boolean' && Number.isFinite(+value);
+const clampNum = (value, fallback, min, max) => Math.min(max, Math.max(min, isNumeric(value) ? +value : fallback)),
+  clampInt = (value, fallback, min, max) => Math.round(clampNum(value, fallback, min, max)),
+  clampStr = (value, maxLen) => (typeof value === 'string' ? value.slice(0, maxLen) : '');
+const normText = value =>
+  String(value ?? '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+const signed = value => (value < 0 ? '−' : '+') + Math.abs(value),
+  signedSpaced = value => (value < 0 ? '- ' : '+ ') + Math.abs(value);
+const wait = delayMs => new Promise(resolve => setTimeout(resolve, delayMs)),
+  prefersReducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const isValidId = value => typeof value === 'string' && /^[a-z0-9]{3,24}$/.test(value),
+  newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const clone = value => JSON.parse(JSON.stringify(value));
+/* bus di eventi interno: avvisa i moduli (audio, voce) quando lo stato della partita cambia, al posto del polling */
+const emitState = () => {
+  Events.emit('state');
+};
+
+const getPath = (obj, path) => path.split('.').reduce((acc, key) => (acc == null ? acc : acc[key]), obj);
+const setPath = (obj, path, value) => {
+  const parts = path.split('.'),
+    lastKey = parts.pop(),
+    target = parts.reduce((acc, key) => acc[key], obj);
+  target[lastKey] = value;
+};
+
+/* ----- esportazione nel namespace ----- */
+Object.assign(Core, {
+  $,
+  $$,
+  escapeHtml,
+  memoryStore,
+  store,
+  isNumeric,
+  clampNum,
+  clampInt,
+  clampStr,
+  normText,
+  signed,
+  signedSpaced,
+  wait,
+  prefersReducedMotion,
+  isValidId,
+  newId,
+  clone,
+  emitState,
+  getPath,
+  setPath
+});
+Object.defineProperty(Core, 'storageFailed', {
+  get: () => storageFailed,
+  set: value => {
+    storageFailed = value;
+  },
+  enumerable: true,
+  configurable: true
+});
+})(window.Cronache);

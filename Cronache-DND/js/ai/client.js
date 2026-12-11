@@ -1,0 +1,424 @@
+/* =====================================================================================
+   CRONACHE — js/ai/client.js
+   Client dei provider IA
+   Chiamate ai provider (Gemini, API compatibili OpenAI), lettura dello streaming SSE, errori
+   HTTP 429/503, pausa e fallback tra modelli e provider, modalità JSON nativa, elenco dei
+   modelli.
+   Il codice è quello dell'originale, riga per riga; cambiano solo i riferimenti ad altri moduli
+   (nome → Layer.nome) e l'import iniziale dei dati statici. Il corpo non è indentato di proposito.
+   ===================================================================================== */
+(function (C) {
+'use strict';
+const { AI, Core, Data } = C;
+const { LIGHT_MODEL_RE } = Data;
+const { $ } = Core;
+
+async function throwHttpError(response) {
+  let detail = '';
+  try {
+    const j = await response.json();
+    detail = (Array.isArray(j) ? j[0] : j)?.error?.message || '';
+  } catch (httpError2) {}
+  const httpError = new Error(response.status + (detail ? ': ' + detail.slice(0, 160) : ''));
+  httpError.status = response.status;
+  throw httpError;
+}
+/* COOLDOWN e DEAD sono per singolo modello: chiave "Provider|modello" */
+const COOLDOWN = {},
+  DEAD = new Set(),
+  COOLDOWN_MS = 60000;
+const modelKey = (provider, model) => provider.name + '|' + model,
+  providerModels = provider =>
+    String(provider.model || '')
+      .split(',')
+      .map(part => part.trim())
+      .filter(Boolean);
+/* un provider è in pausa solo se tutti i suoi modelli utilizzabili lo sono */
+const providerPaused = (provider, now) => {
+  const list = providerModels(provider).filter(model => !DEAD.has(modelKey(provider, model)));
+  return list.length > 0 && list.every(item => COOLDOWN[modelKey(provider, item)] > now);
+};
+function clearProviderState(name) {
+  const pre = name + '|';
+  Object.keys(COOLDOWN).forEach(key => {
+    if (key === name || key.startsWith(pre)) delete COOLDOWN[key];
+  });
+  [...DEAD].forEach(key => {
+    if (key.startsWith(pre)) DEAD.delete(key);
+  });
+}
+/* toglie il ragionamento interno dei modelli "pensanti"; con open=true nasconde anche un <think> non ancora chiuso */
+const stripThinking = (text, open) => {
+  text = text.replace(/<think>[\s\S]*?<\/think>/gi, '');
+  if (open) {
+    const i = text.search(/<think>/i);
+    if (i >= 0) text = text.slice(0, i);
+  } else text = text.replace(/<\/?think>/gi, '');
+  return open ? text : text.trim();
+};
+async function readSSE(res, onData, tick) {
+  if (!res.body) {
+    const all = await res.text();
+    all.split('\n').forEach(line => {
+      line = line.trim();
+      if (line.startsWith('data:')) {
+        const payload = line.slice(5).trim();
+        if (payload && payload !== '[DONE]') onData(payload);
+      }
+    });
+    return;
+  }
+  const reader = res.body.getReader(),
+    dec = new TextDecoder();
+  let buf = '';
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      tick();
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i).replace(/\r$/, '');
+        buf = buf.slice(i + 1);
+        if (!line.startsWith('data:')) continue;
+        const payload = line.slice(5).trim();
+        if (!payload) continue;
+        if (payload === '[DONE]') return;
+        onData(payload);
+      }
+    }
+    const line = buf.trim();
+    if (line.startsWith('data:')) {
+      const payload = line.slice(5).trim();
+      if (payload && payload !== '[DONE]') onData(payload);
+    }
+  } finally {
+    try {
+      reader.releaseLock();
+    } catch (err) {}
+  }
+}
+/* OpenRouter chiede di identificare l'app chiamante */
+function openRouterHeaders(provider, headers) {
+  if (/openrouter\.ai/i.test(provider.url || '')) {
+    headers['HTTP-Referer'] =
+      location.origin && location.origin !== 'null' ? location.origin : 'https://cronache.local';
+    headers['X-Title'] = 'Cronache';
+  }
+  return headers;
+}
+const REASON_ERR =
+  'il modello ha consumato il turno nel ragionamento senza scrivere risposta (passo al modello di riserva; se succede spesso metti per primo un modello non-reasoning)';
+/* modelli che hanno rifiutato l'output JSON nativo: per loro si usa subito il testo libero con estrazione via regex */
+const NO_JSON_MODE = new Set();
+async function callModelOnce(provider, model, sys, msgs, opts) {
+  const ctl = new AbortController();
+  let timer,
+    out = '',
+    thought = false;
+  const arm = delayMs => {
+    clearTimeout(timer);
+    timer = setTimeout(() => ctl.abort(), delayMs);
+  };
+  const onUser = () => ctl.abort();
+  if (opts.signal) {
+    if (opts.signal.aborted) onUser();
+    else opts.signal.addEventListener('abort', onUser, { once: true });
+  }
+  arm(45000);
+  try {
+    let response;
+    if (provider.type === 'gemini')
+      response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(provider.key)}`,
+        {
+          method: 'POST',
+          signal: ctl.signal,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: sys }] },
+            contents: msgs.map(npc => ({
+              role: npc.role === 'assistant' ? 'model' : 'user',
+              parts: [{ text: npc.content }]
+            })),
+            generationConfig: {
+              temperature: opts.temperature,
+              ...(opts.json ? { responseMimeType: 'application/json' } : {})
+            }
+          })
+        }
+      );
+    else {
+      const headers = { 'Content-Type': 'application/json' };
+      if (provider.key) headers.Authorization = 'Bearer ' + provider.key;
+      openRouterHeaders(provider, headers);
+      response = await fetch(provider.url + '/chat/completions', {
+        method: 'POST',
+        signal: ctl.signal,
+        headers: headers,
+        body: JSON.stringify({
+          model,
+          temperature: opts.temperature,
+          stream: true,
+          ...(opts.json ? { response_format: { type: 'json_object' } } : {}),
+          messages: [{ role: 'system', content: sys }, ...msgs]
+        })
+      });
+    }
+    if (!response.ok) await throwHttpError(response);
+    arm(40000);
+    await readSSE(
+      response,
+      data => {
+        let j;
+        try {
+          j = JSON.parse(data);
+        } catch (err) {
+          return;
+        }
+        if (j.error) {
+          const err = new Error(
+            (j.error.code || '') + ': ' + String(j.error.message || 'errore del provider').slice(0, 160)
+          );
+          err.status = +j.error.code || +j.error.status || 0;
+          throw err;
+        }
+        let timeoutErr = '';
+        if (provider.type === 'gemini') {
+          const parts = j.candidates?.[0]?.content?.parts || [];
+          if (parts.some(part => part.thought)) {
+            thought = true;
+            arm(40000);
+          }
+          timeoutErr = parts.map(part => (part.thought ? '' : part.text || '')).join('');
+        } else {
+          const delta =
+            j.choices?.[0]?.delta ||
+            {}; /* i modelli reasoning (es. gpt-oss su Groq) mandano il pensiero in delta.reasoning: non è narrazione, ma tiene viva la connessione */
+          if (delta.reasoning || delta.reasoning_content) {
+            thought = true;
+            arm(40000);
+          }
+          timeoutErr = typeof delta.content === 'string' ? delta.content : '';
+        }
+        if (timeoutErr) {
+          out += timeoutErr;
+          opts.onDelta && opts.onDelta(out);
+        }
+      },
+      () => arm(40000)
+    );
+  } catch (err) {
+    if (ctl.signal.aborted && !opts.signal?.aborted) {
+      const timeoutErr = new Error('nessuna risposta per troppo tempo');
+      timeoutErr.status = 0;
+      throw timeoutErr;
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+    ctl.abort();
+    opts.signal && opts.signal.removeEventListener('abort', onUser);
+  }
+  const raw = out;
+  out = stripThinking(out);
+  if (!out) throw new Error(thought || /<think>/i.test(raw) ? REASON_ERR : 'risposta vuota');
+  return out;
+}
+/* con o.json chiede l'output JSON nativo (Gemini: responseMimeType; OpenAI-compatibili: response_format); se il modello lo rifiuta (400/422) ripete la richiesta in testo libero */
+async function callModel(provider, model, sys, msgs, opts) {
+  const key = modelKey(provider, model);
+  if (opts.json && !NO_JSON_MODE.has(key)) {
+    try {
+      return await callModelOnce(provider, model, sys, msgs, opts);
+    } catch (err) {
+      if (
+        opts.signal?.aborted ||
+        !(err.status === 400 || err.status === 422) ||
+        /api key|credential|permission/i.test(err.message || '')
+      )
+        throw err;
+      NO_JSON_MODE.add(key);
+    }
+  }
+  return callModelOnce(provider, model, sys, msgs, { ...opts, json: false });
+}
+async function askAI(sys, msgs, opts = {}) {
+  let active = Core.providers.filter(provider => provider.on && (provider.key || provider.local));
+  if (!active.length) throw new Error('Nessun provider attivo: apri Impostazioni e inserisci almeno una chiave.');
+  if (opts.background) active = [...active.filter(provider => provider.bg), ...active.filter(provider => !provider.bg)];
+  const now = Date.now(),
+    okP = active.filter(provider => !providerPaused(provider, now));
+  if (!okP.length) {
+    const stopErr = Math.ceil(
+      (Math.min(
+        ...active.flatMap(provider =>
+          providerModels(provider).map(model => COOLDOWN[modelKey(provider, model)] || Infinity)
+        )
+      ) -
+        now) /
+        1000
+    );
+    throw new Error(
+      `Tutti i modelli dei provider attivi sono in pausa per il limite di richieste: riprova tra ${stopErr} secondi.`
+    );
+  }
+  const errs = [];
+  for (const provider of okP) {
+    let models = providerModels(provider);
+    if (opts.background)
+      models = [
+        ...models.filter(model => LIGHT_MODEL_RE.test(model)),
+        ...models.filter(model => !LIGHT_MODEL_RE.test(model))
+      ];
+    const live = models.filter(model => !DEAD.has(modelKey(provider, model)));
+    if (!live.length) {
+      errs.push(`${provider.name} (nessun modello disponibile: controlla i nomi)`);
+      continue;
+    }
+    const avail = live.filter(model => !(COOLDOWN[modelKey(provider, model)] > Date.now()));
+    for (const model of avail) {
+      opts.onReset && opts.onReset();
+      try {
+        const text = await callModel(provider, model, sys, msgs, {
+          signal: opts.signal,
+          onDelta: opts.onDelta,
+          temperature: opts.temperature ?? 0.85,
+          json: !!opts.json
+        });
+        if (!opts.background) $('#st').textContent = `Risposta da ${provider.name}`;
+        return text;
+      } catch (err) {
+        if (opts.signal?.aborted) {
+          const stopErr = new Error('Generazione interrotta.');
+          stopErr.stopped = true;
+          throw stopErr;
+        }
+        const httpStatus = err.status || 0,
+          msg = err.message === 'Failed to fetch' ? 'connessione bloccata dal browser o dalla rete' : err.message;
+        /* limite sul singolo modello: pausa solo per lui e si prova subito il modello di riserva dello stesso provider */
+        if (httpStatus === 429 || httpStatus === 503) {
+          COOLDOWN[modelKey(provider, model)] = Date.now() + COOLDOWN_MS;
+          errs.push(`${provider.name} · ${model} (${httpStatus}: limite raggiunto, modello in pausa per 60 secondi)`);
+          continue;
+        }
+        if (
+          httpStatus === 404 ||
+          (httpStatus === 400 && /model|not found|decommission|does not exist|no endpoints|not supported/i.test(msg))
+        ) {
+          DEAD.add(modelKey(provider, model));
+          errs.push(`${provider.name} · ${model} (modello non disponibile, passo al successivo)`);
+          continue;
+        }
+        /* solo autenticazione o credito chiudono il provider: con un'altra chiave non cambierebbe nulla tra i modelli */
+        if (httpStatus === 401 || httpStatus === 402 || httpStatus === 403) {
+          errs.push(
+            `${provider.name} (${httpStatus}: ${httpStatus === 402 ? 'credito esaurito' : 'chiave non valida o senza permessi'})`
+          );
+          break;
+        }
+        errs.push(`${provider.name} · ${model} (${msg})`);
+        continue;
+      }
+    }
+  }
+  const paused = active.flatMap(provider =>
+    providerModels(provider)
+      .filter(model => COOLDOWN[modelKey(provider, model)] > Date.now())
+      .map(model => provider.name + ' · ' + model)
+  );
+  throw new Error(
+    'Nessun provider ha risposto: ' +
+      errs.join('; ') +
+      (paused.length ? `. In pausa: ${paused.join(', ')}` : '') +
+      '. Controlla chiavi, nomi dei modelli o limiti giornalieri.'
+  );
+}
+/* interroga l'API ufficiale del provider per l'elenco dei modelli reali */
+async function listModels(provider) {
+  const ctl = new AbortController(),
+    timer = setTimeout(() => ctl.abort(), 20000);
+  const getJson = async (url, headers) => {
+    const response = await fetch(url, { headers: headers || {}, signal: ctl.signal });
+    if (!response.ok) await throwHttpError(response);
+    return response.json();
+  };
+  try {
+    if (provider.type === 'gemini') {
+      if (!provider.key) throw new Error('inserisci prima la chiave API');
+      const out = [];
+      let tok = '';
+      do {
+        const j = await getJson(
+          `https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000&key=${encodeURIComponent(provider.key)}${tok ? '&pageToken=' + encodeURIComponent(tok) : ''}`
+        );
+        (j.models || []).forEach(model => {
+          if ((model.supportedGenerationMethods || []).includes('generateContent') && model.name)
+            out.push(String(model.name).replace(/^models\//, ''));
+        });
+        tok = j.nextPageToken || '';
+      } while (tok && out.length < 3000);
+      return { list: [...new Set(out)].sort() };
+    }
+    if (provider.local) {
+      const j = await getJson(String(provider.url).replace(/\/v1\/?$/, '') + '/api/tags');
+      return {
+        list: (j.models || [])
+          .map(model => model.name || model.model)
+          .filter(Boolean)
+          .sort()
+      };
+    }
+    const isOR = /openrouter\.ai/i.test(provider.url);
+    if (!provider.key && !isOR) throw new Error('inserisci prima la chiave API');
+    const headers = {};
+    if (provider.key) headers.Authorization = 'Bearer ' + provider.key;
+    openRouterHeaders(provider, headers);
+    const j = await getJson(provider.url + '/models', headers);
+    let list = (Array.isArray(j.data) ? j.data : Array.isArray(j) ? j : [])
+      .filter(
+        model =>
+          model &&
+          model.id &&
+          model.active !== false &&
+          model.capabilities?.completion_chat !== false &&
+          !/embed|whisper|tts|moderation|guard|transcri|ocr/i.test(model.id)
+      )
+      .map(model => String(model.id));
+    list = [...new Set(list)];
+    if (isOR) {
+      const free = model => model === 'openrouter/free' || /:free$/.test(model);
+      list.sort((left, right) => free(right) - free(left) || left.localeCompare(right));
+      return { list: list, free };
+    }
+    return { list: list.sort() };
+  } catch (err) {
+    if (ctl.signal.aborted) throw new Error('nessuna risposta dal provider');
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/* ----- esportazione nel namespace ----- */
+Object.assign(AI, {
+  throwHttpError,
+  COOLDOWN,
+  DEAD,
+  COOLDOWN_MS,
+  modelKey,
+  providerModels,
+  providerPaused,
+  clearProviderState,
+  stripThinking,
+  readSSE,
+  openRouterHeaders,
+  REASON_ERR,
+  NO_JSON_MODE,
+  callModelOnce,
+  callModel,
+  askAI,
+  listModels
+});
+})(window.Cronache);
