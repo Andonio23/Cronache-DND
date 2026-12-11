@@ -1,5 +1,27 @@
-# output dei controlli automatici
-strumenti-audit/report/
+# dipendenze degli strumenti di audit: si ricreano con "npm install" in strumenti-audit/
+node_modules/
+
 # file di lavoro locali
+prompt.txt
 log-notte.txt
+*.log
+
+# output dei controlli automatici (report, screenshot) e file temporanei
+strumenti-audit/report/
 __pycache__/
+*.py[cod]
+*.tmp
+*.bak
+
+# segreti e impostazioni personali
+.env
+.env.*
+.claude/settings.local.json
+
+# sistema operativo ed editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
