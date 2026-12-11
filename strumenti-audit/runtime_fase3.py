@@ -4,7 +4,12 @@ Tre contesti Chromium ISOLATI (Master, Giocatore, Schermo Tavolo) collegati da u
 iniettato dal test con la stessa interfaccia di quelli veri (BroadcastChannel non collega contesti diversi);
 tutto ciò che viaggia viene registrato, così si può controllare che cosa riceve ogni dispositivo.
 Verifica: lobby (codice stanza, link, ruoli, reclamo e assegnazione dei PG, Pronto, riconnessione,
-heartbeat), trasporto BroadcastChannel tra schede e adattatore PeerJS (con un Peer finto), CSP.
+heartbeat), trasporto BroadcastChannel tra schede e adattatore PeerJS (con un Peer finto), CSP; isolamento
+reale (note del Master, mostri sotto la nebbia e loro PF assenti da messaggi, stato JS, DOM e archivi dei
+dispositivi); viste di Giocatore e Schermo Tavolo (anche senza mappa e su telefono); sync nei due versi
+(chat, dadi, pedina, scheda, narrazione, iniziativa, nebbia), regia IA, scontro a turni, permessi,
+ricarica e chiusura della stanza.
+Uno scenario alla volta: FASE3_ONLY=statico,lobby,sync,ia,turni,schede,peerjs (AUDIT_VERBOSE=1 elenca i controlli).
 Nessun errore in console.
 uso: python -I runtime_fase3.py <index_progetto.html> <out.json> [cartella_screenshot]
 """
@@ -486,6 +491,13 @@ async def sync_checks(run, browser, bridge):
     ctxs, host, play, tv, code, ready = await table(run, browser, bridge)
     run.check('Giocatore e Schermo Tavolo ricevono la partita dal Master', ready)
     if not ready: return
+    seats = await host.evaluate("Cronache.Core.lobby.peers.map(p => [p.role, p.name, p.online]).sort()")
+    run.check('il Master vede un Giocatore e uno Schermo Tavolo nella stanza',
+              seats == [['client', 'Sam', True], ['display', 'Schermo Tavolo', True]], seats)
+    owners = await host.evaluate("Cronache.Core.game.pl.map(p => p.ownerName)")
+    run.check('il personaggio è assegnato al Giocatore; lo Schermo Tavolo entra senza crearne uno',
+              owners == ['', 'Sam'] and await host.evaluate("Cronache.Core.game.pl.length === 2")
+              and await tv.evaluate("Cronache.Core.game.you === -1 && !document.querySelector('#lobbyd').open"), owners)
 
     # ---------------- isolamento reale
     host_all = await everything(host)
@@ -576,23 +588,36 @@ async def sync_checks(run, browser, bridge):
     run.check('durante lo scontro il Giocatore non può riposare', await host.evaluate("Cronache.Core.game.pl[1].pf === 22"),
               await host.evaluate("Cronache.Core.game.pl[1].pf"))
 
+    # ---------------- tiri liberi del Giocatore
+    await click(play, '[data-t="b"]')
+    await click(play, '#frgo')
+    run.check('tiro libero del Giocatore: lo esegue il Master', await until(host, "Cronache.Core.game.log.some(e => /^Borin · Prova di .*tiro libero/.test(e.t))", 9000))
+    await click(play, '#dice [data-d="20"]')
+    run.check('dado singolo del Giocatore', await until(tv, "document.querySelector('#log').textContent.includes('Borin · d20 (tiro libero)')", 9000))
+    await play.fill('#ff', '2d6+1')
+    await click(play, '#ffgo')
+    run.check('formula libera del Giocatore', await until(tv, "document.querySelector('#log').textContent.includes('Borin · 2d6+1 (tiro libero)')", 9000))
+    await click(play, '[data-t="a"]')
+
     # ---------------- il Master guida la scena
     await click(host, '[data-t="g"]')
     await host.fill('#gnar', 'Un soffio gelido spegne mezza torcia.')
     await click(host, '#gpub')
     for name, page in (('Giocatore', play), ('Schermo Tavolo', tv)):
         run.check(f'la narrazione del Master arriva subito a {name}', await until(page, "document.querySelector('#log').textContent.includes('soffio gelido')", 4000))
-    await host.evaluate("Cronache.UI.nextTurn()")
+    await click(host, '#ginext')
     run.check('turno di un mostro nascosto: il tavolo non ne vede il nome',
               await until(tv, "!document.querySelector('#trk li.on') && /Master/.test(document.querySelector('#trk').textContent) && !document.body.innerHTML.includes('Orco')"))
-    await host.evaluate("Cronache.UI.nextTurn()")
+    await click(host, '#ginext')
     for name, page in (('Giocatore', play), ('Schermo Tavolo', tv)):
         run.check(f'il turno d’iniziativa avanza su {name}', await until(page, "document.querySelector('#trk li.on b')?.textContent === 'Goblin'"))
-    await host.evaluate("Cronache.Engine.mapFogAll(Cronache.Core.game.map, false); Cronache.Core.save(); Cronache.UI.renderMap()")
+    await click(host, '[data-t="m"]')
+    await click(host, '[data-mtool="nebbia"]')
+    await click(host, '#mfogclr')
     for name, page in (('Giocatore', play), ('Schermo Tavolo', tv)):
         run.check(f'nebbia rivelata: {name} vede ora la pedina, senza i suoi PF',
                   await until(page, "(() => { const t = Cronache.Core.game.map.tk.find(t => t.id === 'orco-nascosto'); return t && t.pf === null && !Cronache.Core.game.map.fog; })()"))
-    await host.evaluate("Cronache.Engine.mapFogAll(Cronache.Core.game.map, true); Cronache.Core.save()")
+    await click(host, '#mfogall')
     run.check('nebbia richiusa: i mostri spariscono di nuovo, i PG restano',
               await until(tv, "Cronache.Core.game.map.tk.map(t => t.id).join() === 'aria,borin'"))
 
@@ -639,7 +664,49 @@ async def ai_checks(run, browser, bridge):
     for ctx in ctxs: await ctx.close()
 
 
-SCENARIOS = [('statico', static_checks), ('lobby', lobby_checks), ('sync', sync_checks), ('ia', ai_checks), ('schede', broadcast_checks), ('peerjs', peer_checks)]
+async def turn_checks(run, browser, bridge):
+    """scontro a turni, riposo fuori scontro, ricarica e chiusura della stanza da parte del Master"""
+    fight = {'active': True, 'began': True, 'round': 1, 'turnIdx': 0, 'acted': False, 'auto': 0, 'kl': -1, 'done': 0, 'held': [], 'turnLog': 0,
+             'order': [{'name': 'Aria', 'init': 18, 'tb': 2, 'isPg': True, 'pgIdx': 0}, {'name': 'Borin', 'init': 11, 'tb': 0, 'isPg': True, 'pgIdx': 1}]}
+    campaign = {**PARTY, 'regia': 'human_master', 'combat': fight, 'pl': [PARTY['pl'][0], {**SECOND, 'pf': 20}]}
+    ctxs, host, play, tv, code, ready = await table(run, browser, bridge, campaign=campaign)
+    run.check('scontro: dispositivi collegati', ready)
+    if not ready: return
+    names = await tv.evaluate("[...document.querySelectorAll('#trk li')].map(li => li.querySelector('b').textContent + (li.classList.contains('on') ? '*' : ''))")
+    run.check('scontro: ordine e turno attivo sullo Schermo Tavolo', names == ['Aria*', 'Borin'], names)
+    before = await host.evaluate("Cronache.Core.game.log.length")
+    await play.fill('#in', 'Attacco comunque!')
+    await click(play, '#go')
+    run.check('fuori turno: il Master rifiuta e il testo torna al Giocatore',
+              await until(play, "document.querySelector('#in').value === 'Attacco comunque!' && /tocca a Aria/.test(document.querySelector('#toasts').textContent)"))
+    run.check('fuori turno: nulla entra nel registro', await host.evaluate(f"Cronache.Core.game.log.length === {before} && Cronache.Core.game.cur === 0"))
+    await host.evaluate("Cronache.Engine.advanceTurn()")
+    run.check('scontro: il turno passa al Giocatore sui dispositivi', await until(tv, "document.querySelector('#trk li.on b')?.textContent === 'Borin'"))
+    await click(play, '#go')
+    run.check('nel proprio turno l’azione viene accettata',
+              await until(host, "Cronache.Core.game.log.some(e => e.r === 'pg' && e.n === 'Borin' && e.t === 'Attacco comunque!')"))
+    await host.evaluate("Cronache.Engine.endCombat(); Cronache.Core.save()")
+    run.check('fine dello scontro: il tracker si chiude', await until(tv, "document.querySelector('#trk').hidden"))
+    await click(play, '[data-t="a"]')
+    await click(play, '#mini [data-rest="long"]')
+    run.check('riposo lungo del Giocatore: PF e riga di registro sul Master',
+              await until(host, "Cronache.Core.game.pl[1].pf === 27 && Cronache.Core.game.log.some(e => e.t.startsWith('Borin completa un riposo lungo'))", 9000))
+
+    await host.reload(wait_until='load')
+    resumed = await until(host, "Cronache.Core.lobby.role === 'host' && Cronache.Core.lobby.peers.filter(p => p.online).length === 2", 9000)
+    run.check('ricaricando, il Master ritrova stanza e dispositivi', resumed)
+    await host.evaluate("Cronache.UI.logSystem('Il Master è di nuovo al tavolo.'); Cronache.Core.save()")
+    for name, page in (('Giocatore', play), ('Schermo Tavolo', tv)):
+        run.check(f'dopo la ricarica del Master {name} continua a ricevere', await until(page, "document.querySelector('#log').textContent.includes('di nuovo al tavolo')", 9000))
+    await host.evaluate("Cronache.Net.leaveRoom()")
+    for name, page in (('Giocatore', play), ('Schermo Tavolo', tv)):
+        run.check(f'stanza chiusa: {name} torna ai propri dati senza copie della partita',
+                  await until(page, "!Cronache.Core.game.remote && document.body.dataset.v === 'home' && !document.body.dataset.remote")
+                  and await page.evaluate("(async () => (await Cronache.Core.CronacheDB.keys('camps')).length === 0)()"))
+    for ctx in ctxs: await ctx.close()
+
+
+SCENARIOS = [('statico', static_checks), ('lobby', lobby_checks), ('sync', sync_checks), ('ia', ai_checks), ('turni', turn_checks), ('schede', broadcast_checks), ('peerjs', peer_checks)]
 
 
 async def main():

@@ -43,6 +43,8 @@ Repository: `Cronache-DND/` (l'app) + `strumenti-audit/` (verifiche automatiche)
   che modifica lo stato deve considerare `Core.game.remote`; le righe di registro passano da `UI.logSystem`, mai da
   `game.log.push`. Le viste remote si regolano con `body[data-remote="client"|"display"]` (`js/ui/render-table.js`).
 - Nei test headless non usare `page.wait_for_function` con una stringa: la CSP vieta `eval`.
+- La suite a tre dispositivi è `strumenti-audit/runtime_fase3.py` (`FASE3_ONLY=sync,turni,…` per un solo scenario):
+  Master, Giocatore e Schermo Tavolo in contesti isolati, con controllo di ciò che viaggia sul trasporto.
 
 ## 5. Pipeline a checkpoint (obbligatoria)
 Dopo **OGNI** checkpoint, dalla root del repository:

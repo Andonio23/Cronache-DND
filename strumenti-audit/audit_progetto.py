@@ -145,7 +145,7 @@ def point4():
         f"Fase 1 (inventario, riposi, compendio, memoria a lungo termine, AI locale, Smart Buffering della voce): {sum(c['ok'] for c in f1['controlli'])}/{len(f1['controlli'])} controlli superati",
         f"Fase 2 (regie ai_full/human_master/hybrid_copilot/hybrid_director, Vista Master/Giocatori con PIN, editor mappa, nebbia di guerra, Schermo del Master): {sum(c['ok'] for c in f2['controlli'])}/{len(f2['controlli'])} controlli superati",
         f"Barra laterale ridimensionabile (maniglia, limiti, doppio clic, pulsante, tastiera, mappa che si adatta, persistenza, mobile): {sum(c['ok'] for c in asd['controlli'])}/{len(asd['controlli'])} controlli superati",
-        f"Fase 3 (lobby a tre ruoli, tre contesti isolati con trasporto iniettato, BroadcastChannel, adattatore PeerJS, CSP): {sum(c['ok'] for c in f3['controlli'])}/{len(f3['controlli'])} controlli superati",
+        f"Fase 3 (Master, Giocatore e Schermo Tavolo in tre contesti isolati: isolamento dei segreti, sync nei due versi, permessi; lobby, trasporti, CSP): {sum(c['ok'] for c in f3['controlli'])}/{len(f3['controlli'])} controlli superati",
     ], errs)
     json.dump(f3, open(os.path.join(OUTDIR, 'fase3.json'), 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
     json.dump(asd, open(os.path.join(OUTDIR, 'aside.json'), 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
