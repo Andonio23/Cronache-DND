@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' https://generativelanguage.googleapis.com https://api.elevenlabs.io https://api.groq.com https://openrouter.ai https://api.mistral.ai http://localhost:11434; manifest-src data:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' https://generativelanguage.googleapis.com https://api.elevenlabs.io https://api.groq.com https://openrouter.ai https://api.mistral.ai http://localhost:* http://127.0.0.1:*; manifest-src data:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0c0f12">
 <meta name="color-scheme" content="dark">
@@ -75,6 +75,9 @@
   <div class="row"><select id="fradv" style="flex:1"><option value="0">Normale</option><option value="1">Vantaggio</option><option value="-1">Svantaggio</option></select><button id="frgo" class="pri">Tira</button></div>
   <h3>Dadi</h3><div class="row" id="dice"></div>
   <div class="row"><input id="ff" placeholder="Formula, es. 2d6+3" maxlength="40" style="flex:1"><button id="ffgo">Tira</button></div>
+  <h3>Regole rapide</h3>
+  <small>Incantesimi, condizioni e azioni di combattimento della 5ª edizione, consultabili anche offline.</small>
+  <button type="button" data-cmpopen>📖 Apri il Compendio</button>
  </div>
  <div class="pan" data-p="q" hidden id="qpan"></div>
  <div class="pan mpan" data-p="m" hidden id="mpan">
@@ -117,6 +120,7 @@
 <div id="scrim"></div>
 <div id="tray" aria-hidden="true"></div>
 <div id="toasts" aria-live="polite"></div>
+<datalist id="invcat"></datalist>
 <input type="file" id="imp" accept=".json,application/json" hidden>
 <input type="file" id="bfile" accept="audio/*,.mp3,.ogg,.oga,.wav,.m4a" hidden>
 <div id="bpop" class="bpop" role="dialog" aria-label="Atmosfera sonora" hidden><h4>Atmosfera sonora</h4><div class="ba"></div><h4 class="vh">Voce del Narratore</h4><div class="vo-panel" data-vopanel></div></div>
@@ -179,23 +183,36 @@
  <p id="aist" class="aist" role="status"></p><p id="aierr" class="errt"></p>
  <div class="row" style="margin-top:10px"><button id="aigo" class="pri">Crea personaggio</button><button id="aicx">Annulla</button></div>
 </dialog>
+<dialog id="cmpd" class="cmpd" aria-labelledby="cmpt">
+ <div class="cph"><h2 id="cmpt">Compendio rapido</h2><button type="button" id="cmpx" aria-label="Chiudi il compendio">✕</button></div>
+ <small>Dungeons &amp; Dragons 5ª edizione (SRD 2014), consultabile offline. «Lancia» e «Usa» agiscono sul personaggio attivo della partita.</small>
+ <input id="cmpq" type="search" maxlength="60" autocomplete="off" spellcheck="false" placeholder="Cerca: palla di fuoco, prono, schivata…" aria-label="Cerca nel compendio">
+ <div class="row cpf" role="group" aria-label="Filtra il compendio"><button type="button" data-cmpf="all" aria-pressed="true">Tutto</button><button type="button" data-cmpf="inc" aria-pressed="false">Incantesimi</button><button type="button" data-cmpf="cond" aria-pressed="false">Condizioni</button><button type="button" data-cmpf="az" aria-pressed="false">Azioni</button><select id="cmplv" aria-label="Livello degli incantesimi"><option value="">Ogni livello</option><option value="0">Trucchetti</option><option value="1">1° livello</option><option value="2">2° livello</option><option value="3">3° livello</option><option value="4">4° livello</option><option value="5">5° livello</option></select></div>
+ <small id="cmpn" role="status" aria-live="polite"></small>
+ <div id="cmpl" class="cpl"></div>
+</dialog>
 <script src="js/core/namespace.js"></script>
 <script src="data/dnd-rules.js"></script>
 <script src="data/prompts.js"></script>
 <script src="data/providers.js"></script>
+<script src="data/compendium.js"></script>
 <script src="js/core/utils.js"></script>
 <script src="js/engine/rules.js"></script>
 <script src="js/core/db.js"></script>
 <script src="js/core/state.js"></script>
 <script src="js/engine/dice.js"></script>
 <script src="js/engine/combat.js"></script>
+<script src="js/engine/inventory.js"></script>
 <script src="js/engine/map.js"></script>
 <script src="js/media/audio.js"></script>
 <script src="js/media/voice.js"></script>
 <script src="js/ai/client.js"></script>
 <script src="js/ai/prompts.js"></script>
 <script src="js/ai/assistants.js"></script>
+<script src="js/ai/memory.js"></script>
 <script src="js/ui/render-sheet.js"></script>
+<script src="js/ui/render-inventory.js"></script>
+<script src="js/ui/render-compendium.js"></script>
 <script src="js/ui/render-chat.js"></script>
 <script src="js/ui/render-map.js"></script>
 <script src="js/engine/tag-parser.js"></script>

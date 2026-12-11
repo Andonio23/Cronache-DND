@@ -504,7 +504,13 @@ async function reply(extra, auto, isQuestion) {
         cb: clone(Core.game.combat),
         ax: auto ? extra : '',
         ch: Core.game.chain,
-        mem: { w: clone(Core.game.world), notes: Core.game.notes, wsync: Core.game.wsync, sum: Core.game.sum },
+        mem: {
+          w: clone(Core.game.world),
+          notes: Core.game.notes,
+          wsync: Core.game.wsync,
+          sum: Core.game.sum,
+          ltm: clone(Core.game.ltm)
+        },
         mp: Core.game.map ? clone(Core.game.map) : null
       };
       addEntry({ r: 'dm', t: text });
@@ -515,6 +521,7 @@ async function reply(extra, auto, isQuestion) {
       again = need && !Core.game.pend.length && Core.game.chain < 3;
       if (again) Core.game.chain++;
       AI.updateMemory();
+      AI.compressMemory();
     }
     success = true;
   } catch (err) {
@@ -855,6 +862,7 @@ function regenerate() {
       Core.game.notes = mem.notes;
       Core.game.wsync = Math.min(mem.wsync, lastIdx);
       Core.game.sum = Math.min(mem.sum, lastIdx);
+      if (mem.ltm) Core.game.ltm = AI.cleanMemory(mem.ltm);
     }
   }
   const text = Core.game.snap && Core.game.snap.li === lastIdx ? Core.game.snap.ax : '';

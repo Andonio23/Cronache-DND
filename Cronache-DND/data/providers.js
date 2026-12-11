@@ -1,6 +1,7 @@
 /* =====================================================================================
    CRONACHE — data/providers.js
-   Provider IA predefiniti (Gemini, Groq, OpenRouter, Mistral, Ollama) con i loro modelli, elenco dei
+   Provider IA predefiniti (Gemini, Groq, OpenRouter, Mistral, AI Locale LM Studio/Ollama con endpoint
+   modificabile, Ollama) con i loro modelli, elenco dei
    modelli predefiniti delle versioni precedenti (migrazione), riconoscimento dei modelli leggeri e
    configurazione TTS della voce (preset vocali, motori, modelli Gemini TTS, ElevenLabs).
    Pubblica in window.Cronache.Data (DEFAULT_PROVIDERS, OLD_DEFAULT_MODELS, LIGHT_MODEL_RE) e in
@@ -43,6 +44,18 @@ const DEFAULT_PROVIDERS = [
     model: 'mistral-small-latest',
     on: true,
     bg: false
+  },
+  {
+    /* AI locale con endpoint modificabile: LM Studio (predefinito, porta 1234), Ollama (porta 11434), llama.cpp, vLLM…
+       La chiave API è facoltativa. Serve un server compatibile OpenAI con CORS abilitato. */
+    name: 'AI Locale (LM Studio / Ollama)',
+    type: 'openai',
+    url: 'http://localhost:1234/v1',
+    model: 'local-model',
+    on: false,
+    bg: false,
+    local: true,
+    custom: true
   },
   {
     name: 'Ollama (sul tuo PC)',
@@ -123,6 +136,10 @@ const EL_MODEL = 'eleven_flash_v2_5',
   EL_DEFAULT_VOICES = { m: 'pNInz6obpgDQGcFmaJgB', f: '21m00Tcm4TlvDq8ikWAM' };
 const MERGE_MAX = 260,
   MIN_LEN = 40;
+/* Smart Buffering: blocchi da 280–400 caratteri chiusi su fine frase; previous_text di ElevenLabs fino a 600 caratteri */
+const CHUNK_MIN = 280,
+  CHUNK_MAX = 400,
+  PREV_MAX = 600;
 const SAMPLE =
   'Il vento ulula tra le rovine, e una voce antica ti dà il benvenuto, viandante. La tua storia comincia adesso.';
 
@@ -140,6 +157,9 @@ C.Data.TTS = {
   EL_DEFAULT_VOICES,
   MERGE_MAX,
   MIN_LEN,
-  SAMPLE
+  SAMPLE,
+  CHUNK_MIN,
+  CHUNK_MAX,
+  PREV_MAX
 };
 })(window.Cronache);

@@ -1,0 +1,5 @@
+# output dei controlli automatici
+strumenti-audit/report/
+# file di lavoro locali
+log-notte.txt
+__pycache__/

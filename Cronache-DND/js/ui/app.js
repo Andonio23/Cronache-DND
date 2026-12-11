@@ -435,7 +435,7 @@ function renderProviders() {
           .filter(model => AI.COOLDOWN[AI.modelKey(provider, model)] > now)
           .map(model => `${model} (${Math.ceil((AI.COOLDOWN[AI.modelKey(provider, model)] - now) / 1000)} s)`),
         dead = AI.providerModels(provider).filter(model => AI.DEAD.has(AI.modelKey(provider, model)));
-      return `<div class="pv"><label class="ck"><input type="checkbox" data-i="${i}" data-f="on" ${provider.on ? 'checked' : ''}><b>${escapeHtml(provider.name)}</b>${AI.providerPaused(provider, now) ? '<small style="display:inline;color:var(--bad)"> · in pausa</small>' : ''}</label>${provider.local ? '' : `<input type="password" autocomplete="off" placeholder="${Core.uiPrefs.ack ? 'Chiave API' : 'Prima spunta la conferma qui sopra'}" data-i="${i}" data-f="key" value="${escapeHtml(provider.key)}" ${Core.uiPrefs.ack ? '' : 'disabled'}>`}<input data-i="${i}" data-f="model" maxlength="300" value="${escapeHtml(provider.model)}" aria-label="Modelli"><div class="row"><button type="button" data-plist="${i}">Elenca modelli</button><button type="button" data-ptest="${i}">Testa</button></div><div class="pvr" data-pres="${i}" aria-live="polite">${providerExtra(i)}</div><label class="ck"><input type="checkbox" data-i="${i}" data-f="bg" ${provider.bg ? 'checked' : ''}><span>Usalo per primo per i riassunti in background</span></label>${list.length ? `<small style="color:var(--bad)">In pausa per limite di richieste: ${escapeHtml(list.join(', '))}</small>` : ''}${dead.length ? `<small style="color:var(--bad)">Non disponibili in questa sessione: ${escapeHtml(dead.join(', '))}</small>` : ''}</div>`;
+      return `<div class="pv${provider.custom ? ' pvl' : ''}"><label class="ck"><input type="checkbox" data-i="${i}" data-f="on" ${provider.on ? 'checked' : ''}><b>${escapeHtml(provider.name)}</b>${AI.providerPaused(provider, now) ? '<small style="display:inline;color:var(--bad)"> · in pausa</small>' : ''}</label>${provider.custom ? `<label class="f"><span>Endpoint compatibile OpenAI</span><input data-i="${i}" data-f="url" maxlength="300" inputmode="url" spellcheck="false" value="${escapeHtml(provider.url)}" placeholder="http://localhost:1234/v1" aria-label="Endpoint dell'AI locale"></label><small>LM Studio: <code>http://localhost:1234/v1</code> · Ollama: <code>http://localhost:11434/v1</code>. Avvia il server sul tuo PC con CORS abilitato (in LM Studio: «Enable CORS»; in Ollama: variabile OLLAMA_ORIGINS=*). Nessun dato lascia il tuo computer.</small>` : ''}${provider.local && !provider.custom ? '' : `<input type="password" autocomplete="off" placeholder="${Core.uiPrefs.ack ? (provider.custom ? 'Chiave API (facoltativa)' : 'Chiave API') : 'Prima spunta la conferma qui sopra'}" data-i="${i}" data-f="key" value="${escapeHtml(provider.key)}" ${Core.uiPrefs.ack ? '' : 'disabled'}${provider.custom ? ' aria-label="Chiave API facoltativa dell\'AI locale"' : ''}>`}<input data-i="${i}" data-f="model" maxlength="300" value="${escapeHtml(provider.model)}" aria-label="Modelli"><div class="row"><button type="button" data-plist="${i}">Elenca modelli</button><button type="button" data-ptest="${i}">Testa</button></div><div class="pvr" data-pres="${i}" aria-live="polite">${providerExtra(i)}</div><label class="ck"><input type="checkbox" data-i="${i}" data-f="bg" ${provider.bg ? 'checked' : ''}><span>Usalo per primo per i riassunti in background</span></label>${list.length ? `<small style="color:var(--bad)">In pausa per limite di richieste: ${escapeHtml(list.join(', '))}</small>` : ''}${dead.length ? `<small style="color:var(--bad)">Non disponibili in questa sessione: ${escapeHtml(dead.join(', '))}</small>` : ''}</div>`;
     })
     .join('');
 }
@@ -752,8 +752,14 @@ document.addEventListener('input', event => {
   } else if (target.dataset.f) {
     const provider = Core.providers[+target.dataset.i];
     if (provider) {
-      provider[target.dataset.f] = target.type === 'checkbox' ? target.checked : target.value.trim();
-      if (target.dataset.f === 'key' || target.dataset.f === 'model') {
+      if (target.dataset.f === 'url') {
+        /* endpoint dell'AI locale: si accetta solo un indirizzo http(s) valido */
+        const url = Core.cleanEndpoint(target.value);
+        target.classList.toggle('bad', !url);
+        if (!url || !provider.custom) return;
+        provider.url = url;
+      } else provider[target.dataset.f] = target.type === 'checkbox' ? target.checked : target.value.trim();
+      if (target.dataset.f === 'key' || target.dataset.f === 'model' || target.dataset.f === 'url') {
         AI.clearProviderState(provider.name);
         if (PTEST[provider.name] && !PTEST[provider.name].busy) {
           delete PTEST[provider.name];

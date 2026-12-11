@@ -5,16 +5,24 @@ Riesegue tutti gli altri controlli sul solo progetto:
   0. verifica.py del progetto (file referenziati, sintassi, id, nessun import/export)
   2. namespace window.Cronache e ordine degli script (ns_check.js, binding_check.js, ESLint)
   3. integrità DOM e CSS (dom_check.py; @keyframes e variabili CSS usate tutte definite)
-  4. avvio simulato via file:// (runtime_test.py), partita simulata (runtime_play.py) e
-     simulazione della Mappa Tattica (runtime_mappa.py), con 0 errori in console
+  4. avvio simulato via file:// (runtime_test.py), partita simulata (runtime_play.py),
+     simulazione della Mappa Tattica (runtime_mappa.py) e della Fase 1 (runtime_fase1.py:
+     inventario, riposi, compendio, memoria a lungo termine, AI locale, voce), con 0 errori in console
   5. portabilità (portability.js) e analisi come script classici (acorn)
-uso: python audit_progetto.py <cartella Cronache-DND> <cartella output report>
+uso: python audit_progetto.py [<cartella Cronache-DND> [<cartella output report>]]
+   (senza argomenti: ../Cronache-DND accanto a questa cartella e report in strumenti-audit/report)
+Funziona su Linux, macOS e Windows (forza la modalità UTF-8 di Python anche nei sotto-processi).
 Richiede le stesse dipendenze di audit_cronache.py (npm install, playwright + chromium).
 """
-import json, os, re, sys, shutil, subprocess, tempfile, urllib.parse
+import json, os, re, sys, shutil, subprocess, tempfile, urllib.parse, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PROJ, OUTDIR = [os.path.abspath(x) for x in sys.argv[1:3]]
+# su Windows la console e open() usano cp1252: si rilancia lo script in modalità UTF-8 di Python
+if not sys.flags.utf8_mode:
+    sys.exit(subprocess.run([sys.executable, '-X', 'utf8', os.path.abspath(__file__), *sys.argv[1:]]).returncode)
+_args = sys.argv[1:3]
+PROJ = os.path.abspath(_args[0] if len(_args) > 0 else os.path.join(HERE, '..', 'Cronache-DND'))
+OUTDIR = os.path.abspath(_args[1] if len(_args) > 1 else os.path.join(HERE, 'report'))
 os.makedirs(OUTDIR, exist_ok=True)
 WORK = tempfile.mkdtemp(prefix='audit-progetto-')
 NODE = shutil.which('node')
@@ -29,7 +37,7 @@ def node(script, *args):
     return json.loads(r.stdout)
 
 def py(script, *args, check=True):
-    r = subprocess.run([sys.executable, '-I', os.path.join(HERE, script), *args], capture_output=True, text=True, env=env)
+    r = subprocess.run([sys.executable, '-I', '-X', 'utf8', os.path.join(HERE, script), *args], capture_output=True, text=True, env=env)
     if check and r.returncode: raise RuntimeError(script + ': ' + (r.stderr or r.stdout)[-1200:])
     return r
 
@@ -42,7 +50,7 @@ def add(point, ok, errs):
     R[point] = {'controlli': ok, 'errori': errs}
 
 def point0():
-    r = subprocess.run([sys.executable, os.path.join(PROJ, 'verifica.py')], capture_output=True, text=True)
+    r = subprocess.run([sys.executable, '-X', 'utf8', os.path.join(PROJ, 'verifica.py')], capture_output=True, text=True)
     errs = [] if r.returncode == 0 else [l.strip() for l in r.stdout.splitlines() if l.strip().startswith('-')] or ['verifica.py fallita']
     add('0', ['verifica.py: ' + (r.stdout.strip().splitlines() or [''])[-1]], errs)
 
@@ -55,9 +63,9 @@ def point2():
     lint_dir = os.path.join(WORK, 'lint'); os.makedirs(lint_dir)
     for d in ('js', 'data'): shutil.copytree(os.path.join(PROJ, d), os.path.join(lint_dir, d))
     shutil.copy(os.path.join(HERE, 'eslint.config.js'), lint_dir)
-    lr = subprocess.run([os.path.join(HERE, 'node_modules', '.bin', 'eslint'), '-f', 'json', 'js', 'data'], cwd=lint_dir, capture_output=True, text=True, env=env)
+    lr = subprocess.run([NODE, os.path.join(HERE, 'node_modules', 'eslint', 'bin', 'eslint.js'), '-f', 'json', 'js', 'data'], cwd=lint_dir, capture_output=True, text=True, env=env)
     lint = json.loads(lr.stdout)
-    errs += [f"ESLint {m['ruleId']} {f['filePath'].split('lint/')[-1]}:{m['line']} {m['message']}" for f in lint for m in f['messages'] if m['severity'] == 2]
+    errs += [f"ESLint {m['ruleId']} {re.split(r'lint[\\/]', f['filePath'])[-1]}:{m['line']} {m['message']}" for f in lint for m in f['messages'] if m['severity'] == 2]
     inline = re.findall(r'\son[a-z]+\s*=\s*"([^"]*)"', index)
     errs += ['gestore inline in index.html: ' + h for h in inline]
     add('2', [
@@ -103,19 +111,25 @@ def point4():
         errs += [f'{name}: proprietà letta prima della definizione {e}' for e in L['load_time_missing']]
         errs += [f'{name}: file locale non caricato {e}' for e in L['failed_requests'] if e.startswith('file:')]
         errs += [f'{name}: stato {k} → {v}' for k, v in L['states'].items() if isinstance(v, str)]
-    local_loaded = sorted(set(os.path.relpath(urllib.parse.unquote(u[len('file://'):]), PROJ).replace(os.sep, '/') for u in rt['project']['loaded_files']))
+    local_loaded = sorted(set(os.path.relpath(urllib.request.url2pathname(urllib.parse.urlparse(u).path) if u.startswith('file:') else u, PROJ).replace(os.sep, '/') for u in rt['project']['loaded_files']))
     expected = sorted(set(re.findall(r'(?:src|href)="((?:css|js|data)/[^"]+)"', index)))
     errs += ['file non caricato: ' + f for f in expected if f not in local_loaded]
     mp_out = os.path.join(WORK, 'mappa.json')
     py('runtime_mappa.py', os.path.join(PROJ, 'index.html'), mp_out, os.path.join(OUTDIR, 'screenshot-mappa'), check=False)
     mp = json.load(open(mp_out))
     errs += ['mappa: ' + e for e in mp['errori']]
+    f1_out = os.path.join(WORK, 'fase1.json')
+    py('runtime_fase1.py', os.path.join(PROJ, 'index.html'), f1_out, os.path.join(OUTDIR, 'screenshot-fase1'), check=False)
+    f1 = json.load(open(f1_out, encoding='utf-8')) if os.path.exists(f1_out) else {'controlli': [], 'errori': ['runtime_fase1.py non ha prodotto risultati']}
+    errs += ['fase 1: ' + e for e in f1['errori']]
     add('4', [
         f"Chromium headless via file://: {sum(f in local_loaded for f in expected)}/{len(expected)} file CSS/JS caricati, window.Cronache con i livelli {rt['project']['has_namespace']}",
         f"{len(rt['project']['states'])} stati dell'interfaccia percorsi senza errori",
         f"partita simulata ({pl['project']['ai_calls']} risposte IA simulate, prove, iniziativa, attacchi, PF, condizioni, dadi, cassetti, mobile): 0 errori",
         f"Mappa Tattica: {sum(c['ok'] for c in mp['controlli'])}/{len(mp['controlli'])} controlli superati (desktop e mobile touch), screenshot in {os.path.join(OUTDIR, 'screenshot-mappa')}",
+        f"Fase 1 (inventario, riposi, compendio, memoria a lungo termine, AI locale, Smart Buffering della voce): {sum(c['ok'] for c in f1['controlli'])}/{len(f1['controlli'])} controlli superati",
     ], errs)
+    json.dump(f1, open(os.path.join(OUTDIR, 'fase1.json'), 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
     json.dump(mp, open(os.path.join(OUTDIR, 'mappa.json'), 'w'), indent=1, ensure_ascii=False)
 
 def point5():

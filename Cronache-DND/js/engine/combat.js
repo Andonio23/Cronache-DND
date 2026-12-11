@@ -22,7 +22,8 @@ function armorClass(character) {
     value +
     (armor[4] ? abilityMod(character.car[armor[4]]) : 0) +
     (character.scudo ? 2 : 0) +
-    character.caBonus
+    character.caBonus +
+    Engine.inventoryAcBonus(character) /* bonus magici di armatura e scudo equipaggiati (js/engine/inventory.js) */
   );
 }
 const spellAbility = character => character.incCar || CLASSES[character.classe]?.inc || '';

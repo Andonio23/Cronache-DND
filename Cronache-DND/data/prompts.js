@@ -73,6 +73,11 @@ MAPPA TATTICA. I giocatori vedono una mappa a griglia in cui ogni quadretto misu
 In esplorazione genera [MAPPA] solo su richiesta del giocatore o in stanze complesse; quando invece emetti [INIZIATIVA] per iniziare uno scontro, devi SEMPRE generare contestualmente [MAPPA ...] e posizionare tutte le [PEDINA ...] dei partecipanti se non c'è già una mappa attiva.
 Disegna luoghi coerenti con la narrazione (pareti, porte, ostacoli, coperture) con pochi [ELEMENTO] ampi, non uno per quadretto. Nello STATO ATTUALE ricevi le coordinate di ogni pedina e le distanze in metri: usale per gittate, portata in mischia (1,5 m = adiacenti), movimento, attacchi di opportunità e aree degli incantesimi, e non contraddirle. I giocatori possono spostare le pedine a mano: la posizione valida è quella dello STATO.
 
+INVENTARIO E MONETE. Ogni personaggio ha un inventario con pesi e monete (mr, ma, me, mo, mp) nella scheda. Quando un personaggio ottiene, compra, perde, consuma o vende qualcosa, aggiornalo con questi tag in fondo al messaggio, mai citati nel testo:
+[OGGETTO azione="aggiungi" nome="Pozione di guarigione" tipo="consumabile" qty=2 pg="Nome"] — azione: aggiungi o rimuovi; tipo: arma, armatura, scudo, consumabile o oggetto; qty è facoltativa (1); pg è facoltativo (chi ha appena agito). Per gli oggetti magici scrivi magia=1 (o 2, 3).
+[MONETE delta="+15mo" pg="Nome"] — monete guadagnate (+) o spese (−), anche in più tagli: delta="-2mo -5ma". Il programma calcola il resto e rifiuta le spese che il personaggio non può permettersi.
+Non aggiungere oggetti o monete che il personaggio non ha davvero ottenuto. Il programma applica da solo armatura, scudo e armi quando il giocatore li equipaggia, e i consumabili (pozioni, razioni, pergamene) quando li usa dalla scheda.
+
 I risultati del programma ti arrivano come righe [Risultato]: sono definitivi, narrali con fedeltà.
 
 MEMORIA. Insieme all'ultimo messaggio dei giocatori ricevi il blocco STATO ATTUALE: cronaca degli eventi precedenti, luogo e momento, missioni, PNG incontrati, nemici in scena e stato dei personaggi. È la memoria ufficiale della campagna: resta coerente con essa (nomi, promesse, ferite, indizi, oggetti). Se qualcosa nei messaggi più recenti la contraddice, valgono i messaggi più recenti. Il blocco non è un'azione dei giocatori: non citarlo e non commentarlo.`;

@@ -1,8 +1,10 @@
 /* =====================================================================================
    CRONACHE — js/ui/render-sheet.js
    Scheda del personaggio
-   Scheda rapida (barre PF, caratteristiche, slot, condizioni), quaderno, editor completo della
-   scheda con calcoli automatici e modali di creazione/modifica del PG.
+   Scheda rapida (barre PF, caratteristiche, slot, condizioni, riposi, inventario e incantesimi
+   lanciabili), quaderno (con la memoria a lungo termine), editor completo della scheda con calcoli
+   automatici e modali di creazione/modifica del PG. Inventario e riposi: js/ui/render-inventory.js;
+   compendio: js/ui/render-compendium.js; memoria a lungo termine: js/ai/memory.js.
    Il codice è quello dell'originale, riga per riga; cambiano solo i riferimenti ad altri moduli
    (nome → Layer.nome) e l'import iniziale dei dati statici. Il corpo non è indentato di proposito.
    ===================================================================================== */
@@ -37,6 +39,7 @@ function renderNotebook() {
  <button class="lnk" data-wadd="npcs">+ Aggiungi PNG</button>
  <h3>Nemici in scena</h3>${world.foes.map((combatant, i) => `<div class="qi"><div class="row"><input data-w="foes.${i}.name" maxlength="80" value="${escapeHtml(combatant.name)}" placeholder="Nome" aria-label="Nome del nemico"><button class="cd" data-wdel="foes.${i}" aria-label="Elimina il nemico">×</button></div><div class="row"><input data-w="foes.${i}.hpNote" maxlength="120" value="${escapeHtml(combatant.hpNote)}" placeholder="Ferite"><input data-w="foes.${i}.status" maxlength="120" value="${escapeHtml(combatant.status)}" placeholder="Stato"></div></div>`).join('') || '<small>Nessun nemico in scena.</small>'}
  <button class="lnk" data-wadd="foes">+ Aggiungi nemico</button>
+${AI.memoryNotebookHtml()}
  <h3>Cronaca</h3><textarea rows="12" maxlength="${Core.NOTES_MAX}" data-k="notes">${escapeHtml(Core.game.notes)}</textarea><small id="qlen">${Core.game.notes.length}/${Core.NOTES_MAX} caratteri</small>
  <details><summary>Trama del Master (spoiler)</summary><textarea rows="8" maxlength="8000" data-k="secret">${escapeHtml(Core.game.secret)}</textarea></details>`;
 }
@@ -76,11 +79,12 @@ function renderQuickSheet() {
     .join('');
   miniEl.innerHTML =
     UI.combatHtml() +
-    `<div class="mh"><div><span class="mn">${escapeHtml(Core.pgName(Core.game.cur))}</span><small>${escapeHtml(pgSubtitle(character))}${character.isp ? ' · ispirazione' : ''}</small></div><button data-mini="ed">Scheda completa</button></div>${AI.missingFields(character).length ? `<button class="lnk" data-mini="ed">⚠ Scheda incompleta: ${AI.missingFields(character).length} voci da completare</button>` : ''}
+    `<div class="mh"><div><span class="mn">${escapeHtml(Core.pgName(Core.game.cur))}</span><small>${escapeHtml(pgSubtitle(character))}${character.isp ? ' · ispirazione' : ''}</small></div><div class="mhb"><button type="button" data-cmpopen title="Compendio rapido: incantesimi, condizioni e azioni">📖 Compendio</button><button data-mini="ed">Scheda completa</button></div></div>${AI.missingFields(character).length ? `<button class="lnk" data-mini="ed">⚠ Scheda incompleta: ${AI.missingFields(character).length} voci da completare</button>` : ''}
  <div class="kp"><div><small>CA</small><b>${Engine.armorClass(character)}</b></div><div><small>Iniz.</small><b>${signed(initiativeTotal(character))}</b></div><div><small>Vel.</small><b>${escapeHtml(character.velocita || '—')}</b></div><div><small>Comp.</small><b>${signed(profBonus(character))}</b></div></div>
  <div class="row hpr"><label><small>PF</small><input type="number" min="0" max="${character.pfmax}" data-hp="pf" value="${character.pf}"></label><label><small>PF max</small><input value="${character.pfmax}" disabled></label><label><small>Temporanei</small><input type="number" min="0" max="999" data-hp="pft" value="${character.pft}"></label></div>
  <div class="hq" role="group" aria-label="Punti ferita rapidi"><button class="dmg" data-hpd="-5">−5</button><button class="dmg" data-hpd="-1">−1</button><button class="heal" data-hpd="1">+1</button><button class="heal" data-hpd="5">+5</button></div>
  <div class="hp"><i id="hpb" style="width:${clampNum((character.pf / character.pfmax) * 100, 0, 0, 100)}%"></i></div>
+ ${UI.restHtml(character)}
  ${character.pf === 0 ? `<small style="color:var(--bad)">A 0 PF · contro la morte: ${character.mS} successi, ${character.mF} fallimenti</small>` : ''}
  ${
    character.cond.length || character.esaur
@@ -97,7 +101,8 @@ function renderQuickSheet() {
      return `<div><span>${escapeHtml(attack.nome || 'Senza nome')}</span><b>${signed(info.bon)} · ${escapeHtml(info.dmg)}</b></div>`;
    })
    .join('')}</div>
- ${text || Engine.spellAbility(character) ? `<h3>Incantesimi</h3><div class="mlist">${Engine.spellAbility(character) ? `<div><span>CD / attacco</span><b>${Engine.spellSaveDC(character)} / ${signed(Engine.spellAttackBonus(character))}</b></div>` : ''}${text}</div>${text ? '<small>Tocca un cerchio pieno per spendere uno slot, uno vuoto per ripristinarlo.</small>' : ''}` : ''}
+ ${UI.inventoryHtml(character, 'mini')}
+ ${text || Engine.spellAbility(character) ? `<h3>Incantesimi</h3>${UI.spellButtonsHtml(character)}<div class="mlist">${Engine.spellAbility(character) ? `<div><span>CD / attacco</span><b>${Engine.spellSaveDC(character)} / ${signed(Engine.spellAttackBonus(character))}</b></div>` : ''}${text}</div>${text ? '<small>Tocca un cerchio pieno per spendere uno slot, uno vuoto per ripristinarlo.</small>' : ''}` : ''}
  <h3>Abilità</h3><div class="mlist">${SKILLS.map(skill => `<div><span>${skill[1]}${character.ab[skill[0]] ? (character.ab[skill[0]] === 2 ? ' ●●' : ' ●') : ''}</span><b>${signed(skillTotal(character, skill[0]))}</b></div>`).join('')}<div><span>Percezione passiva</span><b>${10 + skillTotal(character, 'percezione')}</b></div></div>`;
   if (prev != null && prev !== hpValue) hpEffect(miniEl, hpValue - prev);
 }
@@ -189,7 +194,8 @@ function editorHtml() {
  ).join('')}
 </div>
 <div data-et="eq" hidden>
- ${fieldArea('Equipaggiamento', 'equip', 6)}
+ <div id="inved"></div>
+ ${fieldArea('Equipaggiamento (note libere)', 'equip', 4)}
  <h3>Monete</h3><div class="fg">${fieldNumber('Rame (mr)', 'mr', 0, 9999999)}${fieldNumber('Argento (ma)', 'ma', 0, 9999999)}${fieldNumber('Electrum (me)', 'me', 0, 9999999)}${fieldNumber('Oro (mo)', 'mo', 0, 9999999)}${fieldNumber('Platino (mp)', 'mp', 0, 9999999)}</div>
  ${fieldArea('Tesoro', 'tesoro', 3)}
 </div>
@@ -227,6 +233,7 @@ function fillEditor() {
     else elem.value = value ?? '';
   });
   $$('#edb [data-cond]').forEach(elem => (elem.checked = character.cond.includes(elem.dataset.cond)));
+  UI.renderEditorInventory();
   updateComputed();
 }
 function updateComputed() {

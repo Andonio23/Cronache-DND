@@ -156,7 +156,7 @@ async function updateMemory(force) {
     item.notes = Core.capNotes(text);
     item.wsync = Math.max(item.wsync, end);
     item.arcFail = 0;
-    if (item.log.length - item.sum > 22) item.sum = Math.max(item.sum, Math.min(item.wsync, item.log.length - 10));
+    /* la finestra dei messaggi inviati al Narratore (item.sum) la gestisce la memoria a lungo termine (js/ai/memory.js) */
     setArchivistMsg('memoria aggiornata alle ' + clockTime());
   } else {
     item.arcFail++;
@@ -167,7 +167,6 @@ async function updateMemory(force) {
         const extract = excerpt(item.log.slice(from, cut));
         if (extract) item.notes = Core.capNotes((item.notes ? item.notes + '\n' : '') + '[Estratto automatico]\n' + extract);
       }
-      item.sum = Math.max(item.sum, cut);
       item.wsync = Math.max(item.wsync, cut);
       item.arcFail = 0;
       setArchivistMsg('archivista non disponibile: applicata la compressione di emergenza');

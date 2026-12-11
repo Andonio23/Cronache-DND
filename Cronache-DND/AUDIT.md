@@ -118,3 +118,22 @@ Il confronto 1:1 con il file unico originale (punto 1) non si applica più per d
   - Terreno difficile a costo doppio.
   - Sfera di 3 m = 12 quadretti; cono di 4,5 m = 4 quadretti, con il centro del quadretto nell'area.
   - Distanza da una creatura grande.
+
+---
+
+# Aggiornamento: Fase 1 — Single-Player avanzato, AI locale e voce (11 dicembre 2026)
+
+## File nuovi
+- `js/engine/inventory.js`: inventario strutturato (armi, armature, scudi, consumabili, oggetti) con catalogo e pesi in kg, ingombro (capacità FOR × 7,5 kg e regola variante), monete con resto automatico, Equipaggia/Rimuovi (CA, bonus magici, attacchi della scheda), consumabili (pozioni 2d4+2…, razioni, pergamene), Dadi Vita e tag `[OGGETTO]` / `[MONETE]` (attributi o forma libera).
+- `js/ui/render-inventory.js`: componente Inventario nella scheda rapida e nell'editor (scheda Equipaggiamento), tasti Riposo breve / Riposo lungo.
+- `js/ai/memory.js`: memoria a lungo termine. Oltre 25 messaggi i più vecchi vengono compressi (IA in background, con riassunto deterministico di riserva) in luoghi visitati, scelte fatte, PNG e missioni; il riassunto va nel Quaderno e nel prompt al posto dei messaggi antichi.
+- `data/compendium.js` + `js/ui/render-compendium.js`: Compendio Rapido (incantesimi SRD, condizioni, azioni di combattimento) con ricerca istantanea, filtri e «Lancia / Usa» sul personaggio attivo; incantesimi conosciuti lanciabili dalla scheda.
+
+## File modificati
+- `index.html`: CSP `connect-src` con `http://localhost:*` e `http://127.0.0.1:*`; modale del Compendio, catalogo `<datalist>`, 5 nuovi script.
+- `data/providers.js`: preset «AI Locale (LM Studio / Ollama)» (endpoint modificabile, predefinito `http://localhost:1234/v1`, chiave facoltativa); costanti dello Smart Buffering.
+- `js/media/voice.js`: Smart Buffering (prima frase subito, poi blocchi da 280–400 caratteri chiusi su fine frase) e `previous_text` su ElevenLabs.
+- `js/core/state.js`, `js/engine/combat.js`, `js/engine/tag-parser.js`, `js/ai/prompts.js`, `js/ai/assistants.js`, `js/ai/client.js`, `data/prompts.js`, `js/ui/render-sheet.js`, `js/ui/render-chat.js`, `js/ui/app.js`, `css/components.css`.
+
+## Esito dei controlli
+`python Cronache-DND/verifica.py` e `python strumenti-audit/audit_progetto.py`: **0 errori**. Il nuovo `runtime_fase1.py` (65 controlli) è nel Punto 4.

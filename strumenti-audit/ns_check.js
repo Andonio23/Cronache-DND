@@ -91,8 +91,9 @@ scripts.forEach((rel, idx) => {
   // verifica import vs export precedenti
   for (const im of importsHere) {
     const ex = exported[im.key];
-    const isTTS = im.key.startsWith('Data.TTS.');
-    if (isTTS) { if (!exported['Data.TTS']) issues.push({ type: 'import-prima-della-definizione', ...im, file: rel }); continue; }
+    // gruppi di costanti pubblicati come un unico oggetto (Data.TTS, Data.COMPENDIUM…): basta che il gruppo sia già definito
+    const group = im.key.split('.').length === 3 ? im.key.split('.').slice(0, 2).join('.') : null;
+    if (group && !ex) { if (!exported[group]) issues.push({ type: 'import-prima-della-definizione', ...im, file: rel }); continue; }
     if (im.loadTime) {
       if (!ex) issues.push({ type: exportsHere.some(e => e.key === im.key) ? 'import-dallo-stesso-file' : 'import-prima-della-definizione', ...im, file: rel, definedIn: null });
       else if (ex.mutable) mutableDestructured.push({ ...im, file: rel, definedIn: ex.file });

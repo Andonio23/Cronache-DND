@@ -4,7 +4,8 @@
    Riconoscimento e interpretazione dei tag ([PROVA], [TS], [ATTACCO], [PNG_ATTACCO],
    [INIZIATIVA], [PF], [SLOT], [CONDIZIONE] …) e relativi gestori, collegati a combat.js e
    state.js. I tag della mappa tattica ([MAPPA], [ELEMENTO], [PEDINA], [MUOVI],
-   [RIMUOVI_PEDINA]) sono riconosciuti qui e applicati da js/engine/map.js.
+   [RIMUOVI_PEDINA]) sono riconosciuti qui e applicati da js/engine/map.js; quelli dell'inventario
+   ([OGGETTO], [MONETE]) da js/engine/inventory.js.
    Il codice è quello dell'originale, riga per riga; cambiano solo i riferimenti ad altri moduli
    (nome → Layer.nome) e l'import iniziale dei dati statici. Il corpo non è indentato di proposito.
    ===================================================================================== */
@@ -17,7 +18,7 @@ const { clampInt, newId, normText, signedSpaced } = Core;
 
 /* ================= protocollo dei tag ================= */
 const TAG_RE =
-  /\[\s*(PROVA|TS[_ ]MORTE|TIRO[_ ]SALVEZZA|TS|PNG[_ ]ATTACCO|PNG[_ ]TIRO|ATTACCO|DANNI|DANNO|DADI|SCONTRO|INIZIATIVA|PF[_ ]TEMP|PF|SLOT|CONDIZIONE|ISPIRAZIONE|RIPOSO|TIRO|MAPPA|ELEMENTO|PEDINA|MUOVI|RIMUOVI[_ ]PEDINA)\b\s*:?\s*([^\[\]\n]{0,240})\]/;
+  /\[\s*(PROVA|TS[_ ]MORTE|TIRO[_ ]SALVEZZA|TS|PNG[_ ]ATTACCO|PNG[_ ]TIRO|ATTACCO|DANNI|DANNO|DADI|SCONTRO|INIZIATIVA|PF[_ ]TEMP|PF|SLOT|CONDIZIONE|ISPIRAZIONE|RIPOSO|TIRO|MAPPA|ELEMENTO|PEDINA|MUOVI|RIMUOVI[_ ]PEDINA|OGGETTO|MONETE)\b\s*:?\s*([^\[\]\n]{0,240})\]/;
 const tagRegex = () => new RegExp(TAG_RE.source, 'gi');
 /* un tag che contiene i segnaposto della sintassi (Nome, Bersaglio, CA n, arma…) è una spiegazione del protocollo, non un tiro: va ignorato e nascosto */
 const PLACEHOLDER_WORDS = ['nome', 'bersaglio', 'contro bersaglio', 'ca n', 'cd n'],
@@ -632,6 +633,13 @@ const MAP_TAG_KINDS = ['MAPPA', 'ELEMENTO', 'PEDINA', 'MUOVI', 'RIMUOVI_PEDINA']
 MAP_TAG_KINDS.forEach(kind => {
   TAG_HANDLERS[kind] = async raw => Engine.mapApplyTag(kind, raw);
 });
+/* inventario e monete: [OGGETTO azione="aggiungi|rimuovi" nome="…" tipo="…" qty=1 pg="Nome"] e
+   [MONETE delta="+15mo" pg="Nome"], anche in forma libera ([OGGETTO: Aria, +2 Pozione di guarigione],
+   [MONETE: Aria, -3 ma]); applicati da js/engine/inventory.js */
+const INVENTORY_TAG_KINDS = ['OGGETTO', 'MONETE'];
+INVENTORY_TAG_KINDS.forEach(kind => {
+  TAG_HANDLERS[kind] = async raw => Engine.inventoryApplyTag(kind, raw);
+});
 let currentTags = []; /* tag del messaggio in elaborazione, per i controlli incrociati tra tag */
 async function processNarratorTags(text, dry) {
   Engine.dryRun = !!dry;
@@ -761,6 +769,7 @@ Object.assign(Engine, {
   npcFromTag,
   TAG_HANDLERS,
   MAP_TAG_KINDS,
+  INVENTORY_TAG_KINDS,
   requestCheck,
   SELF_DAMAGE_RE,
   processNarratorTags

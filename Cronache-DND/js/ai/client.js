@@ -361,6 +361,25 @@ async function listModels(provider) {
       } while (tok && out.length < 3000);
       return { list: [...new Set(out)].sort() };
     }
+    /* AI locale con endpoint modificabile (LM Studio, Ollama, llama.cpp…): elenco OpenAI /models, chiave facoltativa;
+       se il server non lo espone si prova l'elenco nativo di Ollama */
+    if (provider.custom) {
+      const headers = {};
+      if (provider.key) headers.Authorization = 'Bearer ' + provider.key;
+      let list = [];
+      try {
+        const j = await getJson(provider.url + '/models', headers);
+        list = (Array.isArray(j.data) ? j.data : Array.isArray(j.models) ? j.models : [])
+          .map(model => model && (model.id || model.name || model.model))
+          .filter(Boolean)
+          .map(String);
+      } catch (err) {
+        if (ctl.signal.aborted) throw err;
+        const j = await getJson(String(provider.url).replace(/\/v1\/?$/, '') + '/api/tags');
+        list = (j.models || []).map(model => model.name || model.model).filter(Boolean);
+      }
+      return { list: [...new Set(list)].sort() };
+    }
     if (provider.local) {
       const j = await getJson(String(provider.url).replace(/\/v1\/?$/, '') + '/api/tags');
       return {

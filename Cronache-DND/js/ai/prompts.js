@@ -87,6 +87,7 @@ function pgStaticSheet(character, i) {
   addLine('Linguaggi', character.lingue, 200);
   addLine('Resistenze e immunità', character.resist, 250);
   addLine('Equipaggiamento', character.equip, 700);
+  addLine('Inventario', Engine.inventorySummary(character), 900);
   addLine(
     'Monete',
     [
@@ -170,6 +171,9 @@ function systemPromptDynamic() {
   const world = Core.game.world,
     lines = ['=== STATO ATTUALE DELLA CAMPAGNA (memoria ufficiale, aggiornata dal programma) ==='];
   lines.push('CRONACA DEGLI EVENTI PRECEDENTI:\n' + (Core.game.notes || 'nessuna, la campagna è appena iniziata.'));
+  /* memoria a lungo termine (js/ai/memory.js): luoghi visitati e scelte fatte dei messaggi ormai fuori finestra */
+  const longTerm = AI.memorySummary();
+  if (longTerm) lines.push(longTerm);
   lines.push(`LUOGO: ${world.place || 'non registrato'}\nMOMENTO: ${world.time || 'non registrato'}`);
   const questList = world.quests.filter(fighter => fighter.title);
   lines.push(

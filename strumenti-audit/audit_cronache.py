@@ -4,7 +4,7 @@ uso: python audit_cronache.py <cartella Cronache-DND> <cronache.html originale> 
 Richiede: node con acorn, acorn-walk, css-tree, eslint, globals (in questa cartella/node_modules);
           playwright per Python con Chromium (per i punti 4 e per il confronto degli stili calcolati).
 """
-import json, os, re, sys, shutil, subprocess, tempfile, urllib.parse
+import json, os, re, sys, shutil, subprocess, tempfile, urllib.parse, urllib.request
 from collections import Counter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -162,7 +162,7 @@ def point4():
         errs += [f'{name}: proprietà letta prima della definizione {e}' for e in L['load_time_missing']]
         errs += [f'{name}: file locale non caricato {e}' for e in L['failed_requests'] if e.startswith('file:')]
         errs += [f'{name}: stato {k} → {v}' for k, v in L['states'].items() if isinstance(v, str)]
-    local_loaded = sorted(set(os.path.relpath(urllib.parse.unquote(u[len('file://'):]), PROJ).replace(os.sep, '/') for u in rt['project']['loaded_files']))
+    local_loaded = sorted(set(os.path.relpath(urllib.request.url2pathname(urllib.parse.urlparse(u).path) if u.startswith('file:') else u, PROJ).replace(os.sep, '/') for u in rt['project']['loaded_files']))
     expected = sorted(set(re.findall(r'(?:src|href)="((?:css|js|data)/[^"]+)"', index)))
     errs += ['file non caricato: ' + f for f in expected if f not in local_loaded]
     style_n = sum(d['n'] for d in rt['style_diffs'].values())

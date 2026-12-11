@@ -4,13 +4,14 @@
    Modello dati (personaggi, campagne, mondo, combattimento), pulizia/validazione, stato
    corrente (game, roster, providers, indice), caricamento iniziale (boot), salvataggio
    automatico e preferenze di aspetto. La mappa tattica (game.map) è pulita da Engine.cleanMap
-   (js/engine/map.js).
+   (js/engine/map.js), l'inventario dei personaggi (inv) da Engine.cleanInventory (js/engine/inventory.js)
+   e la memoria a lungo termine (game.ltm) da AI.cleanMemory (js/ai/memory.js).
    Il codice è quello dell'originale, riga per riga; cambiano solo i riferimenti ad altri moduli
    (nome → Layer.nome) e l'import iniziale dei dati statici. Il corpo non è indentato di proposito.
    ===================================================================================== */
 (function (C) {
 'use strict';
-const { Core, Data, Engine, UI } = C;
+const { AI, Core, Data, Engine, UI } = C;
 const { ABILITIES, ALIGNMENTS, ARMORS, BACKGROUNDS, CAMPAIGN_TYPES, CLASSES, CONDITIONS, DEFAULT_PROVIDERS, OLD_DEFAULT_MODELS, RACES, SKILLS, SKILL_BY_ID } = Data;
 const { clampInt, clampNum, clampStr, clone, emitState, isNumeric, isValidId, newId, normText, store } = Core;
 
@@ -74,6 +75,8 @@ const blankCharacter = () => ({
   mo: 0,
   mp: 0,
   tesoro: '',
+  inv: [] /* inventario strutturato (js/engine/inventory.js) */,
+  invSeed: false,
   privilegi: '',
   pers: '',
   ideali: '',
@@ -130,7 +133,8 @@ function cleanAttack(attack) {
     danno: clampStr(attack.danno, 40),
     tipoD: clampStr(attack.tipoD, 40),
     modD: attack.modD !== false,
-    prop: clampStr(attack.prop, 160)
+    prop: clampStr(attack.prop, 160),
+    ...(clampStr(attack.inv, 16) ? { inv: clampStr(attack.inv, 16) } : {}) /* oggetto dell'inventario collegato */
   };
 }
 function cleanCharacter(character) {
@@ -186,6 +190,8 @@ function cleanCharacter(character) {
       }
     });
   ['mr', 'ma', 'me', 'mo', 'mp'].forEach(key => (result[key] = clampInt(character[key], 0, 0, 9999999)));
+  result.inv = Engine.cleanInventory(character.inv);
+  result.invSeed = character.invSeed === true;
   /* vecchio formato (nome, classe libera, st, inv) */
   if (character.st || (typeof character.classe === 'string' && character.classe && !result.classe)) {
     const text = clampStr(character.classe, 120),
@@ -246,7 +252,13 @@ const volatileState = character => ({
   esaur: character.esaur,
   isp: character.isp,
   dv: character.dvSpesi,
-  su: character.slot.map(slot => slot.u)
+  su: character.slot.map(slot => slot.u),
+  /* inventario, monete ed equipaggiamento: i tag [OGGETTO] e [MONETE] si annullano con "Rigenera risposta" */
+  inv: clone(character.inv || []),
+  co: ['mr', 'ma', 'me', 'mo', 'mp'].map(key => character[key]),
+  att: clone(character.att),
+  arm: character.armatura,
+  sc: character.scudo
 });
 function restoreVolatile(saved) {
   (saved || []).forEach((saved2, i) => {
@@ -264,6 +276,12 @@ function restoreVolatile(saved) {
       saved2.su.forEach((used, j) => {
         if (target.slot[j]) target.slot[j].u = clampInt(used, 0, 0, target.slot[j].t);
       });
+    if (Array.isArray(saved2.inv)) target.inv = Engine.cleanInventory(saved2.inv);
+    if (Array.isArray(saved2.co))
+      ['mr', 'ma', 'me', 'mo', 'mp'].forEach((key, j) => (target[key] = clampInt(saved2.co[j], target[key], 0, 9999999)));
+    if (Array.isArray(saved2.att)) target.att = saved2.att.slice(0, 20).map(cleanAttack);
+    if (Object.hasOwn(ARMORS, saved2.arm)) target.armatura = saved2.arm;
+    if (typeof saved2.sc === 'boolean') target.scudo = saved2.sc;
   });
 }
 const QUEST_STATUSES = ['attiva', 'completata', 'fallita'],
@@ -357,7 +375,8 @@ const newSession = () => ({
   world: newWorld(),
   wsync: 0,
   arcFail: 0,
-  map: null /* mappa tattica (js/engine/map.js) */
+  map: null /* mappa tattica (js/engine/map.js) */,
+  ltm: { luoghi: [], scelte: [], blocchi: 0, msgs: 0 } /* memoria a lungo termine (js/ai/memory.js) */
 });
 function cleanCombat(combat, pgCount) {
   const result = newCombat();
@@ -430,6 +449,7 @@ function cleanCampaign(j) {
   campaign.mode = j.mode === 'group' && count > 1 ? 'group' : 'now';
   campaign.combat = cleanCombat(j.combat, count);
   campaign.map = Engine.cleanMap(j.map);
+  campaign.ltm = AI.cleanMemory(j.ltm);
   campaign.started = campaign.log.length > 0;
   campaign.chain = clampInt(j.chain, 0, 0, 3);
   campaign.legacy = !Array.isArray(j.pend);
@@ -455,7 +475,8 @@ function cleanCampaign(j) {
                   w: cleanWorld(j.snap.mem.w),
                   notes: capNotes(clampStr(j.snap.mem.notes, 12000)),
                   wsync: clampInt(j.snap.mem.wsync, 0, 0, 1e6),
-                  sum: clampInt(j.snap.mem.sum, 0, 0, 1e6)
+                  sum: clampInt(j.snap.mem.sum, 0, 0, 1e6),
+                  ...(j.snap.mem.ltm ? { ltm: AI.cleanMemory(j.snap.mem.ltm) } : {})
                 }
               : null
         }
@@ -586,6 +607,11 @@ async function boot() {
     if (game.started || roster.length) navigator.storage?.persist?.();
   } catch (entry) {}
 }
+/* endpoint di un server compatibile OpenAI: solo http(s), senza barra finale */
+const cleanEndpoint = value => {
+  const text = clampStr(value, 300).trim().replace(/\/+$/, '');
+  return /^https?:\/\/[^\s/?#]+(?:\/[^\s?#]*)?$/i.test(text) ? text : '';
+};
 const normalizeModelList = value =>
   String(value || '')
     .split(',')
@@ -607,7 +633,9 @@ const normalizeModelList = value =>
       model:
         !text || (OLD_DEFAULT_MODELS[provider.name] || []).includes(normalizeModelList(text)) ? provider.model : text,
       on: typeof found.on === 'boolean' ? found.on : provider.on,
-      bg: typeof found.bg === 'boolean' ? found.bg : provider.bg
+      bg: typeof found.bg === 'boolean' ? found.bg : provider.bg,
+      /* AI locale: l'endpoint è modificabile (LM Studio, Ollama, llama.cpp, vLLM…) */
+      ...(provider.custom ? { url: cleanEndpoint(found.url) || provider.url } : {})
     };
   });
 }
@@ -683,6 +711,7 @@ Object.assign(Core, {
   saveRoster,
   saveRosterSoon,
   boot,
+  cleanEndpoint,
   normalizeModelList,
   saveData,
   save,

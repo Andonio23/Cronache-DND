@@ -20,7 +20,7 @@ const { clampInt, clampStr, store } = Core;
    Mentre il Narratore parla, BardoAudio abbassa la musica di sottofondo (ducking). */
 const VoceBardo = (() => {
   const STORAGE_KEY = 'cr_voce';
-  const { PRESETS, ENGINES, GEM_MODELS, EL_MODEL, EL_DEFAULT_VOICES, MERGE_MAX, MIN_LEN, SAMPLE } = Data.TTS;
+  const { PRESETS, ENGINES, GEM_MODELS, EL_MODEL, EL_DEFAULT_VOICES, MERGE_MAX, MIN_LEN, SAMPLE, CHUNK_MIN, CHUNK_MAX, PREV_MAX } = Data.TTS;
   const prefs = { on: true, preset: 'epico', engine: 'auto', vol: 90, elKey: '', elVoice: '' };
   try {
     const j = JSON.parse(store.get(STORAGE_KEY));
@@ -46,7 +46,8 @@ const VoceBardo = (() => {
   let statusMsg = '',
     used = '',
     usedModel = '',
-    replayFor = null;
+    replayFor = null,
+    lastItem = null; /* ultimo blocco accodato: il suo testo diventa previous_text del successivo (ElevenLabs) */
   let queue = [],
     currentItem = null,
     generation = 0,
@@ -61,7 +62,7 @@ const VoceBardo = (() => {
     duckTimer = 0,
     ducking = false,
     speechUnlocked = false;
-  const newStream = () => ({ pos: 0, carry: '', last: '', live: false, spoke: false });
+  const newStream = () => ({ pos: 0, carry: '', last: '', live: false, spoke: false, first: false });
   let stream = newStream();
   const active = () => !paused && (!!currentItem || queue.length > 0 || (stream.live && stream.spoke));
   function setDuck(active2) {
@@ -110,11 +111,43 @@ const VoceBardo = (() => {
 
   /* ---------- da testo in arrivo a frasi complete ---------- */
   const ABBREVIATION_RE = /(?:^|[\s(«"“'])(?:sig|sigg|dott|dr|prof|ing|avv|cap|ca|pag|fig|art|sr|sra)$/i;
+  /* Smart Buffering (motori neurali): la prima frase parte subito, per una voce pronta in 1-2 secondi; le
+     successive si raggruppano in blocchi da CHUNK_MIN–CHUNK_MAX caratteri (280–400) chiusi su fine frase
+     (. ! ? …), così ogni richiesta TTS ha abbastanza contesto per un'intonazione continua. Con le voci del
+     browser resta la segmentazione frase per frase (latenza minima, nessun limite di durata). */
+  const smartBuffering = () => order()[0] !== 'browser';
+  const SENTENCE_END_RE = /[.!?…]["'»”’)]*$/;
+  function emitSmart(sentence, streamState, final) {
+    if (!streamState.first) {
+      const txt = streamState.carry ? streamState.carry + ' ' + sentence : sentence;
+      if (!final && txt.length < MIN_LEN) {
+        streamState.carry = txt;
+        return;
+      }
+      streamState.carry = '';
+      streamState.first = true;
+      enqueue(txt);
+      return;
+    }
+    if (streamState.carry && streamState.carry.length + 1 + sentence.length > CHUNK_MAX) {
+      enqueue(streamState.carry);
+      streamState.carry = '';
+    }
+    streamState.carry = streamState.carry ? streamState.carry + ' ' + sentence : sentence;
+    if (streamState.carry.length >= CHUNK_MIN && SENTENCE_END_RE.test(streamState.carry)) {
+      enqueue(streamState.carry);
+      streamState.carry = '';
+    }
+  }
   function emitSentence(raw, streamState, final) {
     let sentence = sanitize(raw);
     if (!sentence || !speakable(sentence)) return;
     /* titoli ed elenchi senza punteggiatura: un punto fermo dà la pausa che altrimenti la voce non farebbe */
     if (!/[.!?…,;:»"”’)]$/.test(sentence)) sentence += '.';
+    if (smartBuffering()) {
+      emitSmart(sentence, streamState, final);
+      return;
+    }
     const txt = streamState.carry ? streamState.carry + ' ' + sentence : sentence;
     streamState.carry = '';
     if (!final && txt.length < MIN_LEN) {
@@ -535,7 +568,7 @@ const VoceBardo = (() => {
   }
 
   /* ElevenLabs */
-  async function eleven(text, sig, presetInfo) {
+  async function eleven(text, sig, presetInfo, previousText) {
     const key = prefs.elKey.trim();
     if (!key) {
       const err = new Error('ElevenLabs: inserisci la chiave API nelle impostazioni della voce');
@@ -544,11 +577,14 @@ const VoceBardo = (() => {
     }
     const vid = /^[A-Za-z0-9]{10,40}$/.test(prefs.elVoice) ? prefs.elVoice : EL_DEFAULT_VOICES[presetInfo.g];
     const url = 'https://api.elevenlabs.io/v1/text-to-speech/' + vid + '?output_format=mp3_44100_128';
+    /* previous_text: il blocco precedente della stessa narrazione, per la continuità prosodica tra le richieste */
+    const prev = String(previousText || '').slice(-PREV_MAX);
     const body = lang =>
       JSON.stringify({
         text,
         model_id: EL_MODEL,
         ...(lang ? { language_code: 'it' } : {}),
+        ...(lang && prev ? { previous_text: prev } : {}),
         voice_settings: { stability: 0.45, similarity_boost: 0.8 }
       });
     let response = await fetchT(
@@ -648,7 +684,7 @@ const VoceBardo = (() => {
       try {
         const buf = await (combatant === 'gemini'
           ? gemini(item.text, sig, presetInfo)
-          : eleven(item.text, sig, presetInfo));
+          : eleven(item.text, sig, presetInfo, item.prevText));
         CACHE.set(cacheKey, buf);
         if (CACHE.size > 16) CACHE.delete(CACHE.keys().next().value);
         used =
@@ -682,7 +718,7 @@ const VoceBardo = (() => {
         queue[0] === item &&
         queue[1].epoch === item.epoch &&
         !queue[1].started &&
-        item.text.length + queue[1].text.length + 1 <= MERGE_MAX
+        item.text.length + queue[1].text.length + 1 <= (smartBuffering() ? CHUNK_MAX : MERGE_MAX)
       ) {
         item.text += ' ' + queue[1].text;
         queue.splice(1, 1);
@@ -705,8 +741,10 @@ const VoceBardo = (() => {
       ac: null,
       skipped: false,
       playing: false,
-      stopFn: null
+      stopFn: null,
+      prevText: lastItem && lastItem.epoch === epoch ? lastItem.text.slice(-PREV_MAX) : ''
     };
+    lastItem = item;
     queue.push(item);
     stream.spoke = true;
     prefetch();
