@@ -36,6 +36,12 @@ Repository: `Cronache-DND/` (l'app) + `strumenti-audit/` (verifiche automatiche)
 - Un trasporto ha sempre l'interfaccia `open({code, id, isHost, onMessage, onDown, onStatus}) → {kind, send, close}`;
   i test ne iniettano uno con `Cronache.Net.setTransport` (nessuna rete reale). GitHub Pages è solo hosting statico.
 - Una partita ricevuta dal Master ha `game.remote` e non va mai salvata nell'archivio del dispositivo.
+- Ciò che parte verso i dispositivi si **costruisce** campo per campo in `js/net/sync.js` (mai una copia ripulita):
+  un nuovo campo di `game` resta privato finché non lo si aggiunge lì, con la sua prova in `runtime_fase3.py`. Mai
+  segreti del Master, ciò che sta sotto la nebbia o i PF numerici dei mostri.
+- I dispositivi non cambiano la partita: chiedono (`CHAT_ACTION`, `DICE_ROLL`, `MOVE_TOKEN`, `SHEET_UPDATE`). Il codice
+  che modifica lo stato deve considerare `Core.game.remote`; le righe di registro passano da `UI.logSystem`, mai da
+  `game.log.push`. Le viste remote si regolano con `body[data-remote="client"|"display"]` (`js/ui/render-table.js`).
 - Nei test headless non usare `page.wait_for_function` con una stringa: la CSP vieta `eval`.
 
 ## 5. Pipeline a checkpoint (obbligatoria)

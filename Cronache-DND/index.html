@@ -55,6 +55,8 @@
 <div id="play">
 <main>
  <div class="top"><button id="cmenu" aria-label="Campagne">☰</button><h2 id="ttl"></h2><span id="st"></span><button id="cbb" hidden>Scontro</button><span class="bw"><button id="bpl" type="button" aria-label="Avvia la musica d'atmosfera" title="Avvia la musica d'atmosfera">▶</button><button id="bardo" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="bpop"><span aria-hidden="true">🎵</span><span class="bl">Atmosfera</span><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></button></span><span class="vw" id="vw"><button id="vtg" type="button" aria-pressed="true" aria-label="Narrazione vocale attiva: tocca per disattivarla" title="Narrazione vocale attiva: tocca per disattivarla"><span class="vi" aria-hidden="true">🔊</span><span class="bl">Voce ON</span><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></button><button id="vpp" type="button" aria-label="Metti in pausa la narrazione" title="Metti in pausa la narrazione" disabled>⏸</button><button id="vsk" type="button" aria-label="Salta la frase corrente" title="Salta la frase corrente" disabled>⏭</button></span><button id="mapb" type="button" hidden aria-label="Mappa tattica" title="Mappa tattica"><span aria-hidden="true">🗺</span><span class="bl">Mappa</span><i class="bd" id="mapbd" hidden>!</i></button><button id="mvb" class="solo-umano" type="button" aria-pressed="true" title="Passa alla Vista Giocatori (per condividere lo schermo)"><span aria-hidden="true">👁</span><span class="bl">Vista Master</span></button><button id="lobbyt" type="button" aria-label="Lobby e Schermo Tavolo" title="Lobby e Schermo Tavolo"><span aria-hidden="true">🕯</span><span class="bl"></span></button><button id="setb">Impostazioni</button><button id="sbt">Scheda</button></div>
+ <div id="party" class="party" aria-label="Compagni di avventura" hidden></div>
+ <section id="trk" class="trk" aria-label="Ordine di iniziativa" hidden></section>
  <div id="log" aria-live="polite"></div>
  <div id="err" role="alert"></div>
  <div id="req" hidden></div>
@@ -256,7 +258,9 @@
 <script src="vendor/peerjs.min.js"></script>
 <script src="js/net/transport.js"></script>
 <script src="js/net/lobby.js"></script>
+<script src="js/net/sync.js"></script>
 <script src="js/ui/lobby-ui.js"></script>
+<script src="js/ui/render-table.js"></script>
 <script src="js/ui/app.js"></script>
 </body>
 </html>

@@ -1876,6 +1876,7 @@ body.mapx .mbox {
   min-height: 300px;
 }
 @media (max-width: 420px) {
+    #lobbyt .bl,
     #mapb .bl,
     .ml {
       display: none;
@@ -2606,4 +2607,188 @@ body[data-rg]:not([data-rg="ai_full"]) .solo-ia {
 .lbb.off {
     color: var(--bad);
     border-color: var(--bad);
+}
+
+/* ----- partita condivisa: barra del party e tracker d'iniziativa (js/ui/render-table.js) ----- */
+.party[hidden],
+.trk[hidden] {
+  display: none;
+}
+.party {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.pm {
+  flex: 1 1 150px;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  align-items: baseline;
+}
+.pm b {
+  font-family: var(--cin);
+  color: var(--gold2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pm span {
+  font-variant-numeric: tabular-nums;
+}
+.pm .hb {
+  grid-column: 1 / -1;
+  height: 4px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.pm .hb i {
+  display: block;
+  height: 100%;
+  background: var(--ok);
+}
+.pm.low .hb i {
+  background: var(--acc);
+}
+.pm.dn b,
+.pm.dn span {
+  color: var(--bad);
+}
+.pm small {
+  grid-column: 1 / -1;
+  color: var(--mute);
+}
+.trk {
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.trk .trh {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-family: var(--cin);
+  color: var(--gold2);
+}
+.trk .trh span {
+  color: var(--mute);
+}
+.trk ol {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 3px;
+  max-height: 26vh;
+  overflow: auto;
+}
+.trk li {
+  display: grid;
+  grid-template-columns: 2.4em minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: baseline;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+.trk li i {
+  font-style: normal;
+  color: var(--mute);
+}
+.trk li b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trk li small {
+  color: var(--mute);
+}
+.trk li.on {
+  border-color: var(--acc);
+  background: #0004;
+}
+.trk li.on b {
+  color: var(--gold2);
+}
+.trk li.dn b {
+  color: var(--bad);
+  text-decoration: line-through;
+}
+
+/* ----- dispositivi remoti: niente strumenti del Master né comandi di regia ----- */
+body[data-remote] :is(#mvb, #cmenu, #cbb, #opt, #rg, #flush, #qs, #who, #mempty .mnf, #mnew, #gpan, #qpan),
+body[data-remote] .tabs :is([data-t='g'], [data-t='q']),
+body[data-remote] [data-mtool='disegna'],
+body[data-remote] [data-mtool='pedina'],
+body[data-remote] [data-mtool='nebbia'],
+body[data-remote] :is(#mpaint, #mfogp, .madd, #mpgs, .mopt),
+body[data-remote] #mtoks :is(input, select, [data-mtdel]),
+body[data-remote] #req [data-cancel],
+body[data-remote] :is(#setregia, #setregiad, h3:has(+ #setregia)) {
+  display: none !important;
+}
+body[data-remote] #mtoks .mtk::after {
+  content: '';
+  flex: 1;
+}
+body[data-remote] #mempty small {
+  display: none;
+}
+body[data-remote] #mempty::after {
+  content: 'Nessuna mappa in scena.';
+  color: var(--mute);
+}
+
+/* ----- Schermo Tavolo: mappa in grande, iniziativa e cronaca di lato, nessun comando ----- */
+body[data-remote='display'] .top > :not(#ttl, #st, #lobbyt),
+body[data-remote='display'] :is(#req, #err, .bar, #asplit, .tabs, #sbt, #scrim),
+body[data-remote='display'] aside .pan:not(#mpan),
+body[data-remote='display'] #mpan :is(.mtb, #mtoks, h3, .mleg, #mstat),
+body[data-remote='display'] .rlw {
+  display: none !important;
+}
+body[data-remote='display'] #play {
+  grid-template-columns: clamp(300px, 28vw, 520px) minmax(0, 1fr);
+}
+body[data-remote='display'] aside {
+  position: static;
+  width: auto;
+  transform: none;
+  box-shadow: none;
+  min-width: 0;
+}
+body[data-remote='display'] #mpan .mbox {
+  height: calc(100dvh - 32px) !important;
+}
+body[data-remote='display'].nomap #play {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+body[data-remote='display'].nomap aside {
+  display: none;
+}
+body[data-remote='display'] :is(#log, .trk, .party) {
+  font-size: calc(var(--fs) * 1.1);
+}
+@media (max-width: 860px) {
+  .party,
+  .trk {
+    padding: 5px 12px;
+  }
+  .trk ol {
+    max-height: 14vh;
+  }
+}
+@media (max-width: 700px) {
+  body[data-remote='display'] #play {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) 55dvh;
+  }
+  body[data-remote='display'] #mpan .mbox {
+    height: calc(55dvh - 32px) !important;
+  }
 }

@@ -9,7 +9,7 @@
    ===================================================================================== */
 (function (C) {
 'use strict';
-const { AI, Core, Data, Engine, Media, UI } = C;
+const { AI, Core, Data, Engine, Events, Media, UI } = C;
 const { CAMPAIGN_TYPES, CATEGORIES, NARRATOR_RULES } = Data;
 const { $, $$, clampInt, clampNum, clone, emitState, escapeHtml, newId, normText, setPath, store } = Core;
 const { pgSubtitle } = Engine;
@@ -886,7 +886,11 @@ document.addEventListener('click', event => {
     UI.editorSave();
   } else if ((elem = gen('[data-tab]'))) UI.editorTab(elem.dataset.tab);
   else if ((elem = gen('[data-roll]'))) UI.rollCard(elem.dataset.roll);
-  else if ((elem = gen('[data-skip]'))) {
+  else if ((elem = gen('[data-skip]')) && Core.game.remote) {
+    Events.emit('intent', { type: 'dice', kind: 'skip', id: elem.dataset.skip });
+    Core.game.pend = Core.game.pend.filter(card => card.id !== elem.dataset.skip);
+    UI.renderRequests();
+  } else if ((elem = gen('[data-skip]'))) {
     if (UI.busy || Engine.rolling) return;
     const found = Core.game.pend.find(card => card.id === elem.dataset.skip);
     Core.game.pend = Core.game.pend.filter(card => card.id !== elem.dataset.skip);
@@ -922,7 +926,7 @@ document.addEventListener('click', event => {
   } else if (gen('[data-qsync]')) {
     if (!AI.archivistBusy && !UI.busy) AI.updateMemory(true);
   } else if (gen('[data-cancel]')) {
-    if (UI.busy || Engine.rolling) return;
+    if (UI.busy || Engine.rolling || Core.game.remote) return;
     Core.game.pend = [];
     Core.save();
     UI.renderRequests();
@@ -965,12 +969,14 @@ document.addEventListener('click', event => {
   } else if (gen('[data-qundo]')) UI.undoQueued();
   else if ((elem = gen('[data-mini]'))) {
     UI.openEditor(Core.currentPg(), 'camp');
-  } else if ((elem = gen('#who [data-i]'))) {
+  } else if ((elem = gen('#who [data-i]')) && !Core.game.remote) {
     Core.game.cur = +elem.dataset.i;
     UI.renderTurnChips();
     UI.renderQuickSheet();
     UI.renderFreeRollOptions();
     Core.saveSoon();
+  } else if ((elem = gen('[data-d]')) && Core.game.remote) {
+    Events.emit('intent', { type: 'dice', kind: 'die', sides: +elem.dataset.d });
   } else if ((elem = gen('[data-d]')) && Core.game.started && !UI.busy && !Engine.rolling) {
     const value = +elem.dataset.d,
       value2 = Engine.rollDie(value);
@@ -1021,7 +1027,7 @@ $('#opt').onclick = () => {
     );
 };
 $('#rg').onclick = UI.regenerate;
-$('#frgo').onclick = UI.freeRoll;
+$('#frgo').onclick = () => UI.freeRoll();
 $('#ffgo').onclick = async () => {
   if (!Core.game.started || UI.busy || Engine.rolling) return;
   const text = $('#ff').value.trim(),
@@ -1031,6 +1037,7 @@ $('#ffgo').onclick = async () => {
     return;
   }
   showError('');
+  if (Core.game.remote) return Events.emit('intent', { type: 'dice', kind: 'formula', formula: text });
   const rolled = Engine.rollFormula(formula);
   await Engine.showDice(
     rolled.r.map(die => ({ s: die.s, v: Math.abs(die.v) })),

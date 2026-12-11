@@ -9,12 +9,13 @@
    ===================================================================================== */
 (function (C) {
 'use strict';
-const { AI, Core, Data, Engine, Media, UI } = C;
+const { AI, Core, Data, Engine, Events, Media, UI } = C;
 const { ABILITIES, ABILITY_NAMES, AUTO_FAIL_CONDITIONS, SKILLS, SKILL_BY_ID, UNARMED } = Data;
 const { abilityCheckTotal, initiativeTotal, saveTotal, skillTotal } = Engine;
 const { $, $$, clampInt, clone, escapeHtml, normText, signed, signedSpaced } = Core;
 
-const logSystem = text => addEntry({ r: 'sys', t: text });
+/* sul dispositivo di un Giocatore il registro è quello del Master: le righe si spediscono a lui */
+const logSystem = text => (Core.game.remote ? Events.emit('remoteLog', text) : addEntry({ r: 'sys', t: text }));
 
 /* ================= tiri dei giocatori ================= */
 /* condizioni, tratti razziali e arma che incidono sul d20 di una carta */
@@ -124,6 +125,13 @@ async function rollCard(id) {
   const i = Core.game.pend.findIndex(die => die.id === id);
   if (i < 0) return;
   const card = Core.game.pend[i];
+  if (Core.game.remote) {
+    /* il dado lo tira il Master: la carta sparisce e torna se la richiesta non va a buon fine */
+    Core.game.pend.splice(i, 1);
+    renderRequests();
+    Events.emit('intent', { type: 'dice', kind: 'card', id, ua: card.ua, ai: card.ai, ex: card.ex });
+    return;
+  }
   if (card.k !== 'ini' && !Core.game.pl[card.w]) {
     Core.game.pend.splice(i, 1);
     renderRequests();
@@ -431,7 +439,7 @@ function setBusy(value) {
   }
 }
 async function reply(extra, auto, isQuestion) {
-  if (busy) return;
+  if (busy || Core.game.remote) return;
   /* con un Master umano la narrazione dell'IA è spenta: decide js/ui/master-panel.js */
   if (UI.regiaMode() !== 'ai_full') return UI.masterReply(extra, auto, isQuestion);
   const session = Core.game,
@@ -713,30 +721,38 @@ function nextFreePlayer(from, done) {
   }
   return -1;
 }
-function sendAction() {
-  let text = $('#in').value.trim();
-  if (!text || busy || Engine.rolling || !Core.game.started) return;
-  if (Core.game.pend.length) {
-    UI.showError('Prima completa i tiri richiesti, oppure annullali.');
+const clearInput = () => {
+  $('#in').value = '';
+  $('#in').style.height = '';
+};
+/* request = { text, pg }: azione arrivata dal dispositivo di un Giocatore (js/net/sync.js). Non tocca la casella
+   del Master e, se non si può eseguire, restituisce il motivo invece di mostrarlo qui. */
+function sendAction(request) {
+  const fail = message => (request ? message : void UI.showError(message));
+  let text = (request ? request.text : $('#in').value).trim();
+  if (!text || !Core.game.started) return;
+  if (Core.game.remote) {
+    clearInput();
+    Events.emit('intent', { type: 'chat', text });
     return;
   }
-  const multi = Core.game.pl.length > 1,
+  if (busy || Engine.rolling) return request ? 'Il tavolo è occupato: riprova tra poco.' : undefined;
+  if (Core.game.pend.length) return fail('Prima completa i tiri richiesti, oppure annullali.');
+  const who_ = request ? request.pg : Core.game.cur,
+    multi = Core.game.pl.length > 1,
     live = Engine.combatLive(),
     combat = Core.game.combat;
   let isReaction = false;
   if (live) {
     const active = Engine.currentCombatant();
-    if (Engine.reactMode) isReaction = true;
-    else if (Engine.isAutoTurn(active)) {
-      UI.showError(`Ora agisce ${active.name}: attendi, oppure usa "Reazione / Fuori turno".`);
-      return;
-    } else if (Core.game.cur !== active.pgIdx) {
-      UI.showError(`Non è il tuo turno: tocca a ${active.name}. Per una reazione usa "Reazione / Fuori turno".`);
-      return;
-    }
+    if (!request && Engine.reactMode) isReaction = true;
+    else if (Engine.isAutoTurn(active)) return fail(`Ora agisce ${active.name}: attendi, oppure usa "Reazione / Fuori turno".`);
+    else if (who_ !== active.pgIdx)
+      return fail(`Non è il tuo turno: tocca a ${active.name}.${request ? '' : ' Per una reazione usa "Reazione / Fuori turno".'}`);
   }
+  Core.game.cur = who_;
   if (live && !isReaction && Engine.END_TURN_RE.test(text)) {
-    $('#in').value = '';
+    if (!request) $('#in').value = '';
     Engine.endPlayerTurn();
     return;
   }
@@ -749,9 +765,10 @@ function sendAction() {
   const grp = multi && Core.game.mode === 'group' && !live;
   Core.game.act = Core.game.cur;
   Core.game.chain = 0;
-  UI.showError('');
-  $('#in').value = '';
-  $('#in').style.height = '';
+  if (!request) {
+    UI.showError('');
+    clearInput();
+  }
   combat.auto = 0;
   addEntry({
     r: 'pg',
@@ -940,12 +957,26 @@ function renderFreeRollOptions() {
       )
       .join('')}</optgroup>`;
 }
-async function freeRoll() {
-  if (busy || Engine.rolling || !Core.game.started) return;
-  const character = Core.currentPg(),
-    who = Core.pgName(Core.game.cur),
-    [kind, value] = $('#frk').value.split(':'),
-    adv = +$('#fradv').value;
+/* request = { pg, ref, adv }: tiro libero chiesto dal dispositivo di un Giocatore */
+async function freeRoll(request) {
+  if (!Core.game.started) return;
+  const ref = request ? request.ref : $('#frk').value,
+    adv = request ? request.adv : +$('#fradv').value;
+  if (Core.game.remote) return Events.emit('intent', { type: 'dice', kind: 'free', ref, adv });
+  if (busy || Engine.rolling) return;
+  const pg = request ? request.pg : Core.game.cur,
+    character = Core.game.pl[pg],
+    who = Core.pgName(pg),
+    [kind, value] = String(ref).split(':');
+  const known = {
+    sk: () => Object.hasOwn(SKILL_BY_ID, value),
+    ab: () => ABILITIES.includes(value),
+    ts: () => ABILITIES.includes(value),
+    ini: () => true,
+    at: () => !!Engine.weaponList(character)[+value],
+    dm: () => !!Engine.weaponList(character)[+value]
+  };
+  if (!character || !Object.hasOwn(known, kind) || !known[kind]()) return;
   let txt = '';
   if (kind === 'dm') {
     const attack = Engine.weaponList(character)[+value],
@@ -983,7 +1014,7 @@ async function freeRoll() {
     const rolled = Engine.rollD20(adv, Engine.isLucky(character)),
       total = rolled.v + mod;
     await Engine.showDice(Engine.d20Faces(rolled), `${who} · ${lab}`, String(total));
-    if (kind === 'ini') Engine.addToInitiative(who, total, mod, Core.game.cur);
+    if (kind === 'ini') Engine.addToInitiative(who, total, mod, pg);
     txt = `${who} · ${lab} (tiro libero): ${rolled.txt} ${signedSpaced(mod)} = ${total}`;
   }
   logSystem(txt);

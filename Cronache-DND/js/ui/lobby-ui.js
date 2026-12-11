@@ -57,7 +57,7 @@ function clientHtml(lobby) {
  <ul class="lbpeers">${party || '<li><small>In attesa del party del Master…</small></li>'}</ul>
  <h3>Porta un tuo personaggio</h3>
  <div class="row">${roster}<button type="button" data-lbnew>Crea un personaggio</button></div>
- <div class="row"><button type="button" id="lbready" class="${lobby.ready ? 'pri' : ''}" aria-pressed="${lobby.ready}"${online ? '' : ' disabled'}>${lobby.ready ? '✓ Pronto' : 'Pronto'}</button><button type="button" data-lbleave>Esci dalla stanza</button></div>`;
+ <div class="row">${lobby.pgs.some(pg => pg.mine) ? '<button type="button" class="pri" data-lbgo>Vai al tavolo ▶</button>' : ''}<button type="button" id="lbready" class="${lobby.ready ? 'pri' : ''}" aria-pressed="${lobby.ready}"${online ? '' : ' disabled'}>${lobby.ready ? '✓ Pronto' : 'Pronto'}</button><button type="button" data-lbleave>Esci dalla stanza</button></div>`;
 }
 const displayHtml = lobby => `<p class="lbcode">${lobby.roomCode}</p>
  <p>Questo dispositivo è lo <b>Schermo Tavolo</b>: mostra mappa, iniziativa e cronaca, senza personaggi.</p>
@@ -149,6 +149,7 @@ dialog.addEventListener('click', event => {
     closeLobby();
     UI.newPgEditor();
   } else if (elem.id === 'lbready') Net.setReady(!Core.lobby.ready);
+  else if (elem.dataset.lbgo != null) UI.closeLobby();
 });
 dialog.addEventListener('change', event => {
   const peerId = event.target.dataset && event.target.dataset.lbassign;

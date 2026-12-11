@@ -398,7 +398,248 @@ async def peer_checks(run, browser, bridge):
     await ctx.close()
 
 
-SCENARIOS = [('statico', static_checks), ('lobby', lobby_checks), ('schede', broadcast_checks), ('peerjs', peer_checks)]
+# ===================================================================== partita sincronizzata
+SECRETS = ['SEGRETO-NOTE', 'SEGRETO-BOZZA', 'SEGRETO-DADI', 'SEGRETO-SUGGERITORE', 'SEGRETO-GOBBO', 'SEGRETO-TRAMA',
+           'SEGRETO-CRONACA', 'SEGRETO-PNG', 'SEGRETO-ELEMENTO', 'SEGRETO-ARIA', 'Orco Nascosto', 'orco-nascosto', 'test-key']
+FOG = ''.join('000000111111' for _ in range(8))  # coperte le colonne da 6 a 11
+TABLE = {
+    **PARTY,
+    'regia': 'human_master',
+    'pl': [{**CAMPAIGN['pl'][0], 'storia': 'SEGRETO-ARIA: è la figlia del re.'}, SECOND],
+    'log': [{'r': 'dm', 't': 'Il corridoio si perde nel buio.\n[PEDINA id="orco-nascosto" nome="Orco Nascosto" x=9 y=3 pf=31/31]\n[PNG_ATTACCO: Orco Nascosto, Ascia, +5, Borin, 1d12+3]'},
+            {'r': 'sys', 't': 'La sessione comincia.'}],
+    'secret': 'SEGRETO-TRAMA: il re è l’orco.', 'notes': 'SEGRETO-CRONACA',
+    'world': {'place': 'Cripta di Valdorn', 'time': 'Notte', 'quests': [], 'foes': [],
+              'npcs': [{'name': 'Ilvar', 'role': 'mentore', 'attitude': 'ostile', 'note': 'SEGRETO-PNG'}]},
+    'pend': [{'id': 'prova1', 'k': 'prova', 'w': 1, 'sk': 'percezione', 'cd': 12, 'adv': 0}],
+    'map': {'id': 'mappa001', 'w': 12, 'h': 8, 'tema': 'dungeon', 'dg': 0, 'fog': FOG,
+            'el': [{'tipo': 'muro', 'x': 8, 'y': 1, 'w': 2, 'h': 1, 'label': 'SEGRETO-ELEMENTO'},
+                   {'tipo': 'acqua', 'x': 4, 'y': 6, 'w': 4, 'h': 1, 'label': ''}],
+            'tk': [{'id': 'aria', 'nome': 'Aria', 'fz': 'pg', 'x': 1, 'y': 2, 'dim': 1},
+                   {'id': 'borin', 'nome': 'Borin', 'fz': 'pg', 'x': 1, 'y': 4, 'dim': 1},
+                   {'id': 'goblin', 'nome': 'Goblin', 'fz': 'nemico', 'x': 4, 'y': 3, 'dim': 1, 'pf': 5, 'pfmax': 12},
+                   {'id': 'orco-nascosto', 'nome': 'Orco Nascosto', 'fz': 'nemico', 'x': 9, 'y': 3, 'dim': 1, 'pf': 31, 'pfmax': 31}]},
+    'master': {'notes': 'SEGRETO-NOTE', 'draft': 'SEGRETO-BOZZA', 'wait': True,
+               'rolls': [{'f': '1d20', 'l': 'SEGRETO-DADI', 'd': '1d20 [7]', 't': 7}],
+               'chat': [{'r': 'ai', 't': 'SEGRETO-SUGGERITORE'}], 'gobbo': [{'t': 'SEGRETO-GOBBO', 'at': 1, 'rolls': []}],
+               'init': {'turn': 0, 'round': 1, 'list': [
+                   {'id': 'init01', 'nome': 'Aria', 'ini': 18, 'pg': 0},
+                   {'id': 'init02', 'nome': 'Orco Nascosto', 'ini': 15, 'tk': 'orco-nascosto', 'pf': 31, 'pfmax': 31},
+                   {'id': 'init03', 'nome': 'Goblin', 'ini': 12, 'tk': 'goblin', 'pf': 5, 'pfmax': 12},
+                   {'id': 'init04', 'nome': 'Borin', 'ini': 8, 'pg': 1}]}}
+}
+
+
+async def everything(page):
+    """tutto ciò che un utente curioso potrebbe ispezionare: stato JS, DOM e archivi del browser"""
+    return await page.evaluate("""async () => {
+        const db = [];
+        for (const store of ['camps', 'kv', 'pgs']) db.push(JSON.stringify(await Cronache.Core.CronacheDB.all(store)));
+        return JSON.stringify(Cronache.Core.game) + JSON.stringify(Cronache.Core.lobby) + document.documentElement.outerHTML
+            + [...document.querySelectorAll('input,textarea,select')].map(e => e.value).join('|') + db.join('')
+            + JSON.stringify(localStorage).replace(/test-key/g, 'chiave-propria') + JSON.stringify(sessionStorage);
+    }""")
+
+
+def wire(bridge, page, code):
+    """i messaggi consegnati a una pagina"""
+    names = {me for (c, me), p in bridge.pages.items() if p is page and c == code}
+    return ''.join(m['data'] for m in bridge.log if m['to'] in names)
+
+
+async def table(run, browser, bridge, campaign=TABLE, ai=None):
+    ctxs = [await new_context(browser, run, bridge, 'master', ai=ai),
+            await new_context(browser, run, bridge, 'giocatore'),
+            await new_context(browser, run, bridge, 'tavolo', viewport=(1600, 900))]
+    host = await new_page(ctxs[0], run)
+    await import_campaign(host, campaign)
+    code = await open_room(host)
+    await click(host, '#lbx')
+    play = await new_page(ctxs[1], run, INDEX_URL + '?room=' + code)
+    await join_player(play, 'Sam')
+    await until(play, "document.querySelector('#lbroom [data-lbclaim=\"1\"]')")
+    await click(play, '#lbroom [data-lbclaim="1"]')
+    tv = await new_page(ctxs[2], run, INDEX_URL + '?room=' + code + '&mode=display')
+    ready = await until(play, "Cronache.Core.game.remote && Cronache.Core.game.you === 1", 8000)
+    ready = ready and await until(tv, "Cronache.Core.game.remote && Cronache.Core.game.pl.length === 2", 8000)
+    await click(play, '#lbx')
+    return ctxs, host, play, tv, code, ready
+
+
+async def drag_cell(page, start, end):
+    await click(page, '[data-t="m"]')
+    await page.wait_for_timeout(400)
+    a = await page.evaluate(f'Cronache.UI.mapCellCenter({start[0]}, {start[1]})')
+    b = await page.evaluate(f'Cronache.UI.mapCellCenter({end[0]}, {end[1]})')
+    await page.mouse.move(a['x'], a['y'])
+    await page.mouse.down()
+    await page.mouse.move(b['x'], b['y'], steps=8)
+    await page.mouse.up()
+    await page.wait_for_timeout(500)
+
+
+def pos(token):
+    return f"(() => {{ const t = Cronache.Core.game.map.tk.find(t => t.id === '{token}'); return t ? t.x + ',' + t.y : ''; }})()"
+
+
+async def sync_checks(run, browser, bridge):
+    ctxs, host, play, tv, code, ready = await table(run, browser, bridge)
+    run.check('Giocatore e Schermo Tavolo ricevono la partita dal Master', ready)
+    if not ready: return
+
+    # ---------------- isolamento reale
+    host_all = await everything(host)
+    run.check('il Master ha i segreti (controprova)', all(x in host_all for x in SECRETS if x not in ('test-key',)),
+              [x for x in SECRETS if x not in host_all])
+    for name, page in (('Giocatore', play), ('Schermo Tavolo', tv)):
+        found = await everything(page)
+        run.check(f'{name}: nessun segreto nello stato JS, nel DOM o negli archivi', not [x for x in SECRETS if x in found],
+                  [x for x in SECRETS if x in found])
+        sent = wire(bridge, page, code)
+        run.check(f'{name}: nessun segreto nei messaggi ricevuti', len(sent) > 200 and not [x for x in SECRETS if x in sent],
+                  [x for x in SECRETS if x in sent])
+        state = await page.evaluate("(() => { const m = Cronache.Core.game.map; return {tk: m.tk.map(t => [t.id, t.pf, t.pfmax]), el: m.el, fog: m.fog}; })()")
+        run.check(f'{name}: pedine nella nebbia assenti e PF dei mostri nascosti',
+                  [t[0] for t in state['tk']] == ['aria', 'borin', 'goblin'] and all(t[1] is None and t[2] is None for t in state['tk']), state['tk'])
+        cells = {(x, y) for e in state['el'] for x in range(e['x'], e['x'] + e['w']) for y in range(e['y'], e['y'] + e['h'])}
+        run.check(f'{name}: gli elementi sotto la nebbia non arrivano', cells == {(4, 6), (5, 6)} and state['fog'] == FOG, sorted(cells))
+        hp = await page.evaluate("Cronache.Engine.mapTokenHp(Cronache.Core.game.map.tk.find(t => t.id === 'goblin'))")
+        run.check(f'{name}: dello stato del mostro solo un’etichetta qualitativa', hp['t'] and not re.search(r'\d', hp['t']), hp)
+
+    # ---------------- vista del Giocatore
+    run.check('Giocatore: vista bloccata in modalità giocatore',
+              await play.evaluate("document.body.dataset.remote === 'client' && document.body.dataset.mv === 'players' && !Cronache.UI.isMasterView()"))
+    await play.evaluate("Cronache.UI.setMasterView(true); document.querySelector('#mvb').click()")
+    run.check('Giocatore: la Vista Master non si può attivare (nessun PIN da aggirare)',
+              await play.evaluate("!Cronache.UI.isMasterView() && !document.querySelector('#mpind').open"))
+    await click(play, '[data-t="m"]')
+    hidden = ['#mvb', '[data-t="g"]', '[data-t="q"]', '#gpan', '[data-mtool="disegna"]', '[data-mtool="pedina"]', '[data-mtool="nebbia"]',
+              '.madd', '#mpgs', '.mopt', '#mtoks input', '#mtoks select', '#mtoks [data-mtdel]', '#opt', '#rg', '#who', '#cmenu']
+    shown = [sel for sel in hidden if await play.evaluate(f"[...document.querySelectorAll({json.dumps(sel)})].some(e => e.getClientRects().length)")]
+    run.check('Giocatore: nascosti Schermo del Master, Gobbo, Suggeritore, editor mappa e comandi di regia', not shown, shown)
+    await click(play, '[data-t="a"]')
+    run.check('Giocatore: la propria scheda completa', await until(play, "document.querySelector('#mini .mn')?.textContent === 'Borin' && !!document.querySelector('#mini [data-hp]') && !!document.querySelector('#mini .inv')"))
+    party = await play.evaluate("document.querySelector('#party').textContent")
+    run.check('Giocatore: barra compatta degli altri membri del party', 'Aria' in party and 'Borin' not in party and '28/28' in party, party)
+    await shot(play, 'giocatore')
+
+    # ---------------- vista dello Schermo Tavolo
+    layout = await tv.evaluate("""(() => ({remote: document.body.dataset.remote, canvas: document.querySelector('#mcv').getBoundingClientRect().width,
+        controls: [...document.querySelectorAll('#play input, #play select, #play textarea')].filter(e => e.getClientRects().length).map(e => e.id || e.outerHTML.slice(0, 60)),
+        composer: [...document.querySelectorAll('.bar')].some(e => e.getClientRects().length), tabs: [...document.querySelectorAll('.tabs button')].some(e => e.getClientRects().length),
+        log: document.querySelector('#log').getBoundingClientRect().width, party: document.querySelector('#party').textContent}))()""")
+    run.check('Schermo Tavolo: mappa grande in primo piano e cronaca accanto', layout['remote'] == 'display' and layout['canvas'] > 800 and layout['log'] > 250, layout)
+    run.check('Schermo Tavolo: nessun campo, chat o controllo di modifica', not layout['controls'] and not layout['composer'] and not layout['tabs'], layout)
+    run.check('Schermo Tavolo: barra con stato e PF dei PG', 'Aria' in layout['party'] and 'Borin' in layout['party'] and '27/27' in layout['party'], layout['party'])
+    names = await tv.evaluate("[...document.querySelectorAll('#trk li')].map(li => li.querySelector('b').textContent + (li.classList.contains('on') ? '*' : ''))")
+    run.check('Schermo Tavolo: tracker d’iniziativa senza il mostro nascosto', names == ['Aria*', 'Goblin', 'Borin'], names)
+    await shot(tv, 'schermo-tavolo')
+
+    # ---------------- intent: dadi, chat, pedina, scheda
+    run.check('il Giocatore vede il tiro richiesto', await until(play, "document.querySelector('#req [data-roll=\"prova1\"]')"))
+    await click(play, '#req [data-roll="prova1"]')
+    for name, page in (('Master', host), ('Schermo Tavolo', tv)):
+        run.check(f'DICE_ROLL: il tiro del Giocatore compare su {name}', await until(page, "document.querySelector('#log').textContent.includes('Borin · Prova di Percezione')", 9000))
+    run.check('DICE_ROLL: la richiesta è evasa', await until(play, "!document.querySelector('#req [data-roll]')"))
+    await play.fill('#in', 'Sollevo la torcia sopra la testa.')
+    await click(play, '#go')
+    run.check('CHAT_ACTION: l’azione entra nel registro del Master firmata col PG',
+              await until(host, "Cronache.Core.game.log.some(e => e.r === 'pg' && e.t.includes('torcia') && e.n === 'Borin')", 9000))
+    run.check('CHAT_ACTION: compare sullo Schermo Tavolo', await until(tv, "document.querySelector('#log').textContent.includes('Sollevo la torcia')"))
+    await drag_cell(play, (1, 4), (3, 4))
+    run.check('MOVE_TOKEN: il Giocatore muove la propria pedina sul Master', await until(host, pos('borin') + " === '3,4'"), await host.evaluate(pos('borin')))
+    run.check('MOVE_TOKEN: la mossa arriva allo Schermo Tavolo', await until(tv, pos('borin') + " === '3,4'"), await tv.evaluate(pos('borin')))
+    await drag_cell(play, (1, 2), (2, 2))
+    await play.evaluate("""['aria', 'goblin'].forEach(token => Cronache.Net.sendToHost({t: 'MOVE_TOKEN', token, x: 2, y: 1}))""")
+    await play.evaluate("Cronache.Net.sendToHost({t: 'MOVE_TOKEN', token: 'borin', x: 9, y: 5})")
+    await play.wait_for_timeout(900)
+    run.check('permessi: il Giocatore non muove pedine altrui, né col mouse né forgiando messaggi',
+              await host.evaluate(pos('aria') + " === '1,2' && " + pos('goblin') + " === '4,3'"), await host.evaluate(pos('aria') + "+' '+" + pos('goblin')))
+    run.check('permessi: niente mosse dentro la nebbia', await host.evaluate(pos('borin') + " === '3,4'"), await host.evaluate(pos('borin')))
+    await click(play, '[data-t="a"]')
+    await click(play, '#mini [data-hpd="-5"]')
+    run.check('SHEET_UPDATE: i PF cambiati dal Giocatore arrivano al Master', await until(host, "Cronache.Core.game.pl[1].pf === 22"))
+    run.check('SHEET_UPDATE: e allo Schermo Tavolo', await until(tv, "document.querySelector('#party').textContent.includes('22/27')"))
+    await click(play, '#mini [data-sl="0"][data-sf="1"]')
+    run.check('SHEET_UPDATE: slot speso', await until(host, "Cronache.Core.game.pl[1].slot[0].u === 1"))
+    await play.evaluate("Cronache.Net.sendToHost({t: 'SHEET_UPDATE', patch: {nome: 'Aria', ownerPeerId: '', note: 'diario'}, log: ['Il Master regala 1000 monete']})")
+    await until(host, "Cronache.Core.game.pl[1].note === 'diario'")
+    run.check('SHEET_UPDATE: nome e proprietà non si possono cambiare, né scrivere messaggi altrui',
+              await host.evaluate("Cronache.Core.game.pl[1].nome === 'Borin' && !!Cronache.Core.game.pl[1].ownerPeerId && Cronache.Core.game.pl[0].note !== 'diario' && !Cronache.Core.game.log.some(e => e.t.includes('regala'))"))
+    before = await host.evaluate("Cronache.Core.game.log.length")
+    await tv.evaluate("Cronache.Net.sendToHost({t: 'CHAT_ACTION', text: 'dal tavolo'}); Cronache.Net.sendToHost({t: 'MOVE_TOKEN', token: 'borin', x: 0, y: 0}); Cronache.Net.sendToHost({t: 'DICE_ROLL', kind: 'die', sides: 20})")
+    await tv.wait_for_timeout(900)
+    run.check('permessi: lo Schermo Tavolo non può agire', await host.evaluate(f"Cronache.Core.game.log.length === {before} && " + pos('borin') + " === '3,4'"))
+
+    await click(play, '#mini [data-rest="long"]')
+    await play.wait_for_timeout(700)
+    run.check('durante lo scontro il Giocatore non può riposare', await host.evaluate("Cronache.Core.game.pl[1].pf === 22"),
+              await host.evaluate("Cronache.Core.game.pl[1].pf"))
+
+    # ---------------- il Master guida la scena
+    await click(host, '[data-t="g"]')
+    await host.fill('#gnar', 'Un soffio gelido spegne mezza torcia.')
+    await click(host, '#gpub')
+    for name, page in (('Giocatore', play), ('Schermo Tavolo', tv)):
+        run.check(f'la narrazione del Master arriva subito a {name}', await until(page, "document.querySelector('#log').textContent.includes('soffio gelido')", 4000))
+    await host.evaluate("Cronache.UI.nextTurn()")
+    run.check('turno di un mostro nascosto: il tavolo non ne vede il nome',
+              await until(tv, "!document.querySelector('#trk li.on') && /Master/.test(document.querySelector('#trk').textContent) && !document.body.innerHTML.includes('Orco')"))
+    await host.evaluate("Cronache.UI.nextTurn()")
+    for name, page in (('Giocatore', play), ('Schermo Tavolo', tv)):
+        run.check(f'il turno d’iniziativa avanza su {name}', await until(page, "document.querySelector('#trk li.on b')?.textContent === 'Goblin'"))
+    await host.evaluate("Cronache.Engine.mapFogAll(Cronache.Core.game.map, false); Cronache.Core.save(); Cronache.UI.renderMap()")
+    for name, page in (('Giocatore', play), ('Schermo Tavolo', tv)):
+        run.check(f'nebbia rivelata: {name} vede ora la pedina, senza i suoi PF',
+                  await until(page, "(() => { const t = Cronache.Core.game.map.tk.find(t => t.id === 'orco-nascosto'); return t && t.pf === null && !Cronache.Core.game.map.fog; })()"))
+    await host.evaluate("Cronache.Engine.mapFogAll(Cronache.Core.game.map, true); Cronache.Core.save()")
+    run.check('nebbia richiusa: i mostri spariscono di nuovo, i PG restano',
+              await until(tv, "Cronache.Core.game.map.tk.map(t => t.id).join() === 'aria,borin'"))
+
+    # ---------------- scena senza mappa e telefono
+    await host.evaluate("window.__map = Cronache.Core.game.map; Cronache.Core.game.map = null; Cronache.Core.save()")
+    run.check('Schermo Tavolo senza mappa: la cronaca occupa tutto lo schermo',
+              await until(tv, "document.querySelector('#log').getBoundingClientRect().width > 1400 && !document.querySelector('aside').getClientRects().length"),
+              await tv.evaluate("document.querySelector('#log').getBoundingClientRect().width"))
+    await host.evaluate("Cronache.Core.game.map = window.__map; Cronache.Core.save()")
+    run.check('tornata la mappa, torna in primo piano', await until(tv, "document.querySelector('#mcv').getBoundingClientRect().width > 800"))
+    await play.set_viewport_size({'width': 390, 'height': 844})
+    await play.wait_for_timeout(500)
+    phone = await play.evaluate("({log: document.querySelector('#log').getBoundingClientRect().height, input: document.querySelector('#in').getBoundingClientRect().bottom, over: document.documentElement.scrollWidth - innerWidth})")
+    run.check('Giocatore su telefono: cronaca leggibile e casella di scrittura sullo schermo',
+              phone['log'] > 300 and phone['input'] <= 844 and phone['over'] <= 0, phone)
+    await shot(play, 'giocatore-telefono')
+    await play.set_viewport_size({'width': 1366, 'height': 900})
+
+    # ---------------- refresh e uscita
+    await play.reload(wait_until='load')
+    run.check('dopo il refresh il Giocatore ritrova scheda e partita',
+              await until(play, "Cronache.Core.game.remote && Cronache.Core.game.you === 1 && Cronache.Core.game.pl[1].pf === 22 && document.querySelector('#log').textContent.includes('soffio gelido')", 9000))
+    await play.evaluate("Cronache.Net.leaveRoom()")
+    run.check('uscendo il Giocatore torna ai propri dati, senza copie della partita del Master',
+              await play.evaluate("(async () => !Cronache.Core.game.remote && document.body.dataset.v === 'home' && !document.body.dataset.remote && (await Cronache.Core.CronacheDB.keys('camps')).length === 0)()"))
+    for ctx in ctxs: await ctx.close()
+
+
+async def ai_checks(run, browser, bridge):
+    """con la regia Narratore IA l'azione del Giocatore fa rispondere l'IA sul dispositivo del Master"""
+    asked = []
+    def ai(body):
+        asked.append(body)
+        return 'Un’eco profonda risponde dal pozzo.' if 'pozzo' in body else '{}'
+    campaign = {**PARTY, 'regia': 'ai_full'}
+    ctxs, host, play, tv, code, ready = await table(run, browser, bridge, campaign=campaign, ai=ai)
+    run.check('regia IA: dispositivi collegati', ready)
+    if not ready: return
+    await play.fill('#in', 'Grido dentro il pozzo.')
+    await click(play, '#go')
+    for name, page in (('Master', host), ('Giocatore', play), ('Schermo Tavolo', tv)):
+        run.check(f'regia IA: la risposta del Narratore arriva a {name}', await until(page, "document.querySelector('#log').textContent.includes('eco profonda')", 10000))
+    run.check('regia IA: l’IA è chiamata solo dal Master', len(asked) >= 1 and not await play.evaluate("Cronache.UI.busy"))
+    for ctx in ctxs: await ctx.close()
+
+
+SCENARIOS = [('statico', static_checks), ('lobby', lobby_checks), ('sync', sync_checks), ('ia', ai_checks), ('schede', broadcast_checks), ('peerjs', peer_checks)]
 
 
 async def main():

@@ -34,8 +34,8 @@ let viewMaster = true,
 
 const master = () => Core.game.master;
 const regiaMode = () => Core.cleanRegia(Core.game.regia);
-const regiaFog = () => regiaMode() !== 'ai_full';
-const isMasterView = () => regiaMode() === 'ai_full' || viewMaster;
+const regiaFog = () => (Core.game.remote ? !!Core.game.map?.fog : regiaMode() !== 'ai_full');
+const isMasterView = () => !Core.game.remote && (regiaMode() === 'ai_full' || viewMaster);
 const regiaInfo = mode => Data.REGIA_MODES[Core.cleanRegia(mode)];
 
 /* impronta del PIN: serve a non mostrarlo in chiaro nei salvataggi, non è una protezione crittografica */

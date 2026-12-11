@@ -60,6 +60,10 @@ function renderQuickSheet() {
   const character = Core.currentPg(),
     miniEl = $('#mini');
   if (!character || !miniEl) return;
+  if (Core.game.remote && Core.game.you < 0) {
+    miniEl.innerHTML = '<small>Scegli il tuo personaggio dalla lobby (pulsante 🕯 in alto).</small>';
+    return;
+  }
   const hpKey = Core.game.id + ':' + Core.game.cur,
     hpValue = character.pf + character.pft,
     prev = lastHpView && lastHpView.k === hpKey ? lastHpView.v : null;
@@ -406,16 +410,15 @@ async function editorAction(action, button) {
     if (editor.kind === 'camp') {
       const i = Core.game.pl.indexOf(character);
       if (i >= 0)
-        Core.game.log.push({
-          r: 'sys',
-          t: `${Core.pgName(i)} spende un dado vita: d${classInfo} [${value}] ${signedSpaced(conMod)} = ${healed} → PF ${before} → ${character.pf}/${character.pfmax}.`
-        });
+        UI.logSystem(
+          `${Core.pgName(i)} spende un dado vita: d${classInfo} [${value}] ${signedSpaced(conMod)} = ${healed} → PF ${before} → ${character.pf}/${character.pfmax}.`
+        );
     }
   } else if (action === 'long') {
     Engine.longRest(character);
     if (editor.kind === 'camp') {
       const i = Core.game.pl.indexOf(character);
-      if (i >= 0) Core.game.log.push({ r: 'sys', t: `${Core.pgName(i)} completa un riposo lungo: PF e slot ripristinati.` });
+      if (i >= 0) UI.logSystem(`${Core.pgName(i)} completa un riposo lungo: PF e slot ripristinati.`);
     }
   } else if (action === 'slots') {
     if (!CLASSES[character.classe]?.t) {

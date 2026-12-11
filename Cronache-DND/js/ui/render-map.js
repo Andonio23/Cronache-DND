@@ -50,7 +50,10 @@ const EDIT_TOOLS = ['disegna', 'nebbia', 'pedina'];
 const masterView = () => UI.isMasterView(),
   fogActive = map => !!(map && map.fog) && UI.regiaFog();
 /* nella Vista Giocatori le pedine sotto la nebbia non si vedono e non si toccano */
-const tokenVisible = (map, tok) => masterView() || !fogActive(map) || !Engine.mapTokenHidden(map, tok);
+/* su un dispositivo remoto arrivano solo le pedine visibili (le filtra il Master) */
+const tokenVisible = (map, tok) => !!Core.game.remote || masterView() || !fogActive(map) || !Engine.mapTokenHidden(map, tok);
+/* un Giocatore muove soltanto la pedina del proprio personaggio; lo Schermo Tavolo nessuna */
+const canMove = tok => !Core.game.remote || (Core.game.you >= 0 && Engine.mapTokenPg(tok) === Core.game.you);
 
 /* stato della vista (solo in memoria) */
 const view = { s: 32, ox: 0, oy: 0, mapId: '', fit: 32 };
@@ -584,6 +587,7 @@ function scheduleDraw() {
 
 /* ================= disegno dinamico ================= */
 function activeToken(map) {
+  if (Core.game.remote) return map.tk.find(tok => tok.id === Core.game.tracker.turnTk) || null;
   if (!Engine.combatLive()) return null;
   const active = Engine.currentCombatant();
   if (!active) return null;
@@ -1148,6 +1152,11 @@ function fitBoxHeight(map) {
 function saveMap() {
   Core.save();
 }
+/* dopo aver spostato una pedina: salvataggio, oppure richiesta al Master */
+function commitMove(tok) {
+  if (Core.game.remote) Events.emit('intent', { type: 'move', token: tok.id, x: tok.x, y: tok.y });
+  else saveMap();
+}
 function centerCell(map) {
   const { w, h } = boxSize(),
     world = toWorld(w / 2, h / 2);
@@ -1204,7 +1213,7 @@ function onPointerDown(event) {
   const world = toWorld(point.x, point.y);
   if (tool === 'move') {
     const tok = hitToken(map, world);
-    if (tok) {
+    if (tok && canMove(tok)) {
       drag = { id: tok.id, sx: point.x, sy: point.y, px: point.x, py: point.y, gx: world.x - tok.x, gy: world.y - tok.y, tx: tok.x, ty: tok.y, moved: false };
       canvas.style.cursor = 'grabbing';
     } else pan = { sx: point.x, sy: point.y, ox: view.ox, oy: view.oy, moved: false };
@@ -1316,7 +1325,7 @@ function onPointerUp(event) {
       if (Engine.mapMoveTo(map, tok.id, drag.tx, drag.ty)) {
         selected = tok.id;
         drag = null;
-        saveMap();
+        commitMove(tok);
         renderMap();
         setStatus(`${tok.nome} ora è in (${tok.x},${tok.y}). ${info.long.split(' · ').slice(1).join(' · ')}`);
         canvas.style.cursor = '';
@@ -1361,9 +1370,9 @@ function onKey(event) {
     event.preventDefault();
     const [dx, dy] = arrows[event.key],
       tok = map.tk.find(item => item.id === selected);
-    if (tok && tool === 'move') {
+    if (tok && tool === 'move' && canMove(tok)) {
       if (Engine.mapMoveTo(map, tok.id, tok.x + dx, tok.y + dy)) {
-        saveMap();
+        commitMove(tok);
         renderMap();
       } else setStatus(`${tok.nome} non può spostarsi in quella direzione.`);
     } else {
