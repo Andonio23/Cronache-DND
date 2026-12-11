@@ -9,7 +9,7 @@ Riesegue tutti gli altri controlli sul solo progetto:
      simulazione della Mappa Tattica (runtime_mappa.py), della Fase 1 (runtime_fase1.py:
      inventario, riposi, compendio, memoria a lungo termine, AI locale, voce) e della Fase 2 (runtime_fase2.py:
      4 regie, Vista Master/Giocatori con PIN, editor mappa, nebbia di guerra, Schermo del Master,
-     Suggeritore e Gobbo), con 0 errori in console
+     Suggeritore e Gobbo) e della barra laterale ridimensionabile (runtime_aside.py), con 0 errori in console
   5. portabilità (portability.js) e analisi come script classici (acorn)
 uso: python audit_progetto.py [<cartella Cronache-DND> [<cartella output report>]]
    (senza argomenti: ../Cronache-DND accanto a questa cartella e report in strumenti-audit/report)
@@ -128,6 +128,10 @@ def point4():
     py('runtime_fase2.py', os.path.join(PROJ, 'index.html'), f2_out, os.path.join(OUTDIR, 'screenshot-fase2'), check=False)
     f2 = json.load(open(f2_out, encoding='utf-8')) if os.path.exists(f2_out) else {'controlli': [], 'errori': ['runtime_fase2.py non ha prodotto risultati']}
     errs += ['fase 2: ' + e for e in f2['errori']]
+    as_out = os.path.join(WORK, 'aside.json')
+    py('runtime_aside.py', os.path.join(PROJ, 'index.html'), as_out, os.path.join(OUTDIR, 'screenshot-aside'), check=False)
+    asd = json.load(open(as_out, encoding='utf-8')) if os.path.exists(as_out) else {'controlli': [], 'errori': ['runtime_aside.py non ha prodotto risultati']}
+    errs += ['barra laterale: ' + e for e in asd['errori']]
     add('4', [
         f"Chromium headless via file://: {sum(f in local_loaded for f in expected)}/{len(expected)} file CSS/JS caricati, window.Cronache con i livelli {rt['project']['has_namespace']}",
         f"{len(rt['project']['states'])} stati dell'interfaccia percorsi senza errori",
@@ -135,7 +139,9 @@ def point4():
         f"Mappa Tattica: {sum(c['ok'] for c in mp['controlli'])}/{len(mp['controlli'])} controlli superati (desktop e mobile touch), screenshot in {os.path.join(OUTDIR, 'screenshot-mappa')}",
         f"Fase 1 (inventario, riposi, compendio, memoria a lungo termine, AI locale, Smart Buffering della voce): {sum(c['ok'] for c in f1['controlli'])}/{len(f1['controlli'])} controlli superati",
         f"Fase 2 (regie ai_full/human_master/hybrid_copilot/hybrid_director, Vista Master/Giocatori con PIN, editor mappa, nebbia di guerra, Schermo del Master): {sum(c['ok'] for c in f2['controlli'])}/{len(f2['controlli'])} controlli superati",
+        f"Barra laterale ridimensionabile (maniglia, limiti, doppio clic, pulsante, tastiera, mappa che si adatta, persistenza, mobile): {sum(c['ok'] for c in asd['controlli'])}/{len(asd['controlli'])} controlli superati",
     ], errs)
+    json.dump(asd, open(os.path.join(OUTDIR, 'aside.json'), 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
     json.dump(f2, open(os.path.join(OUTDIR, 'fase2.json'), 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
     json.dump(f1, open(os.path.join(OUTDIR, 'fase1.json'), 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
     json.dump(mp, open(os.path.join(OUTDIR, 'mappa.json'), 'w'), indent=1, ensure_ascii=False)

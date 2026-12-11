@@ -19,6 +19,10 @@ Repository: `Cronache-DND/` (l'app) + `strumenti-audit/` (verifiche automatiche)
 - Font: **Cinzel** (titoli), **Cormorant Garamond** (narrazione), **Figtree** (interfaccia).
 - Palette scura, toni pergamena, filetti dorati: usare le variabili CSS esistenti in `css/theme.css`.
 - Ogni nuova UI deve riusare classi/componenti esistenti (`css/components.css`) e restare coerente.
+- Layout partita: la larghezza di `<aside>` è `--aside-w` (default in `css/theme.css`), limitata da `--aside-fit`
+  in `css/layout.css` e gestita da `js/ui/aside-resize.js` (chiave `localStorage` `cronache_aside_width`). Non fissare
+  larghezze in px alla colonna destra; ciò che sta in `<aside>` deve reggere da 300px a 75vw, la chat da 320px
+  (le media query sul viewport non bastano). Sotto gli 860px la barra è un cassetto e non si ridimensiona.
 
 ## 4. Pipeline a checkpoint (obbligatoria)
 Dopo **OGNI** checkpoint, dalla root del repository:
@@ -26,7 +30,7 @@ Dopo **OGNI** checkpoint, dalla root del repository:
     python Cronache-DND/verifica.py
     python strumenti-audit/audit_progetto.py
 
-(l'audit include i test headless Playwright: avvio, partita simulata, Mappa Tattica, Fase 1 e successive;
+(l'audit include i test headless Playwright: avvio, partita simulata, Mappa Tattica, Fase 1 e successive, barra laterale;
 report e screenshot in `strumenti-audit/report/`, esclusa da git). Funziona anche su Windows (modalità UTF-8
 forzata). Ogni nuova funzione va coperta da un test headless aggiunto al Punto 4 di `audit_progetto.py`. Risolvere **ogni** errore fino a **0 errori**, poi:
 

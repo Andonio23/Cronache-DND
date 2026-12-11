@@ -66,7 +66,8 @@
  </div>
 </main>
 <aside aria-label="Scheda, dadi, quaderno e mappa">
- <div class="tabs" role="tablist"><button data-t="a" aria-selected="true">Scheda</button><button data-t="b" aria-selected="false">Dadi</button><button data-t="q" aria-selected="false">Quaderno</button><button data-t="m" aria-selected="false">Mappa<i class="bd" id="mtbd" hidden>!</i></button><button data-t="g" class="solo-master solo-umano" aria-selected="false">Master<i class="bd" id="gtbd" hidden>!</i></button><button id="sbx" aria-label="Chiudi">✕</button></div>
+ <div id="asplit" class="asplit" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Larghezza della barra laterale" title="Trascina per ridimensionare · doppio clic per la larghezza predefinita"></div>
+ <div class="tabs" role="tablist"><button data-t="a" aria-selected="true">Scheda</button><button data-t="b" aria-selected="false">Dadi</button><button data-t="q" aria-selected="false">Quaderno</button><button data-t="m" aria-selected="false">Mappa<i class="bd" id="mtbd" hidden>!</i></button><button data-t="g" class="solo-master solo-umano" aria-selected="false">Master<i class="bd" id="gtbd" hidden>!</i></button><button id="aswide" type="button" aria-pressed="false" aria-label="Allarga la barra laterale" title="Allarga la barra laterale"><span aria-hidden="true">⇔</span></button><button id="sbx" aria-label="Chiudi">✕</button></div>
  <div class="pan" data-p="a" id="mini"></div>
  <div class="pan" data-p="b" hidden>
   <h3>Tiro libero</h3>
@@ -210,6 +211,7 @@
 <script src="data/providers.js"></script>
 <script src="data/compendium.js"></script>
 <script src="js/core/utils.js"></script>
+<script src="js/ui/aside-resize.js"></script>
 <script src="js/engine/rules.js"></script>
 <script src="js/core/db.js"></script>
 <script src="js/core/state.js"></script>

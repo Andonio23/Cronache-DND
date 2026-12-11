@@ -1400,12 +1400,28 @@ function onKey(event) {
     canvas.addEventListener('contextmenu', event => event.preventDefault());
   }
   const box = $('#mbox');
-  if (box && typeof ResizeObserver === 'function')
+  if (box && typeof ResizeObserver === 'function') {
+    let seenW = 0,
+      seenH = 0;
     new ResizeObserver(() => {
-      if (drag || pinch) return;
-      view.mapId = '';
-      scheduleDraw();
+      const { w, h } = boxSize(),
+        map = Core.game.map;
+      if (w === seenW && h === seenH) return;
+      const widthChanged = w !== seenW;
+      seenW = w;
+      seenH = h;
+      if (!w || !h || !map) return;
+      /* si adatta e ridisegna subito, prima che il browser dipinga: il canvas non appare mai stirato.
+         La pedina selezionata e la misura restano (si azzerano solo cambiando mappa). */
+      if (!drag && !pinch && view.mapId === map.id) fitView(map);
+      drawMap();
+      /* nuova larghezza (maniglia, finestra): al fotogramma successivo si ricalcola l'altezza del riquadro */
+      if (widthChanged)
+        requestAnimationFrame(() => {
+          if (Core.game.map) fitBoxHeight(Core.game.map);
+        });
     }).observe(box);
+  }
   const panel = $('#mpan');
   if (panel) {
     panel.addEventListener('click', async event => {
@@ -1518,6 +1534,10 @@ function onKey(event) {
       if (mapTabSelected() && !mobileQuery.matches) setExpanded(!expanded);
       else mapOpen(true, topButton);
     });
+  /* larghezza scelta a mano per la barra laterale: la vista espansa della mappa le cede il passo */
+  Events.on('asideResize', () => {
+    if (expanded && !mobileQuery.matches) setExpanded(false);
+  });
   Events.on('state', () => {
     updateTopButton();
     if (document.body.dataset.v !== 'play' && expanded) setExpanded(false);

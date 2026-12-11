@@ -95,7 +95,9 @@
 }
 /* gioco */
 #play {
-  grid-template-columns: 1fr 340px;
+  /* larghezza della barra laterale: scelta dall'utente (js/ui/aside-resize.js) entro 300px … 75vw, con almeno 320px alla chat */
+  --aside-fit: clamp(300px, var(--aside-w), max(300px, min(75vw, 100vw - 320px)));
+  grid-template-columns: minmax(0, 1fr) var(--aside-fit);
   height: 100svh;
   height: 100dvh;
 }
@@ -165,7 +167,11 @@ aside {
   border-bottom: 1px solid var(--line);
 }
 .tabs button {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   border: 0;
   border-radius: 0;
   border-bottom: 2px solid transparent;
@@ -475,6 +481,25 @@ label.ck > span {
   background: transparent;
   border-color: #5a4a22;
 }
+/* due colonne: la maniglia si ancora alla barra; la chat è un contenitore, perché la sua larghezza ora la sceglie l'utente */
+@media (min-width: 861px) {
+    aside {
+      position: relative;
+      min-width: 0;
+    }
+    main {
+      container: chat / inline-size;
+    }
+}
+/* chat stretta: la barra superiore va a capo invece di traboccare */
+@container chat (max-width: 920px) {
+    .top {
+      flex-wrap: wrap;
+    }
+    .top h2 {
+      flex: 1 1 120px;
+    }
+}
 @media (max-width: 860px) {
     .hero {
       grid-template-columns: 1fr;
@@ -491,6 +516,10 @@ label.ck > span {
     #sbt,
     #sbx {
       display: block;
+    }
+    #asplit,
+    .tabs #aswide {
+      display: none;
     }
     #st {
       display: none;
