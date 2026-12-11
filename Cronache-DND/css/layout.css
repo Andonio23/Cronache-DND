@@ -383,6 +383,9 @@ label.ck {
   gap: 8px;
   min-height: 36px;
 }
+label.ck > input {
+  flex: none;
+}
 label.ck > span {
   color: var(--ink);
   font-size: var(--fs);

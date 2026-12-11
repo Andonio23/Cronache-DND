@@ -8,7 +8,7 @@
    ===================================================================================== */
 (function (C) {
 'use strict';
-const { Core, Data, Engine, UI } = C;
+const { Core, Data, Engine, Events, UI } = C;
 const { ARMORS, CLASSES, FULL_CASTER_SLOTS, SCALING_CANTRIPS, UNARMED, WEAPONS } = Data;
 const { clampInt, isNumeric, newId, normText, signedSpaced } = Core;
 const { abilityMod, profBonus } = Engine;
@@ -307,6 +307,7 @@ function nextCombatant() {
   }
   combat.done = combat.done.filter(mark => mark.r >= combat.round - 1);
   combat.turnLog = Core.game.log.length;
+  Events.emit('combatTurn');
   syncCombatUi();
 }
 const autoDirective = combatant =>
@@ -533,6 +534,7 @@ function removeCombatant(i) {
   const wasCur = i === combat.turnIdx,
     removed = combat.order[i];
   combat.order.splice(i, 1);
+  Events.emit('combatRemove', removed.name);
   if (!removed.isPg) Engine.mapFoeDown(removed.name); /* esce anche dalla mappa tattica */
   if (!combat.order.length) Core.game.combat = Core.newCombat();
   else {
@@ -552,6 +554,7 @@ function removeCombatant(i) {
   UI.renderQuickSheet();
 }
 function endCombat() {
+  Events.emit('combatEnd');
   reactMode = false;
   Core.game.combat = Core.newCombat();
   Core.save();

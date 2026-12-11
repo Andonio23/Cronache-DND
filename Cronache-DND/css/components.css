@@ -2792,3 +2792,52 @@ body[data-remote='display'] :is(#log, .trk, .party) {
     height: calc(55dvh - 32px) !important;
   }
 }
+
+/* ----- automatismi della narrazione in cronaca (js/ui/render-narrative.js) ----- */
+.m.nxc {
+  align-self: center;
+  width: min(100%, 560px);
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  text-align: center;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.nxc[data-nxk='check'],
+.nxc[data-nxk='combat'] {
+  border-color: var(--acc);
+}
+.nxc .nxh b {
+  color: var(--gold2);
+}
+.nxc small {
+  color: var(--mute);
+}
+.nxc .nxr {
+  font-family: var(--cin);
+}
+.nxc .nxr.ok {
+  color: var(--ok);
+}
+.nxc .nxr.ko {
+  color: var(--bad);
+}
+.nxc .nxr.off {
+  color: var(--mute);
+}
+.nxc.undone .nxh {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+.nxc .nxm {
+  justify-content: center;
+}
+.nxc .nxm input {
+  width: 5em;
+}
+.nxc .nxm select {
+  width: auto;
+}

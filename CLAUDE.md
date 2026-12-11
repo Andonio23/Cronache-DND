@@ -39,14 +39,27 @@ Repository: `Cronache-DND/` (l'app) + `strumenti-audit/` (verifiche automatiche)
 - Ciò che parte verso i dispositivi si **costruisce** campo per campo in `js/net/sync.js` (mai una copia ripulita):
   un nuovo campo di `game` resta privato finché non lo si aggiunge lì, con la sua prova in `runtime_fase3.py`. Mai
   segreti del Master, ciò che sta sotto la nebbia o i PF numerici dei mostri.
-- I dispositivi non cambiano la partita: chiedono (`CHAT_ACTION`, `DICE_ROLL`, `MOVE_TOKEN`, `SHEET_UPDATE`). Il codice
+- I dispositivi non cambiano la partita: chiedono (`CHAT_ACTION`, `DICE_ROLL`, `SKILL_CHECK_ROLL`, `MOVE_TOKEN`, `SHEET_UPDATE`). Il codice
   che modifica lo stato deve considerare `Core.game.remote`; le righe di registro passano da `UI.logSystem`, mai da
   `game.log.push`. Le viste remote si regolano con `body[data-remote="client"|"display"]` (`js/ui/render-table.js`).
 - Nei test headless non usare `page.wait_for_function` con una stringa: la CSP vieta `eval`.
 - La suite a tre dispositivi è `strumenti-audit/runtime_fase3.py` (`FASE3_ONLY=sync,turni,…` per un solo scenario):
   Master, Giocatore e Schermo Tavolo in contesti isolati, con controllo di ciò che viaggia sul trasporto.
 
-## 5. Pipeline a checkpoint (obbligatoria)
+## 5. Regista Narrativo (narrazione libera del Master)
+- Percorso: `masterPublish` → `Engine.directNarration` → `Engine.parseNarration` (`js/engine/narrative-parser.js`, puro,
+  offline) e poi `AI.extractIntents` (`js/ai/intents.js`, solo con un provider) → `js/engine/narrative-director.js`.
+  Vale solo per il testo pubblicato dal Master: la narrazione dell'IA continua a usare i tag.
+- **Nel dubbio non si fa nulla.** Ogni frase nuova da riconoscere, e ogni falso positivo trovato, entra prima nel corpus
+  `POSITIVE` / `NEGATIVE` di `strumenti-audit/runtime_regia.py` (`REGIA_ONLY=corpus`).
+- Ciò che risponde l'IA non è fidato: si ricontrolla personaggio, abilità e limiti prima di applicarlo.
+- Ogni automatismo è annullabile: riga di registro con `entry.nx` (pubblica, ripulita da `Core.cleanNx`) e promemoria in
+  `game.master.auto` (privato del Master, mai in `js/net/sync.js`). Un nuovo tipo di effetto deve avere il suo annulla.
+- Ci sono due tracker, `game.combat` e `game.master.init`: il regista li riempie entrambi e li allinea con gli eventi
+  `combatTurn`, `initTurn`, `combatEnd`, `combatRemove`.
+- Il bestiario (`data/bestiary.js`) è un estratto SRD 5.1 (CC-BY-4.0): mantenere l'attribuzione in testa al file.
+
+## 6. Pipeline a checkpoint (obbligatoria)
 Dopo **OGNI** checkpoint, dalla root del repository:
 
     python Cronache-DND/verifica.py

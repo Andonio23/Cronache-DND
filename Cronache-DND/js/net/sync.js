@@ -5,7 +5,8 @@
      partita ripulita "per sottrazione"): niente note, trama, quaderno, strumenti del Master,
      impostazioni o chiavi; la Nebbia di Guerra toglie davvero caselle, elementi e pedine; dei
      mostri passa solo un'etichetta sullo stato di salute;
-   - dai Giocatori arrivano richieste (CHAT_ACTION, DICE_ROLL, MOVE_TOKEN, SHEET_UPDATE) che
+   - dai Giocatori arrivano richieste (CHAT_ACTION, DICE_ROLL, SKILL_CHECK_ROLL, MOVE_TOKEN,
+     SHEET_UPDATE) che
      il Master controlla ed esegue; lo Schermo Tavolo non può chiedere nulla.
    Sul dispositivo remoto la copia diventa Core.game con game.remote (mai salvata). Il disegno
    è in js/ui/render-table.js (Events 'remote' e 'remoteLeft').
@@ -142,15 +143,17 @@ function publicNarration(text, aside) {
 const logCache = new WeakMap();
 function publicEntry(entry) {
   let cached = logCache.get(entry);
-  if (!cached || cached.source !== entry.t) {
+  const source = entry.t + (entry.nx ? JSON.stringify(entry.nx) : '');
+  if (!cached || cached.source !== source) {
     cached = {
-      source: entry.t,
+      source,
       json: JSON.stringify({
         r: entry.r,
         t: entry.r === 'dm' ? publicNarration(entry.t, entry.aside) : entry.t,
         aside: entry.aside === true,
         n: entry.n || '',
-        ...(entry.qs ? { qs: true } : {})
+        ...(entry.qs ? { qs: true } : {}),
+        ...(entry.nx ? { nx: Core.cleanNx(entry.nx) } : {})
       })
     };
     logCache.set(entry, cached);
@@ -372,6 +375,7 @@ function onRequest(peer, msg) {
   if (index < 0) return; /* lo Schermo Tavolo e chi non ha un personaggio non agiscono */
   if (msg.t === 'CHAT_ACTION') chatAction(peer, msg);
   else if (msg.t === 'DICE_ROLL') whenIdle(peer, i => runDice(peer, i, msg));
+  else if (msg.t === 'SKILL_CHECK_ROLL') whenIdle(peer, i => runDice(peer, i, { kind: 'card', id: msg.id, ua: msg.ua }));
   else if (msg.t === 'MOVE_TOKEN') moveToken(peer, index, msg);
   else if (msg.t === 'SHEET_UPDATE') sheetUpdate(peer, index, msg);
 }
@@ -401,7 +405,8 @@ const cleanEntry = entry => ({
   t: clampStr(entry?.t, 8000),
   aside: entry?.aside === true,
   n: clampStr(entry?.n, 60),
-  ...(entry?.qs === true ? { qs: true } : {})
+  ...(entry?.qs === true ? { qs: true } : {}),
+  ...(Core.cleanNx(entry?.nx) ? { nx: Core.cleanNx(entry.nx) } : {})
 });
 /* la propria scheda si aggiorna sul posto: restano le modifiche non ancora spedite e l'editor resta collegato */
 function mergeOwn(current, incoming) {
@@ -499,7 +504,7 @@ Events.on('remoteLog', text => {
   pendingLog.push(String(text));
   scheduleEdits();
 });
-const INTENTS = { chat: 'CHAT_ACTION', move: 'MOVE_TOKEN' };
+const INTENTS = { chat: 'CHAT_ACTION', move: 'MOVE_TOKEN', check: 'SKILL_CHECK_ROLL' };
 Events.on('intent', intent => {
   if (!Core.game.remote || Core.game.you < 0) return;
   flushEdits(); /* il tiro o l'azione devono trovare la scheda già aggiornata */

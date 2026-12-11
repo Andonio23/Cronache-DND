@@ -163,6 +163,7 @@ async function masterPublish(text) {
   if (draftEl) draftEl.value = '';
   await Engine.processNarratorTags(text);
   if (Core.game !== session) return true;
+  if (!master().autoOff) Engine.directNarration(text);
   $('#st').textContent = '';
   Core.save();
   UI.renderRequests();
@@ -299,6 +300,7 @@ function nextTurn() {
     state.turn = 0;
     state.round++;
   }
+  Events.emit('initTurn');
   Core.save();
   renderInit();
 }
@@ -514,8 +516,9 @@ function buildPanel() {
   panel.innerHTML = `<div class="ghd"><h3>Schermo del Master</h3><small id="gmode"></small></div>
  <div id="gwait" class="gwait" role="status" hidden>⏳ I giocatori attendono la tua narrazione.</div>
  <section class="gsec" id="gsnar"><h3>Narrazione del Master</h3>
-  <textarea id="gnar" rows="4" maxlength="8000" placeholder="Scrivi la scena per i giocatori. Puoi usare i tag del protocollo: [PROVA …], [MAPPA …], [PEDINA …], [OGGETTO …], [MONETE …]" aria-label="Narrazione del Master"></textarea>
+  <textarea id="gnar" rows="4" maxlength="8000" placeholder="Racconta a parole tue: «un goblin vi assale», «Borin: prova di acrobazia». Valgono anche i tag [PROVA …]." aria-label="Narrazione del Master"></textarea>
   <div class="row"><button type="button" id="gpub" class="pri">Pubblica come Narratore</button></div>
+  <label class="ck"><input type="checkbox" id="gauto" checked><span>Regista automatico (con una chiave API il testo va anche all’IA)</span></label>
  </section>
  <section class="gsec" id="gsgob"><h3>Il Gobbo</h3>
   <small>Il Gobbo legge la partita e prepara per te scena, tiri dietro le quinte e battute dei PNG.</small>
@@ -565,6 +568,7 @@ function renderMasterPanel() {
   const notes = $('#gnotes');
   if (document.activeElement !== notes && notes.value !== state.notes) notes.value = state.notes;
   $('#gpinst').textContent = state.pin ? 'PIN attivo.' : 'Nessun PIN impostato.';
+  $('#gauto').checked = !state.autoOff;
   renderRolls();
   renderInit();
   renderChat();
@@ -674,7 +678,10 @@ function onClick(event) {
 function onChange(event) {
   const target = event.target,
     state = master();
-  if (target.dataset.giini) {
+  if (target.id === 'gauto') {
+    state.autoOff = !target.checked;
+    Core.save();
+  } else if (target.dataset.giini) {
     const entry = state.init.list.find(item => item.id === target.dataset.giini);
     if (!entry) return;
     entry.ini = /^-?\d{1,2}$/.test(target.value.trim()) ? +target.value : null;

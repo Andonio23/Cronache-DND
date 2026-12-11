@@ -95,7 +95,7 @@ function onRemote({ first, parts }) {
         renderSheet();
         UI.renderFreeRollOptions();
       }
-      if (parts.log || parts.meta) renderLog();
+      if (parts.log || parts.meta || parts.pend) renderLog();
       if (parts.pend || parts.pl) UI.renderRequests();
     }
     renderStatus();

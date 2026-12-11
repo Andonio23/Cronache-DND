@@ -31,6 +31,7 @@ Gli script si possono eseguire anche da soli. Con `-` al posto dell'originale si
     python runtime_fase2.py ../Cronache-DND/index.html fase2.json screenshot
     python runtime_aside.py ../Cronache-DND/index.html aside.json screenshot
     python runtime_fase3.py ../Cronache-DND/index.html fase3.json screenshot
+    python runtime_regia.py ../Cronache-DND/index.html regia.json screenshot   # REGIA_ONLY=corpus per il solo parser
     python runtime_test.py ../Cronache-DND/index.html - avvio.json
     python runtime_play.py ../Cronache-DND/index.html - partita.json
     python dom_check.py ../Cronache-DND -

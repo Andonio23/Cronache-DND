@@ -73,6 +73,13 @@ function cardDetail(card) {
   return '';
 }
 function renderRequests() {
+  const logEl = $('#log'),
+    atEnd = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 40;
+  UI.refreshNarrativeCards();
+  drawRequests();
+  if (atEnd) logEl.scrollTop = logEl.scrollHeight; /* il pannello dei tiri accorcia la cronaca: l'ultima riga resta in vista */
+}
+function drawRequests() {
   const reqEl = $('#req'),
     pend = Core.game.pend || [];
   $('#in').placeholder = inputPlaceholder();
@@ -129,7 +136,8 @@ async function rollCard(id) {
     /* il dado lo tira il Master: la carta sparisce e torna se la richiesta non va a buon fine */
     Core.game.pend.splice(i, 1);
     renderRequests();
-    Events.emit('intent', { type: 'dice', kind: 'card', id, ua: card.ua, ai: card.ai, ex: card.ex });
+    const intent = card.nx ? { type: 'check' } : { type: 'dice', kind: 'card' };
+    Events.emit('intent', { ...intent, id, ua: card.ua, ai: card.ai, ex: card.ex });
     return;
   }
   if (card.k !== 'ini' && !Core.game.pl[card.w]) {
@@ -310,6 +318,7 @@ async function rollCard(id) {
   } finally {
     Engine.rolling = false;
   }
+  if (txt && card.nx) txt = Engine.narrationRolled(card, txt);
   if (txt) logSystem(txt);
   Core.save();
   renderRequests();
@@ -399,7 +408,9 @@ const abortGeneration = () => {
   if (genController) genController.abort();
 };
 const entryHtml = entry =>
-  entry.r === 'dm'
+  entry.nx
+    ? UI.narrativeCardHtml(entry)
+    : entry.r === 'dm'
     ? `<div class="m ${entry.aside ? 'aside' : 'dm'}">${formatNarrator(entry.t, entry.aside)}<div class="rlw"><button type="button" class="rl" data-vo-replay aria-label="Riascolta questo messaggio del Narratore">▶ Riascolta</button></div></div>`
     : entry.r === 'pg'
       ? `<div class="m pg">${entry.n ? `<b class="who">${escapeHtml(entry.n)}</b>` : ''}${entry.qs ? '<small class="qtag">Domanda · il turno continua</small>' : ''}${miniMarkdown(entry.t)}</div>`

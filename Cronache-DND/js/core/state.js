@@ -252,7 +252,26 @@ function cleanCard(card, pgCount) {
     ex: clampStr(card.ex, 40),
     nc: card.nc === true,
     ...(clampStr(card.tg, 80) ? { tg: clampStr(card.tg, 80) } : {}),
-    ...(card.over === true ? { over: true } : {})
+    ...(card.over === true ? { over: true } : {}),
+    ...(/^[a-z0-9]{1,12}$/.test(card.nx || '') ? { nx: card.nx } : {})
+  };
+}
+/* card di un automatismo della narrazione agganciata a una riga di registro (js/ui/render-narrative.js) */
+function cleanNx(raw) {
+  if (!raw || !['check', 'effect', 'combat'].includes(raw.k) || !/^[a-z0-9]{1,12}$/.test(raw.id || '')) return null;
+  return {
+    id: raw.id,
+    k: raw.k,
+    kind: raw.kind === 'ts' ? 'ts' : 'prova',
+    pg: clampInt(raw.pg, -1, -1, 5),
+    sk: Object.hasOwn(SKILL_BY_ID, raw.sk) ? raw.sk : null,
+    ab: ABILITIES.includes(raw.ab) ? raw.ab : null,
+    cd: clampInt(raw.cd, 12, 1, 40),
+    card: clampStr(raw.card, 12),
+    state: raw.state === 'annullato' ? 'annullato' : '',
+    res: raw.res === 'ok' || raw.res === 'ko' ? raw.res : '',
+    det: clampStr(raw.det, 300),
+    title: clampStr(raw.title, 400)
   };
 }
 const volatileState = character => ({
@@ -378,7 +397,9 @@ const newMaster = () => ({
   init: { list: [], turn: 0, round: 1 } /* tracker d'iniziativa */,
   chat: [] /* Suggeritore Master */,
   gobbo: [] /* schede del Gobbo */,
-  wait: false /* i giocatori attendono la risposta del Master */
+  wait: false /* i giocatori attendono la risposta del Master */,
+  autoOff: false /* regista automatico della narrazione spento */,
+  auto: [] /* automatismi recenti, con ciò che serve per annullarli */
 });
 function cleanMaster(raw) {
   const master = newMaster();
@@ -387,6 +408,14 @@ function cleanMaster(raw) {
   master.notes = clampStr(raw.notes, 8000);
   master.draft = clampStr(raw.draft, 8000);
   master.wait = raw.wait === true;
+  master.autoOff = raw.autoOff === true;
+  master.auto = (Array.isArray(raw.auto) ? raw.auto : [])
+    .filter(
+      item =>
+        item && /^[a-z0-9]{1,12}$/.test(item.id) && ['check', 'effect', 'rest', 'combat'].includes(item.type) && item.data && typeof item.data === 'object' && JSON.stringify(item.data).length < 30000
+    )
+    .slice(0, 20)
+    .map(item => ({ id: item.id, type: item.type, data: item.data }));
   master.rolls = (Array.isArray(raw.rolls) ? raw.rolls : [])
     .slice(0, 20)
     .filter(item => item && typeof item === 'object' && isNumeric(item.t))
@@ -506,7 +535,8 @@ function cleanCampaign(j) {
       aside: entry.aside === true,
       n: clampStr(entry.n, 60),
       ...(entry.mm === true ? { mm: true } : {}),
-      ...(entry.q === true ? { q: true, pi: clampInt(entry.pi, 0, 0, 5) } : {})
+      ...(entry.q === true ? { q: true, pi: clampInt(entry.pi, 0, 0, 5) } : {}),
+      ...(cleanNx(entry.nx) ? { nx: cleanNx(entry.nx) } : {})
     }));
   const count = campaign.pl.length;
   campaign.cur = clampInt(j.cur, 0, 0, count - 1);
@@ -771,6 +801,7 @@ Object.assign(Core, {
   cleanCharacter,
   CARD_KINDS,
   cleanCard,
+  cleanNx,
   volatileState,
   restoreVolatile,
   QUEST_STATUSES,
