@@ -282,19 +282,27 @@ function initFromMap() {
   renderInit();
   return added;
 }
+/* "Avvia scontro": i nemici del tracker tirano, i personaggi passano alla fase d'iniziativa */
 function rollInitiative() {
-  const state = initState();
-  for (const entry of state.list) entry.ini = Engine.rollD20(0).v + entry.mod;
-  state.turn = 0;
-  state.round = 1;
-  sortInit();
-  state.turn = 0;
-  Core.save();
-  renderInit();
+  if (!initState().list.some(entry => entry.pg >= 0)) initFromMap();
+  const state = initState(),
+    seen = new Set();
+  for (const entry of state.list) {
+    let name = entry.nome;
+    for (let n = 2; seen.has(Core.normText(name)); n++) name = `${entry.nome} ${n}`;
+    entry.nome = name; /* nello scontro due combattenti non possono avere lo stesso nome */
+    seen.add(Core.normText(name));
+    if (entry.pg >= 0) entry.ini = null;
+  }
+  Engine.startEncounter(state.list.filter(entry => entry.pg < 0).map(entry => ({ name: entry.nome, mod: entry.mod })));
 }
 function nextTurn() {
   const state = initState();
   if (!state.list.length) return;
+  if (Engine.initiativeOpen()) {
+    UI.showError('Prima si tira l’iniziativa.');
+    return;
+  }
   state.turn++;
   if (state.turn >= state.list.length) {
     state.turn = 0;
@@ -312,16 +320,26 @@ function renderInit() {
     return;
   }
   initDirty = false;
-  const state = initState();
-  $('#ground').textContent = state.list.length ? `Round ${state.round} · turno di ${state.list[state.turn]?.nome || '—'}` : '';
+  const state = initState(),
+    view = UI.initiativeView(),
+    waiting = Engine.initiativeWaiting();
+  $('#ground').textContent = view.pending
+    ? 'In attesa dell’iniziativa dei personaggi'
+    : state.list.length
+      ? `Round ${state.round} · turno di ${state.list[state.turn]?.nome || '—'}`
+      : '';
+  const typed = UI.diceMemo(box);
   box.innerHTML =
     state.list
       .map((entry, i) => {
         const hp = entryHp(entry),
           down = hp.pf === 0;
-        return `<div class="gir${i === state.turn ? ' on' : ''}${down ? ' down' : ''}"><input class="gii" data-giini="${entry.id}" value="${entry.ini ?? ''}" maxlength="3" inputmode="numeric" placeholder="—" aria-label="Iniziativa di ${escapeHtml(entry.nome)}" title="Iniziativa (mod. ${entry.mod >= 0 ? '+' : ''}${entry.mod})"><span class="gin">${escapeHtml(entry.nome)}${entry.pg >= 0 ? ' <small>PG</small>' : entry.tk ? ' <small>mappa</small>' : ''}</span><input class="gipf" data-gipf="${entry.id}" value="${hp.pf ?? ''}" maxlength="9" placeholder="PF" aria-label="Punti ferita di ${escapeHtml(entry.nome)}" title="Scrivi i PF (es. 12 o 12/20), oppure -7 per i danni e +5 per le cure"><small class="gimax">/${hp.pfmax ?? '—'}</small><button class="cd" type="button" data-gidel="${entry.id}" aria-label="Togli ${escapeHtml(entry.nome)} dall'iniziativa">×</button></div>`;
+        const roll = entry.pg >= 0 && waiting.includes(entry.pg) ? UI.initiativeControls(entry.pg) : '';
+        return `<div class="gir${i === state.turn && !view.pending ? ' on' : ''}${down ? ' down' : ''}${roll ? ' wait' : ''}"><input class="gii" data-giini="${entry.id}" value="${entry.ini ?? ''}" maxlength="3" inputmode="numeric" placeholder="—" aria-label="Iniziativa di ${escapeHtml(entry.nome)}" title="Iniziativa (mod. ${entry.mod >= 0 ? '+' : ''}${entry.mod})"><span class="gin">${escapeHtml(entry.nome)}${entry.pg >= 0 ? ' <small>PG</small>' : entry.tk ? ' <small>mappa</small>' : ''}</span><input class="gipf" data-gipf="${entry.id}" value="${hp.pf ?? ''}" maxlength="9" placeholder="PF" aria-label="Punti ferita di ${escapeHtml(entry.nome)}" title="Scrivi i PF (es. 12 o 12/20), oppure -7 per i danni e +5 per le cure"><small class="gimax">/${hp.pfmax ?? '—'}</small><button class="cd" type="button" data-gidel="${entry.id}" aria-label="Togli ${escapeHtml(entry.nome)} dall'iniziativa">×</button>${roll}</div>`;
       })
       .join('') || '<small>Nessun combattente. Importa le pedine della mappa o aggiungili a mano.</small>';
+  box.insertAdjacentHTML('beforeend', UI.initiativeMasterButtons(view));
+  typed();
 }
 
 /* ================= Suggeritore Master (chat privata) ================= */
@@ -538,7 +556,7 @@ function buildPanel() {
  <section class="gsec"><h3>Iniziativa</h3>
   <small id="ground" class="ground"></small>
   <div id="gini" class="gini"></div>
-  <div class="row"><button type="button" id="giimp">Importa pedine e personaggi</button><button type="button" id="giroll">Tira l'iniziativa</button><button type="button" id="ginext" class="pri">Turno successivo ➜</button></div>
+  <div class="row"><button type="button" id="giimp">Importa pedine e personaggi</button><button type="button" id="giroll">Avvia scontro</button><button type="button" id="ginext" class="pri">Turno successivo ➜</button></div>
   <div class="row"><input id="gin" maxlength="40" placeholder="Nome" aria-label="Nome del combattente"><input id="ginmod" type="number" min="-10" max="20" placeholder="Mod." aria-label="Modificatore d'iniziativa"><input id="ginpf" type="number" min="1" max="9999" placeholder="PF" aria-label="Punti ferita"><button type="button" id="giadd">+ Aggiungi</button></div>
   <button type="button" id="giclr" class="lnk">Svuota il tracker</button>
  </section>
@@ -685,6 +703,7 @@ function onChange(event) {
     const entry = state.init.list.find(item => item.id === target.dataset.giini);
     if (!entry) return;
     entry.ini = /^-?\d{1,2}$/.test(target.value.trim()) ? +target.value : null;
+    Events.emit('initEdited', entry);
     sortInit();
     Core.save();
     target.blur();

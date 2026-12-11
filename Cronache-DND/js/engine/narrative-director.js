@@ -179,11 +179,19 @@ const initEntry = combatant => {
     pg: combatant.isPg ? combatant.pgIdx : -1
   };
 };
-/* il tracker del Master segue l'ordine dello scontro; le voci aggiunte a mano restano in coda */
+/* il tracker del Master segue l'ordine dello scontro; chi deve ancora tirare è in coda senza valore,
+   le voci aggiunte a mano restano in fondo */
 function fillTracker(fresh) {
   const { combat, master } = Core.game,
     old = fresh ? [] : master.init.list;
-  const list = combat.order.map(combatant => old.find(entry => entry.nome === combatant.name) || initEntry(combatant));
+  const list = combat.order.map(combatant => Object.assign(old.find(entry => entry.nome === combatant.name) || initEntry(combatant), { ini: combatant.init }));
+  for (const pg of Engine.initiativeWaiting()) {
+    const name = Core.pgName(pg),
+      found = old.find(entry => entry.pg === pg || entry.nome === name),
+      entry = found || initEntry({ name, isPg: true, pgIdx: pg, init: null, tb: Engine.initiativeTotal(Core.game.pl[pg]) });
+    entry.ini = null;
+    list.push(entry);
+  }
   list.push(...old.filter(entry => !list.includes(entry)));
   const current = combat.order[combat.turnIdx];
   master.init = {
@@ -201,7 +209,7 @@ function wantedFoes(event, fresh) {
 }
 function applyCombat(event) {
   const game = Core.game,
-    fresh = !(game.combat.active && game.combat.order.some(combatant => !combatant.isPg));
+    fresh = !(game.combat.active && (game.combat.initiativePending || game.combat.order.some(combatant => !combatant.isPg)));
   const present = fresh ? [] : game.combat.order.filter(combatant => !combatant.isPg).map(combatant => normText(combatant.name));
   const foes = [];
   for (const foe of wantedFoes(event, fresh)) {
@@ -228,20 +236,14 @@ function applyCombat(event) {
   if (fresh) {
     game.combat = Core.newCombat();
     game.combat.active = true;
-    game.pend = game.pend.filter(card => card.k !== 'ini'); /* l'iniziativa la tira il programma */
-    game.pl.forEach((character, i) => {
-      if (character.mF >= 3) return;
-      const bonus = Engine.initiativeTotal(character);
-      Engine.addToInitiative(Core.pgName(i), Engine.rollD20(0).v + bonus, bonus, i);
-    });
   }
+  /* tirano solo i nemici: i personaggi lo fanno nella fase d'iniziativa */
   for (const foe of foes) Engine.addToInitiative(foe.name, Engine.rollD20(0).v + foe.stats.des, foe.stats.des, -1);
-  const combat = game.combat;
-  if (fresh) Object.assign(combat, { began: true, round: 1, turnIdx: 0, acted: false, kl: -1, turnLog: game.log.length + 1 });
-  fillTracker(fresh);
 
   const names = foes.map(foe => foe.name),
-    title = `⚔ ${fresh ? 'Inizia lo scontro' : 'Si unisce allo scontro'}: ${names.join(', ')}. Iniziativa tirata.`;
+    title = fresh
+      ? `⚔️ Scontro in arrivo: ${names.join(', ')} — Tirate per l’iniziativa!`
+      : `⚔️ Si unisce allo scontro: ${names.join(', ')}. Iniziativa tirata.`;
   const id = record('combat', {
     fresh,
     before,
@@ -250,6 +252,7 @@ function applyCombat(event) {
     tokens: map.tk.filter(tok => !known.has(tok.id)).map(tok => tok.id),
     stats: foes.map(({ name, stats }) => `${name}: CA ${stats.ca} · PF ${stats.pf} · ${stats.attacco} +${stats.bonus} (${stats.danni})`)
   });
+  if (!(fresh && Engine.openInitiative({ id, card: false }))) fillTracker(fresh);
   addNarrationEntry(title, { id, k: 'combat', pg: -1, title });
   Engine.syncCombatUi();
   UI.mapNotify('');
@@ -403,6 +406,19 @@ function directNarration(text) {
 }
 
 /* ================= i due tracker camminano insieme ================= */
+Events.on('initiativeOpen', keepList => {
+  fillTracker(!keepList);
+  UI.renderMasterPanel();
+});
+Events.on('combatOrder', () => {
+  fillTracker(false);
+  UI.renderMasterPanel();
+});
+/* il Master corregge un valore nel suo tracker: vale anche per lo scontro */
+Events.on('initEdited', entry => {
+  const combatant = Core.game.combat.active && Core.game.combat.order.find(other => other.name === entry.nome);
+  if (combatant && entry.ini != null) Engine.addToInitiative(combatant.name, entry.ini, combatant.tb, combatant.isPg ? combatant.pgIdx : -1);
+});
 const mirrored = () => {
   const { combat, master } = Core.game;
   return !!(combat.active && combat.order.length && combat.order.every(combatant => master.init.list.some(entry => entry.nome === combatant.name)));

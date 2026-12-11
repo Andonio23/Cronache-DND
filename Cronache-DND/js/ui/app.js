@@ -897,7 +897,7 @@ document.addEventListener('click', event => {
     if (found) UI.logSystem(`${Core.pgName(found.w)} non tira i danni (l'attacco non va a segno).`);
     Core.save();
     UI.renderRequests();
-    if (!Core.game.pend.length) {
+    if (!Engine.awaitingRolls()) {
       Core.game.chain = 0;
       UI.reply();
     }

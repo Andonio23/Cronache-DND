@@ -229,7 +229,7 @@ function systemPromptDynamic() {
           : `Fai agire SOLO ${active.name}: movimento e azione, con [PNG_ATTACCO: ${active.name}, …] o [PNG_TIRO: ${active.name}, …] (a parole se non attacca). Non far agire altri nemici né i personaggi: i personaggi possono solo fare tiri salvezza causati da ${active.name}. Poi fermati: il programma passa al turno successivo.`) +
         `${combat.order.some(fighter => !fighter.isPg) ? '' : " ATTENZIONE: nell'ordine non c'è nessun nemico. Se ci sono nemici in scena scrivi ora per ciascuno [PNG_TIRO: Nome, Iniziativa, 1d20+mod]; se lo scontro è finito scrivi [SCONTRO: fine]."} Se un nemico muore, fugge o si arrende scrivi [SCONTRO: rimuovi, Nome]; quando non restano nemici scrivi [SCONTRO: fine]. Se arrivano nuovi nemici scrivi per ciascuno [PNG_TIRO: Nome, Iniziativa, 1d20+mod] (non [INIZIATIVA]).`
     );
-  } else if (combat.active && combat.order.length)
+  } else if (combat.active && (combat.order.length || combat.initiativePending))
     lines.push('INIZIATIVA IN CORSO: aspetta i tiri di tutti i personaggi prima di far agire qualcuno.');
   if (combat.held && combat.held.length)
     lines.push(

@@ -288,6 +288,9 @@ function attackPatterns() {
     new RegExp(`\\bvi\\s+(?:si\\s+(?:avventa|avventano|scaglia|scagliano|lancia|lanciano|getta|gettano)|balza|balzano|piomba|piombano)\\s+(?:addosso|contro)\\b`),
     /* "venite attaccati da due lupi" */
     /\b(?:venite|vieni|siete|sei)\s+(?:attaccat[ioae]|assalit[ioae]|aggredit[ioae])\b/,
+    /* "arriva un angelo dal cielo per sfidarvi" (non "…a scacchi") */
+    /\b(?:arriva|arrivano|appare|appaiono|compare|compaiono|emerge|emergono|giunge|giungono|scende|scendono|avanza|avanzano|esce|escono|irrompe|irrompono|piomba|piombano|si fa avanti|si avvicina|si avvicinano|si para|si parano)\b(?=[^.!?]*\bper\s+(?:sfidarvi|attaccarvi|affrontarvi|assalirvi|aggredirvi|combattervi|uccidervi)\b(?!\s+(?:a|ad|in)\s+(?!duello|combattere|combattimento|battaglia|morte|singolar)))/,
+    /\bvi\s+sfida(?:no)?\s+(?:a duello|a combattere|in combattimento|a singolar tenzone|a morte)\b/,
     /* "sta per attaccarvi" */
     new RegExp(`\\bsta(?:nno)?\\s+per\\s+(?:attaccar|assalir|aggredir|caricar)(?:vi|ti|e\\s+${party}|ire\\s+${party})`)
   ];

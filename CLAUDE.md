@@ -39,7 +39,8 @@ Repository: `Cronache-DND/` (l'app) + `strumenti-audit/` (verifiche automatiche)
 - Ciò che parte verso i dispositivi si **costruisce** campo per campo in `js/net/sync.js` (mai una copia ripulita):
   un nuovo campo di `game` resta privato finché non lo si aggiunge lì, con la sua prova in `runtime_fase3.py`. Mai
   segreti del Master, ciò che sta sotto la nebbia o i PF numerici dei mostri.
-- I dispositivi non cambiano la partita: chiedono (`CHAT_ACTION`, `DICE_ROLL`, `SKILL_CHECK_ROLL`, `MOVE_TOKEN`, `SHEET_UPDATE`). Il codice
+- I dispositivi non cambiano la partita: chiedono (`CHAT_ACTION`, `DICE_ROLL`, `SKILL_CHECK_ROLL`, `INITIATIVE_ROLL`,
+  `MOVE_TOKEN`, `SHEET_UPDATE`). Il codice
   che modifica lo stato deve considerare `Core.game.remote`; le righe di registro passano da `UI.logSystem`, mai da
   `game.log.push`. Le viste remote si regolano con `body[data-remote="client"|"display"]` (`js/ui/render-table.js`).
 - Nei test headless non usare `page.wait_for_function` con una stringa: la CSP vieta `eval`.
@@ -59,7 +60,18 @@ Repository: `Cronache-DND/` (l'app) + `strumenti-audit/` (verifiche automatiche)
   `combatTurn`, `initTurn`, `combatEnd`, `combatRemove`.
 - Il bestiario (`data/bestiary.js`) è un estratto SRD 5.1 (CC-BY-4.0): mantenere l'attribuzione in testa al file.
 
-## 6. Pipeline a checkpoint (obbligatoria)
+## 6. Fase d'iniziativa (nessuno scontro parte direttamente al Round 1)
+- Ogni avvio (Regista, tag `[INIZIATIVA]`/`[ATTACCO]`, «Avvia scontro» del Master) tira solo per i nemici e chiama
+  `Engine.openInitiative()`: stato `game.combat.initiativePending`, turni fermi (`combatLive()` è falso). Non esiste più
+  la carta `ini` in `game.pend`; i salvataggi che la contengono vengono convertiti in `cleanCampaign`.
+- I PG in attesa si **ricavano** (`Engine.initiativeWaiting()`): non salvare un secondo elenco.
+- Chi deve aspettare tutti i tiri usa `Engine.awaitingRolls()`, non `game.pend.length`.
+- Si registra solo con `Engine.enterInitiative` (dado fisico) e `Engine.rollInitiativeFor` (virtuale); l'ultimo tiro, o
+  «Avvia Round 1», chiama `Engine.startRoundOne`. I comandi a schermo vengono solo da `js/ui/combat-ui.js`; ogni
+  ridisegno che li contiene passa da `UI.keepDice` / `UI.diceMemo`, per non cancellare il dado in digitazione.
+- Dai Giocatori: `INITIATIVE_ROLL` (con o senza `die`), sempre applicato al proprio personaggio.
+
+## 7. Pipeline a checkpoint (obbligatoria)
 Dopo **OGNI** checkpoint, dalla root del repository:
 
     python Cronache-DND/verifica.py

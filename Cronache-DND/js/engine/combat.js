@@ -206,7 +206,119 @@ function addToInitiative(name, init, tieBreak, pgIdx) {
   } else combat.order.push({ name, init, tb: tieBreak, isPg: pgIdx >= 0, pgIdx: pgIdx, hpNote: '' });
   combat.order.sort((one, other) => other.init - one.init || other.tb - one.tb || other.isPg - one.isPg);
   combat.turnIdx = combat.began ? Math.max(0, combat.order.indexOf(cur)) : 0;
+  if (combat.initiativePending) Events.emit('combatOrder');
   if (Core.game.started) syncCombatUi();
+}
+/* ===== fase d'iniziativa: i nemici hanno già tirato, i personaggi tirano uno a uno (virtuale o dado fisico) ===== */
+const INITIATIVE_TITLE = '⚔️ Scontro in arrivo — Tirate per l’iniziativa!';
+const initiativeOpen = () => !!(Core.game.combat.active && Core.game.combat.initiativePending);
+/* tiri ancora da fare prima che la partita possa andare avanti */
+const awaitingRolls = () => Core.game.pend.length > 0 || initiativeOpen();
+/* personaggi in scontro che non hanno ancora un posto nell'ordine */
+function initiativeWaiting() {
+  const combat = Core.game.combat;
+  if (!Core.game.started || !combat.active) return [];
+  return Core.game.pl
+    .map((_, i) => i)
+    .filter(i => Core.game.pl[i].mF < 3 && !combat.order.some(combatant => combatant.isPg && combatant.pgIdx === i));
+}
+/* id: card già scritta da chi chiama (card:false); keepList: lo Schermo del Master tiene le sue voci */
+function openInitiative({ id = Math.random().toString(36).slice(2, 10), card = true, keepList = false } = {}) {
+  if (Core.game.remote) return false;
+  let combat = Core.game.combat;
+  if (!combat.active) {
+    combat = Core.game.combat = Core.newCombat();
+    combat.active = true;
+  }
+  if (combat.initiativePending || !initiativeWaiting().length) return false;
+  combat.initiativePending = true;
+  combat.iniId = id;
+  Events.emit('initiativeOpen', keepList);
+  if (card) UI.addEntry({ r: 'sys', t: INITIATIVE_TITLE, nx: { id, k: 'combat', state: '', title: INITIATIVE_TITLE } });
+  syncCombatUi();
+  return true;
+}
+function refreshInitiativeUi() {
+  Core.save();
+  UI.refreshNarrativeCards();
+  if (document.body.dataset.v !== 'play') return;
+  UI.renderTurnChips();
+  UI.renderQuickSheet();
+  UI.renderRequests();
+  UI.renderMap();
+  UI.renderMasterPanel();
+}
+function startRoundOne() {
+  const combat = Core.game.combat;
+  if (Core.game.remote || UI.busy || !initiativeOpen() || !combat.order.some(combatant => combatant.isPg)) return false;
+  Object.assign(combat, { initiativePending: false, round: 1, turnIdx: 0, acted: false, kl: -1, auto: 0, turnLog: Core.game.log.length });
+  UI.logSystem(`⚔ Round 1: apre ${combat.order[0].name}.`);
+  Events.emit('combatOrder');
+  syncCombatUi(); /* rimette in coda gli attacchi dichiarati prima dell'iniziativa */
+  refreshInitiativeUi();
+  if (!Core.game.pend.length) {
+    Core.game.chain = 0;
+    UI.reply();
+  }
+  return true;
+}
+function recordInitiative(pg, die, detail) {
+  if (!initiativeWaiting().includes(pg)) return '';
+  const combat = Core.game.combat,
+    bonus = Engine.initiativeTotal(Core.game.pl[pg]);
+  if (!combat.initiativePending) combat.began = true; /* chi entra a scontro avviato non cambia il turno in corso */
+  addToInitiative(Core.pgName(pg), die + bonus, bonus, pg);
+  return `${Core.pgName(pg)} ${die + bonus} (${detail} ${signedSpaced(bonus)})`;
+}
+/* registra le righe dei tiri e, se nessuno manca, avvia il Round 1 */
+function finishInitiative(lines) {
+  if (!lines.length) return false;
+  UI.logSystem('Iniziativa — ' + lines.join('; '));
+  Events.emit('combatOrder');
+  if (!(initiativeOpen() && !initiativeWaiting().length && startRoundOne())) refreshInitiativeUi();
+  return true;
+}
+const canRollInitiative = () => !Core.game.remote && !UI.busy && !Engine.rolling;
+/* dado fisico: il risultato del d20 al tavolo, il modificatore lo aggiunge il programma */
+function enterInitiative(pg, die) {
+  if (!canRollInitiative() || !Number.isInteger(die) || die < 1 || die > 20) return false;
+  const line = recordInitiative(pg, die, `dado fisico ${die}`);
+  return line ? finishInitiative([line]) : false;
+}
+/* tiro virtuale: uno o più personaggi in attesa (tutti se non si indica quali) */
+async function rollInitiativeFor(pgs) {
+  if (!canRollInitiative()) return false;
+  const rolls = initiativeWaiting()
+    .filter(pg => !pgs || pgs.includes(pg))
+    .map(pg => {
+      const member = Core.game.pl[pg],
+        rolled = Engine.rollD20(Engine.combineAdvantage(0, Engine.conditionAdvantage(member, 'ini')), Engine.isLucky(member));
+      return { pg, rolled, total: rolled.v + Engine.initiativeTotal(member) };
+    });
+  if (!rolls.length) return false;
+  const session = Core.game;
+  Engine.rolling = true;
+  try {
+    await Engine.showDice(
+      rolls.flatMap(item => Engine.d20Faces(item.rolled)),
+      'Iniziativa',
+      rolls.map(item => Core.pgName(item.pg) + ' ' + item.total).join(' · ')
+    );
+  } finally {
+    Engine.rolling = false;
+  }
+  if (Core.game !== session) return false;
+  return finishInitiative(rolls.map(item => recordInitiative(item.pg, item.rolled.v, item.rolled.txt)).filter(Boolean));
+}
+/* avvio a mano (Schermo del Master): i nemici tirano, poi tocca ai personaggi */
+function startEncounter(foes) {
+  if (!canRollInitiative()) return false;
+  Core.game.combat = Core.newCombat();
+  Core.game.combat.active = true;
+  for (const foe of foes) addToInitiative(foe.name, Engine.rollD20(0).v + foe.mod, foe.mod, -1);
+  const opened = openInitiative({ keepList: true });
+  refreshInitiativeUi();
+  return opened;
 }
 function foeNote(combatant) {
   const found = Core.game.world.foes.find(
@@ -225,7 +337,7 @@ const combatLive = () => {
     combat.active &&
     combat.order.length &&
     combat.order.some(combatant => combatant.isPg && Core.game.pl[combatant.pgIdx] && Core.game.pl[combatant.pgIdx].mF < 3) &&
-    !Core.game.pend.some(card => card.k === 'ini')
+    !combat.initiativePending
   );
 };
 const isPgOut = character => !character || character.mF >= 3 || (character.pf === 0 && character.mS >= 3),
@@ -487,7 +599,7 @@ function settleTurn() {
 }
 function combatNext() {
   const combat = Core.game.combat;
-  if (!combat.active || !combat.order.length) return;
+  if (!combat.active || !combat.order.length || combat.initiativePending) return;
   combat.acted = false;
   combat.kl = -1;
   nextCombatant();
@@ -565,6 +677,7 @@ function endCombat() {
 }
 let combatPanelOpen = true;
 const addCard = card => {
+  if (card.k === 'ini') return openInitiative(); /* l'iniziativa non è una carta: è la fase interattiva */
   if (Core.game.pend.length < 12) {
     card.id = Math.random().toString(36).slice(2, 9);
     Core.game.pend.push(card);
@@ -683,6 +796,17 @@ Object.assign(Engine, {
   applyHpChange,
   longRest,
   addToInitiative,
+  INITIATIVE_TITLE,
+  initiativeOpen,
+  awaitingRolls,
+  initiativeWaiting,
+  openInitiative,
+  startRoundOne,
+  recordInitiative,
+  finishInitiative,
+  enterInitiative,
+  rollInitiativeFor,
+  startEncounter,
   foeNote,
   currentCombatant,
   pgOfCombatant,

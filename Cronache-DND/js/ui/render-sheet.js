@@ -81,6 +81,7 @@ function renderQuickSheet() {
         : ''
     )
     .join('');
+  const typed = UI.diceMemo(miniEl);
   miniEl.innerHTML =
     UI.combatHtml() +
     `<div class="mh"><div><span class="mn">${escapeHtml(Core.pgName(Core.game.cur))}</span><small>${escapeHtml(pgSubtitle(character))}${character.isp ? ' · ispirazione' : ''}</small></div><div class="mhb"><button type="button" data-cmpopen title="Compendio rapido: incantesimi, condizioni e azioni">📖 Compendio</button><button data-mini="ed">Scheda completa</button></div></div>${AI.missingFields(character).length ? `<button class="lnk" data-mini="ed">⚠ Scheda incompleta: ${AI.missingFields(character).length} voci da completare</button>` : ''}
@@ -108,6 +109,7 @@ function renderQuickSheet() {
  ${UI.inventoryHtml(character, 'mini')}
  ${text || Engine.spellAbility(character) ? `<h3>Incantesimi</h3>${UI.spellButtonsHtml(character)}<div class="mlist">${Engine.spellAbility(character) ? `<div><span>CD / attacco</span><b>${Engine.spellSaveDC(character)} / ${signed(Engine.spellAttackBonus(character))}</b></div>` : ''}${text}</div>${text ? '<small>Tocca un cerchio pieno per spendere uno slot, uno vuoto per ripristinarlo.</small>' : ''}` : ''}
  <h3>Abilità</h3><div class="mlist">${SKILLS.map(skill => `<div><span>${skill[1]}${character.ab[skill[0]] ? (character.ab[skill[0]] === 2 ? ' ●●' : ' ●') : ''}</span><b>${signed(skillTotal(character, skill[0]))}</b></div>`).join('')}<div><span>Percezione passiva</span><b>${10 + skillTotal(character, 'percezione')}</b></div></div>`;
+  typed();
   if (prev != null && prev !== hpValue) hpEffect(miniEl, hpValue - prev);
 }
 /* lampo sulla barra dei PF e numero che sale: −danni in rosso, +cure in verde */

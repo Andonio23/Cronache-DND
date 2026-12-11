@@ -5,8 +5,8 @@
      partita ripulita "per sottrazione"): niente note, trama, quaderno, strumenti del Master,
      impostazioni o chiavi; la Nebbia di Guerra toglie davvero caselle, elementi e pedine; dei
      mostri passa solo un'etichetta sullo stato di salute;
-   - dai Giocatori arrivano richieste (CHAT_ACTION, DICE_ROLL, SKILL_CHECK_ROLL, MOVE_TOKEN,
-     SHEET_UPDATE) che
+   - dai Giocatori arrivano richieste (CHAT_ACTION, DICE_ROLL, SKILL_CHECK_ROLL, INITIATIVE_ROLL,
+     MOVE_TOKEN, SHEET_UPDATE) che
      il Master controlla ed esegue; lo Schermo Tavolo non può chiedere nulla.
    Sul dispositivo remoto la copia diventa Core.game con game.remote (mai salvata). Il disegno
    è in js/ui/render-table.js (Events 'remote' e 'remoteLeft').
@@ -101,25 +101,32 @@ function publicTracker(game) {
   };
   let rows = [],
     round = 0;
-  const master = game.master.init;
-  if (Core.cleanRegia(game.regia) !== 'ai_full' && master.list.some(entry => entry.ini != null)) {
+  const master = game.master.init,
+    combat = game.combat,
+    open = !!(combat.active && combat.initiativePending);
+  if (!open && Core.cleanRegia(game.regia) !== 'ai_full' && master.list.some(entry => entry.ini != null)) {
     round = master.round;
     rows = master.list.map((entry, i) => {
       const tok = entry.pg >= 0 && map ? map.tk.find(item => Engine.mapTokenPg(item) === entry.pg) || null : tokenOf(entry.nome, entry.tk);
       return row(entry.nome, entry.ini, entry.pg, i === master.turn, tok, entry.pf, entry.pfmax);
     });
-  } else if (game.combat.active && game.combat.order.length) {
+  } else if (combat.active && (combat.order.length || open)) {
     round = game.combat.round;
     rows = game.combat.order.map((combatant, i) => {
       const tok = combatant.isPg
         ? map && map.tk.find(item => Engine.mapTokenPg(item) === combatant.pgIdx)
         : tokenOf(combatant.name, '');
-      return row(combatant.name, combatant.init, combatant.isPg ? combatant.pgIdx : -1, i === game.combat.turnIdx, tok || null, null, null);
+      return row(combatant.name, combatant.init, combatant.isPg ? combatant.pgIdx : -1, !open && i === game.combat.turnIdx, tok || null, null, null);
     });
   }
+  /* chi deve ancora tirare l'iniziativa */
+  for (const pg of Engine.initiativeWaiting())
+    if (!rows.some(item => item.pg === pg)) rows.push(row(Core.pgName(pg), null, pg, false, map?.tk.find(item => Engine.mapTokenPg(item) === pg) || null, null, null));
   const active = rows.find(item => item.on);
   return {
     active: rows.length > 0,
+    pending: open,
+    iniId: open ? combat.iniId : '',
     round,
     hiddenTurn: !!(active && active.hidden),
     turnTk: active && !active.hidden ? active.tk : '',
@@ -307,7 +314,7 @@ async function runDice(peer, index, msg) {
     UI.logSystem(`${Core.pgName(index)} non tira i danni (l'attacco non va a segno).`);
     Core.save();
     UI.renderRequests();
-    if (!Core.game.pend.length) {
+    if (!Engine.awaitingRolls()) {
       Core.game.chain = 0;
       UI.reply();
     }
@@ -318,6 +325,13 @@ async function runDice(peer, index, msg) {
   if (card.k === 'dan' && typeof msg.ex === 'string') card.ex = clampStr(msg.ex, 40);
   await UI.rollCard(card.id);
   forget(peer, 'pend');
+}
+/* iniziativa di un Giocatore: virtuale, oppure il d20 tirato al tavolo; vale sempre per il proprio personaggio */
+async function initiativeRoll(peer, index, msg) {
+  if (msg.die == null) await Engine.rollInitiativeFor([index]);
+  else if (Number.isInteger(msg.die) && msg.die >= 1 && msg.die <= 20) Engine.enterInitiative(index, msg.die);
+  else reject(peer, 'Dado fisico: scrivi il risultato del d20, da 1 a 20.');
+  forget(peer, 'tracker');
 }
 function moveToken(peer, index, msg) {
   const map = Core.game.map,
@@ -376,6 +390,7 @@ function onRequest(peer, msg) {
   if (msg.t === 'CHAT_ACTION') chatAction(peer, msg);
   else if (msg.t === 'DICE_ROLL') whenIdle(peer, i => runDice(peer, i, msg));
   else if (msg.t === 'SKILL_CHECK_ROLL') whenIdle(peer, i => runDice(peer, i, { kind: 'card', id: msg.id, ua: msg.ua }));
+  else if (msg.t === 'INITIATIVE_ROLL') whenIdle(peer, i => initiativeRoll(peer, i, msg));
   else if (msg.t === 'MOVE_TOKEN') moveToken(peer, index, msg);
   else if (msg.t === 'SHEET_UPDATE') sheetUpdate(peer, index, msg);
 }
@@ -388,6 +403,8 @@ let localGame = null,
 const isRemoteRole = () => Core.lobby.role === 'client' || Core.lobby.role === 'display';
 const cleanTracker = raw => ({
   active: raw?.active === true,
+  pending: raw?.pending === true,
+  iniId: clampStr(raw?.iniId, 12),
   round: clampInt(raw?.round, 0, 0, 999),
   hiddenTurn: raw?.hiddenTurn === true,
   turnTk: clampStr(raw?.turnTk, 40),
@@ -504,7 +521,7 @@ Events.on('remoteLog', text => {
   pendingLog.push(String(text));
   scheduleEdits();
 });
-const INTENTS = { chat: 'CHAT_ACTION', move: 'MOVE_TOKEN', check: 'SKILL_CHECK_ROLL' };
+const INTENTS = { chat: 'CHAT_ACTION', move: 'MOVE_TOKEN', check: 'SKILL_CHECK_ROLL', initiative: 'INITIATIVE_ROLL' };
 Events.on('intent', intent => {
   if (!Core.game.remote || Core.game.you < 0) return;
   flushEdits(); /* il tiro o l'azione devono trovare la scheda già aggiornata */

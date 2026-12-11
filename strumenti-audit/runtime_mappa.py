@@ -176,11 +176,13 @@ async def desktop(pw, campaign_file):
     await shot(page, '03-desktop-scontro')
 
     # 5. iniziativa e turni (eventuali turni dei nemici gestiti dal programma)
-    await page.evaluate("document.querySelector('#req [data-roll]')?.click()")
+    run.check('fase d\'iniziativa aperta dai tag del Narratore', await page.evaluate("Cronache.Engine.initiativeOpen() && !Cronache.Engine.combatLive()"))
+    await page.evaluate("document.querySelector('#log [data-inimissing]')?.click()")
     await page.wait_for_timeout(600)
     await idle(page)
     await page.wait_for_timeout(500)
     await idle(page)
+    run.check('dopo i tiri parte il Round 1', await page.evaluate("Cronache.Engine.combatLive()"))
     run.check('scontro attivo con le pedine dei combattenti', await page.evaluate(f"Cronache.Core.game.combat.order.filter(c => !c.isPg).every(c => {MAP}.tk.some(t => t.nome === c.name))"))
     run.check('turno attivo evidenziato (pedina di turno trovata)', await page.evaluate(f"!Cronache.Engine.combatLive() || {MAP}.tk.length > 0"))
     # nemico rimosso dallo scontro → fuori dalla mappa

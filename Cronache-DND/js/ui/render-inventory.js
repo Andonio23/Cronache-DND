@@ -114,7 +114,7 @@ async function restAction(kind) {
   const i = Core.game.cur,
     character = Core.currentPg();
   if (!character) return;
-  if ((kind === 'short' || kind === 'long') && (Engine.combatLive() || (Core.game.remote && Core.game.tracker.active))) {
+  if ((kind === 'short' || kind === 'long') && (Engine.combatLive() || Engine.initiativeOpen() || (Core.game.remote && Core.game.tracker.active))) {
     UI.toast('Non si può riposare durante uno scontro.', 'err');
     return;
   }

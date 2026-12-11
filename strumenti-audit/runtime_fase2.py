@@ -124,6 +124,13 @@ async def human_run(pw, campaign_file, run):
     await page.click('#giadd')
     await page.click('#giroll')
     await page.wait_for_timeout(200)
+    pend = await ev(page, f'JSON.parse(JSON.stringify({MASTER}.init))')
+    run.check('«Avvia scontro»: tirano i nemici, i personaggi restano in attesa',
+              all((e['ini'] is None) == (e['pg'] >= 0) for e in pend['list']) and await ev(page, 'Cronache.Engine.initiativeOpen()'), pend)
+    await page.click('#gini [data-inimissing]')
+    for _ in range(40):
+        await page.wait_for_timeout(250)
+        if await ev(page, 'Cronache.Engine.combatLive()'): break
     init = await ev(page, f'JSON.parse(JSON.stringify({MASTER}.init))')
     names = [e['nome'] for e in init['list']]
     inis = [e['ini'] for e in init['list']]

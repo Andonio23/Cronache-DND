@@ -33,7 +33,6 @@ function cardAdvantage(card) {
 }
 function cardLabel(card) {
   const character = Core.game.pl[card.w];
-  if (card.k === 'ini') return card.w < 0 ? 'Iniziativa · tutti i personaggi' : `Iniziativa · ${Core.pgName(card.w)}`;
   if (!character) return 'Tiro';
   if (card.k === 'prova')
     return `${Core.pgName(card.w)} · Prova di ${card.sk ? SKILL_BY_ID[card.sk][1] : card.ab ? ABILITY_NAMES[card.ab] : card.lab || 'caratteristica'}${card.cd != null ? ' · CD ' + card.cd : ''}`;
@@ -140,7 +139,7 @@ async function rollCard(id) {
     Events.emit('intent', { ...intent, id, ua: card.ua, ai: card.ai, ex: card.ex });
     return;
   }
-  if (card.k !== 'ini' && !Core.game.pl[card.w]) {
+  if (!Core.game.pl[card.w]) {
     Core.game.pend.splice(i, 1);
     renderRequests();
     return;
@@ -174,29 +173,7 @@ async function rollCard(id) {
   Engine.rolling = true;
   renderRequests();
   try {
-    if (card.k === 'ini') {
-      const pgIdxs = card.w < 0 ? Core.game.pl.map((_, j) => j) : [card.w],
-        res = pgIdxs.map(pgIdx => {
-          const member = Core.game.pl[pgIdx],
-            rank = Engine.rollD20(Engine.combineAdvantage(0, Engine.conditionAdvantage(member, 'ini')), Engine.isLucky(member)),
-            bonus = initiativeTotal(member);
-          return { w: pgIdx, r: rank, b: bonus, t: rank.v + bonus };
-        });
-      await Engine.showDice(
-        res.flatMap(die => Engine.d20Faces(die.r)),
-        'Iniziativa',
-        res.map(die => Core.pgName(die.w) + ' ' + die.t).join(' · ')
-      );
-      const firstTurn = !Core.game.combat.began;
-      res.forEach(die => Engine.addToInitiative(Core.pgName(die.w), die.t, die.b, die.w));
-      if (firstTurn) Core.game.combat.turnLog = Core.game.log.length;
-      txt =
-        'Iniziativa — ' +
-        [...res]
-          .sort((attack, right) => right.t - attack.t || right.b - attack.b)
-          .map(die => `${Core.pgName(die.w)} ${die.t} (${die.r.txt} ${signedSpaced(die.b)})`)
-          .join('; ');
-    } else if (card.k === 'prova') {
+    if (card.k === 'prova') {
       const mod = card.sk ? skillTotal(character, card.sk) : card.ab ? abilityCheckTotal(character, card.ab) : 0,
         rank = card.sk ? character.ab[card.sk] : 0,
         lab = card.sk
@@ -323,7 +300,7 @@ async function rollCard(id) {
   Core.save();
   renderRequests();
   UI.renderQuickSheet();
-  if (!Core.game.pend.length) {
+  if (!Engine.awaitingRolls()) {
     Core.game.chain = 0;
     if (card.kick)
       reply(
@@ -427,7 +404,7 @@ function addEntry(entry) {
 }
 function drawLog() {
   const logEl = $('#log');
-  logEl.innerHTML = Core.game.log.map(entryHtml).join('') + (busy ? TYPING_BUBBLE : '');
+  UI.keepDice(logEl, () => (logEl.innerHTML = Core.game.log.map(entryHtml).join('') + (busy ? TYPING_BUBBLE : '')));
   logEl.scrollTop = logEl.scrollHeight;
 }
 let busy = false;
@@ -539,7 +516,7 @@ async function reply(extra, auto, isQuestion) {
       const need = await Engine.processNarratorTags(text);
       Core.game.snap.end = Core.game.log.length;
       Core.save();
-      again = need && !Core.game.pend.length && Core.game.chain < 3;
+      again = need && !Engine.awaitingRolls() && Core.game.chain < 3;
       if (again) Core.game.chain++;
       AI.updateMemory();
       AI.compressMemory();
@@ -618,6 +595,7 @@ function updateGroupUi() {
 }
 function inputPlaceholder() {
   if (Core.game.pend.length) return 'Prima completa i tiri richiesti';
+  if (UI.initiativeView().pending) return 'Prima si tira l’iniziativa';
   if (Engine.combatLive()) {
     const combatant = Engine.currentCombatant();
     if (Engine.reactMode) return `Reazione di ${Core.pgName(Core.game.cur)}: cosa fa?`;
@@ -634,7 +612,7 @@ function renderCombatBanner() {
   const banner = $('#cbn');
   if (!banner) return;
   const combat = Core.game.combat;
-  if (!Core.game.started || !combat.active || !combat.order.length) {
+  if (!Core.game.started || !combat.active || (!combat.order.length && !combat.initiativePending)) {
     banner.hidden = true;
     banner.innerHTML = '';
     return;
@@ -643,7 +621,7 @@ function renderCombatBanner() {
   if (!Engine.combatLive()) {
     banner.className = '';
     banner.innerHTML =
-      "<div><b>Scontro · iniziativa</b><small>I turni partono quando tutti hanno tirato l'iniziativa.</small></div>";
+      `<div><b>Scontro · iniziativa</b><small>I turni partono quando tutti hanno tirato l’iniziativa. Mancano: ${escapeHtml(Engine.initiativeWaiting().map(Core.pgName).join(', ') || 'nessuno')}.</small></div>`;
     return;
   }
   const active = Engine.currentCombatant(),
@@ -749,6 +727,7 @@ function sendAction(request) {
   }
   if (busy || Engine.rolling) return request ? 'Il tavolo è occupato: riprova tra poco.' : undefined;
   if (Core.game.pend.length) return fail('Prima completa i tiri richiesti, oppure annullali.');
+  if (Engine.initiativeOpen()) return fail('Prima si tira l’iniziativa.');
   const who_ = request ? request.pg : Core.game.cur,
     multi = Core.game.pl.length > 1,
     live = Engine.combatLive(),
@@ -827,8 +806,8 @@ function sendAction(request) {
 }
 function flushGroupTurn() {
   if (busy || Engine.rolling || !Core.game.started || !queuedActions().length) return;
-  if (Core.game.pend.length) {
-    UI.showError('Prima completa i tiri richiesti, oppure annullali.');
+  if (Engine.awaitingRolls()) {
+    UI.showError(Core.game.pend.length ? 'Prima completa i tiri richiesti, oppure annullali.' : 'Prima si tira l’iniziativa.');
     return;
   }
   Core.game.chain = 0;
@@ -915,27 +894,38 @@ function regenerate() {
 
 /* ================= scheda rapida e tiri liberi ================= */
 function combatHtml() {
-  const combat = Core.game.combat;
-  if (!combat.active || !combat.order.length) return '';
+  const combat = Core.game.combat,
+    view = UI.initiativeView();
+  if (Core.game.remote || !combat.active || (!combat.order.length && !view.pending)) return '';
   const cur = combat.order[combat.turnIdx];
   const rows = combat.order
     .map((combatant, i) => {
       const character = combatant.isPg ? Core.game.pl[combatant.pgIdx] : null,
+        on = !view.pending && i === combat.turnIdx,
         note = character
           ? `PF ${character.pf}/${character.pfmax}${character.pft ? ' +' + character.pft : ''}${character.mF >= 3 ? ' · morto' : character.cond.length ? ' · ' + character.cond.join(', ') : ''}`
           : Engine.foeNote(combatant);
-      return `<li class="${i === combat.turnIdx ? 'on' : ''}${character && (character.pf === 0 || character.mF >= 3) ? ' dn' : ''}"${i === combat.turnIdx ? ' aria-current="true"' : ''}><b class="cin">${combatant.init}</b><span class="cn">${escapeHtml(combatant.name)}</span><button class="cd" data-cbdel="${i}" aria-label="Rimuovi ${escapeHtml(combatant.name)} dallo scontro">×</button>${note ? `<small>${escapeHtml(note)}</small>` : ''}</li>`;
+      return `<li class="${on ? 'on' : ''}${character && (character.pf === 0 || character.mF >= 3) ? ' dn' : ''}"${on ? ' aria-current="true"' : ''}><b class="cin">${combatant.init}</b><span class="cn">${escapeHtml(combatant.name)}</span><button class="cd" data-cbdel="${i}" aria-label="Rimuovi ${escapeHtml(combatant.name)} dallo scontro">×</button>${note ? `<small>${escapeHtml(note)}</small>` : ''}</li>`;
     })
+    .concat(
+      Engine.initiativeWaiting().map(
+        pg => `<li class="wait"><b class="cin">–</b><span class="cn">${escapeHtml(Core.pgName(pg))}</span>${UI.initiativeControls(pg)}</li>`
+      )
+    )
     .join('');
-  return `<details class="cmb"${Engine.combatPanelOpen ? ' open' : ''}><summary>Scontro · Round ${combat.round}<span>${escapeHtml(cur.name)}</span></summary><ol>${rows}</ol><div class="row"><button class="pri" data-cbnext>Prossimo turno</button><button data-cbend>Chiudi scontro</button></div></details>`;
+  const head = view.pending ? 'Scontro · Iniziativa<span>in attesa</span>' : `Scontro · Round ${combat.round}<span>${escapeHtml(cur.name)}</span>`;
+  const buttons = view.pending
+    ? `${UI.initiativeMasterButtons(view)}<div class="row"><button data-cbend>Chiudi scontro</button></div>`
+    : '<div class="row"><button class="pri" data-cbnext>Prossimo turno</button><button data-cbend>Chiudi scontro</button></div>';
+  return `<details class="cmb"${Engine.combatPanelOpen || view.pending ? ' open' : ''}><summary>${head}</summary><ol>${rows}</ol>${buttons}</details>`;
 }
 function updateCombatBadge() {
   const cbbEl = $('#cbb'),
     combat = Core.game.combat;
   if (!cbbEl) return;
-  const started = Core.game.started && combat.active && combat.order.length;
+  const started = Core.game.started && combat.active && (combat.order.length || combat.initiativePending);
   cbbEl.hidden = !started;
-  if (started) cbbEl.textContent = `⚔ R${combat.round} · ${combat.order[combat.turnIdx].name}`;
+  if (started) cbbEl.textContent = combat.initiativePending ? '⚔ Iniziativa' : `⚔ R${combat.round} · ${combat.order[combat.turnIdx].name}`;
 }
 function renderTurnChips() {
   const whoEl = $('#who');
@@ -1025,7 +1015,10 @@ async function freeRoll(request) {
     const rolled = Engine.rollD20(adv, Engine.isLucky(character)),
       total = rolled.v + mod;
     await Engine.showDice(Engine.d20Faces(rolled), `${who} · ${lab}`, String(total));
-    if (kind === 'ini') Engine.addToInitiative(who, total, mod, pg);
+    if (kind === 'ini') {
+      if (Engine.initiativeWaiting().includes(pg)) return void Engine.finishInitiative([Engine.recordInitiative(pg, rolled.v, rolled.txt)]);
+      Engine.addToInitiative(who, total, mod, pg);
+    }
     txt = `${who} · ${lab} (tiro libero): ${rolled.txt} ${signedSpaced(mod)} = ${total}`;
   }
   logSystem(txt);

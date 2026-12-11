@@ -2841,3 +2841,56 @@ body[data-remote='display'] :is(#log, .trk, .party) {
 .nxc .nxm select {
   width: auto;
 }
+
+/* ----- fase d'iniziativa (js/ui/combat-ui.js): card in cronaca, tracker e Schermo del Master ----- */
+.inic,
+.inid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.inid {
+  flex-wrap: nowrap;
+}
+.inid input[data-inidie] {
+  width: 8.5em;
+}
+.cmb li .inic,
+.trk li .inic,
+.gir .inic {
+  grid-column: 1 / -1;
+  flex-basis: 100%;
+}
+.gir.wait {
+  flex-wrap: wrap;
+}
+.gir.wait .gii {
+  visibility: hidden;
+}
+.inil {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  width: 100%;
+}
+.inil li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.inil .iniv {
+  color: var(--acc);
+}
+.inim {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+/* a iniziativa aperta il tracker dei dispositivi deve mostrare i comandi per intero */
+.trk.pending ol {
+  max-height: 40vh;
+}

@@ -35,7 +35,21 @@ function effectCard(nx, open) {
       : '';
   return `<div class="nxh">${escapeHtml(nx.title)}</div>${nx.state ? '<div class="nxr off">Annullato</div>' : ''}${controls}`;
 }
+/* la card della fase d'iniziativa è anche quella che ha aperto lo scontro: finché la fase è aperta mostra i tiri */
+function initiativeRows(view) {
+  return `<ul class="inil">${view.rows
+    .filter(row => row.pg >= 0)
+    .map(
+      row =>
+        `<li><b>${escapeHtml(row.name)}</b>${row.init != null ? `<span class="iniv cin">${row.init}</span>` : UI.initiativeControls(row.pg) || '<small>in attesa…</small>'}</li>`
+    )
+    .join('')}</ul>${UI.initiativeMasterButtons(view)}`;
+}
 function combatCard(nx, open) {
+  const view = UI.initiativeView(),
+    pending = open && view.pending && view.id === nx.id,
+    foes = pending ? view.rows.filter(row => row.pg < 0).map(row => row.name) : [],
+    title = foes.length ? `⚔️ Scontro in arrivo: ${foes.join(', ')} — Tirate per l’iniziativa!` : nx.title;
   let master = '';
   if (!Core.game.remote) {
     const item = Core.game.master.auto.find(other => other.id === nx.id);
@@ -44,7 +58,7 @@ function combatCard(nx, open) {
         open ? `<div class="row nxm solo-master"><button type="button" data-nxundo="${nx.id}">Annulla scontro</button></div>` : ''
       }`;
   }
-  return `<div class="nxh"><b>${escapeHtml(nx.title)}</b></div>${nx.state ? '<div class="nxr off">Annullato</div>' : ''}${master}`;
+  return `<div class="nxh"><b>${escapeHtml(title)}</b></div>${nx.state ? '<div class="nxr off">Annullato</div>' : ''}${pending ? initiativeRows(view) : ''}${master}`;
 }
 const BODIES = { check: checkCard, effect: effectCard, combat: combatCard };
 const cardHtml = entry => {
@@ -55,14 +69,17 @@ const cardHtml = entry => {
 /* ridisegna le card già in cronaca (esito, correzioni, richiesta evasa) senza toccare il resto */
 function refreshNarrativeCards() {
   const entries = new Map(Core.game.log.filter(entry => entry.nx).map(entry => [entry.nx.id, entry]));
-  $$('#log [data-nx]').forEach(elem => {
-    const entry = entries.get(elem.dataset.nx);
-    if (!entry || elem.contains(document.activeElement)) return;
-    const template = document.createElement('template');
-    template.innerHTML = cardHtml(entry);
-    const next = template.content.firstElementChild;
-    if (!elem.isEqualNode(next)) elem.replaceWith(next); /* le card invariate restano: un clic in arrivo non va perso */
-  });
+  UI.keepDice($('#log'), () =>
+    $$('#log [data-nx]').forEach(elem => {
+      const entry = entries.get(elem.dataset.nx),
+        focused = elem.contains(document.activeElement) && !document.activeElement.matches('[data-inidie]');
+      if (!entry || focused) return;
+      const template = document.createElement('template');
+      template.innerHTML = cardHtml(entry);
+      const next = template.content.firstElementChild;
+      if (!elem.isEqualNode(next)) elem.replaceWith(next); /* le card invariate restano: un clic in arrivo non va perso */
+    })
+  );
 }
 $('#log').addEventListener('click', event => {
   const target = event.target.closest('button');

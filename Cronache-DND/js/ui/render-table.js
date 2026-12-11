@@ -43,10 +43,12 @@ function renderTracker() {
   const rows = tracker.list
     .map(
       item =>
-        `<li class="${item.on ? 'on' : ''}${item.down ? ' dn' : ''}"${item.on ? ' aria-current="true"' : ''}><i class="cin">${item.init ?? '–'}</i><b>${escapeHtml(item.name)}</b>${item.note ? `<small>${escapeHtml(item.note)}</small>` : ''}</li>`
+        `<li class="${item.on ? 'on' : ''}${item.down ? ' dn' : ''}"${item.on ? ' aria-current="true"' : ''}><i class="cin">${item.init ?? '–'}</i><b>${escapeHtml(item.name)}</b>${item.note ? `<small>${escapeHtml(item.note)}</small>` : ''}${item.init == null && item.pg >= 0 ? UI.initiativeControls(item.pg) : ''}</li>`
     )
     .join('');
-  box.innerHTML = `<div class="trh"><b>Iniziativa · Round ${tracker.round}</b>${tracker.hiddenTurn ? '<span>Il Master sta agendo…</span>' : ''}</div><ol>${rows}</ol>`;
+  const head = tracker.pending ? 'Iniziativa · Tirate!' : `Iniziativa · Round ${tracker.round}`;
+  box.classList.toggle('pending', tracker.pending); /* più spazio: ci sono i comandi per tirare */
+  UI.keepDice(box, () => (box.innerHTML = `<div class="trh"><b>${head}</b>${tracker.hiddenTurn ? '<span>Il Master sta agendo…</span>' : ''}</div><ol>${rows}</ol>`));
   box.querySelector('li.on')?.scrollIntoView({ block: 'nearest' });
 }
 function renderStatus() {
@@ -96,7 +98,6 @@ function onRemote({ first, parts }) {
         UI.renderFreeRollOptions();
       }
       if (parts.log || parts.meta || parts.pend) renderLog();
-      if (parts.pend || parts.pl) UI.renderRequests();
     }
     renderStatus();
     if (display) {
@@ -108,6 +109,8 @@ function onRemote({ first, parts }) {
   document.body.classList.toggle('nomap', !game.map);
   renderParty();
   renderTracker();
+  /* dopo il tracker: tiri richiesti, card e campo di testo seguono anche la fase d'iniziativa */
+  if (document.body.dataset.v === 'play' && (first || parts.pend || parts.pl || parts.tracker)) UI.renderRequests();
 }
 Events.on('remote', onRemote);
 Events.on('remoteReject', ({ text, input }) => {

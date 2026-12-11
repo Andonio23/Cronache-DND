@@ -230,7 +230,7 @@ function cleanCharacter(character) {
   }
   return result;
 }
-const CARD_KINDS = ['prova', 'ts', 'att', 'dan', 'ini', 'dadi', 'morte'];
+const CARD_KINDS = ['prova', 'ts', 'att', 'dan', 'dadi', 'morte'];
 function cleanCard(card, pgCount) {
   if (!card || typeof card !== 'object' || !CARD_KINDS.includes(card.k)) return null;
   return {
@@ -384,7 +384,9 @@ const newCombat = () => ({
   began: false,
   order: [],
   held: [],
-  turnLog: null /* indice del registro in cui è iniziato il turno corrente */
+  turnLog: null /* indice del registro in cui è iniziato il turno corrente */,
+  initiativePending: false /* fase d'iniziativa: i personaggi stanno ancora tirando, i turni sono fermi */,
+  iniId: '' /* card in cronaca della fase aperta */
 });
 /* ===== strumenti del Master umano (Fase 2, js/ui/master-panel.js) ===== */
 const REGIA_IDS = Object.keys(REGIA_MODES);
@@ -499,7 +501,9 @@ function cleanCombat(combat, pgCount) {
       };
     })
     .filter(Boolean);
-  result.active = combat.active === true && result.order.length > 0;
+  result.initiativePending = combat.active === true && combat.initiativePending === true;
+  result.iniId = result.initiativePending && /^[a-z0-9]{1,12}$/.test(combat.iniId || '') ? combat.iniId : '';
+  result.active = combat.active === true && (result.order.length > 0 || result.initiativePending);
   result.round = clampInt(combat.round, 1, 1, 999);
   result.turnIdx = clampInt(combat.turnIdx ?? combat.turn, 0, 0, Math.max(0, result.order.length - 1));
   result.began = combat.began === true;
@@ -549,7 +553,9 @@ function cleanCampaign(j) {
   campaign.wsync = clampInt(j.wsync, campaign.sum, campaign.sum, campaign.log.length);
   campaign.arcFail = clampInt(j.arcFail, 0, 0, 9);
   campaign.mode = j.mode === 'group' && count > 1 ? 'group' : 'now';
-  campaign.combat = cleanCombat(j.combat, count);
+  /* salvataggi precedenti: la carta di gruppo "tira l'iniziativa" diventa la fase interattiva */
+  const oldIni = Array.isArray(j.pend) && j.pend.some(card => card && card.k === 'ini');
+  campaign.combat = cleanCombat(oldIni ? { ...(j.combat || {}), active: true, initiativePending: true } : j.combat, count);
   campaign.map = Engine.cleanMap(j.map);
   campaign.ltm = AI.cleanMemory(j.ltm);
   campaign.regia = cleanRegia(j.regia);

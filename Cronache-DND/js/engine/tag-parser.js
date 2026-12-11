@@ -268,7 +268,7 @@ TAG_HANDLERS.ATTACCO = async raw => {
       .filter(pgIdx => Core.game.pl[pgIdx])
       .map(Core.pgName)
       .join(', ');
-    if (!Engine.msgHasInitiative && !Core.game.pend.some(card => card.k === 'ini')) Engine.addCard({ k: 'ini', w: -1 });
+    if (!Engine.msgHasInitiative) Engine.openInitiative();
     UI.logSystem(
       `⚔ Inizia un combattimento${text ? ' contro ' + text : ''}: prima si tira l'iniziativa. L'attacco di ${who_} verrà tirato al suo turno.`
     );
@@ -682,7 +682,7 @@ async function processNarratorTags(text, dry) {
       !combat.began &&
       !Engine.combatLive() &&
       !tags.some(tag => tag[0] === 'INIZIATIVA') &&
-      !Core.game.pend.some(card => card.k === 'ini')
+      !combat.initiativePending
     ) {
       const names = [...new Set(atk.map(tag => Engine.npcNameFromTag(tag[1]) || 'Nemico'))];
       tags = tags.filter(tag => tag[0] !== 'PNG_ATTACCO');
@@ -693,7 +693,7 @@ async function processNarratorTags(text, dry) {
         ))
           Engine.addToInitiative(name2, Engine.rollD20(0).v, 0, -1);
       });
-      Engine.addCard({ k: 'ini', w: -1 });
+      Engine.openInitiative();
       UI.logSystem(
         "Lo scontro è iniziato senza iniziativa: il programma la richiede ora. Gli attacchi del Narratore verranno risolti dopo, nell'ordine dei turni."
       );
@@ -731,9 +731,9 @@ async function processNarratorTags(text, dry) {
       combat.active &&
       combat.order.length &&
       !combat.order.some(combatant => combatant.isPg) &&
-      !Core.game.pend.some(card => card.k === 'ini')
+      !combat.initiativePending
     ) {
-      Engine.addCard({ k: 'ini', w: -1 });
+      Engine.openInitiative();
       UI.logSystem("Lo scontro è iniziato: tira l'iniziativa dei personaggi.");
     }
   }
