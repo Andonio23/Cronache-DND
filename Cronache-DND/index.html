@@ -53,7 +53,7 @@
 
 <div id="play">
 <main>
- <div class="top"><button id="cmenu" aria-label="Campagne">☰</button><h2 id="ttl"></h2><span id="st"></span><button id="cbb" hidden>Scontro</button><span class="bw"><button id="bpl" type="button" aria-label="Avvia la musica d'atmosfera" title="Avvia la musica d'atmosfera">▶</button><button id="bardo" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="bpop"><span aria-hidden="true">🎵</span><span class="bl">Atmosfera</span><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></button></span><span class="vw" id="vw"><button id="vtg" type="button" aria-pressed="true" aria-label="Narrazione vocale attiva: tocca per disattivarla" title="Narrazione vocale attiva: tocca per disattivarla"><span class="vi" aria-hidden="true">🔊</span><span class="bl">Voce ON</span><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></button><button id="vpp" type="button" aria-label="Metti in pausa la narrazione" title="Metti in pausa la narrazione" disabled>⏸</button><button id="vsk" type="button" aria-label="Salta la frase corrente" title="Salta la frase corrente" disabled>⏭</button></span><button id="mapb" type="button" hidden aria-label="Mappa tattica" title="Mappa tattica"><span aria-hidden="true">🗺</span><span class="bl">Mappa</span><i class="bd" id="mapbd" hidden>!</i></button><button id="setb">Impostazioni</button><button id="sbt">Scheda</button></div>
+ <div class="top"><button id="cmenu" aria-label="Campagne">☰</button><h2 id="ttl"></h2><span id="st"></span><button id="cbb" hidden>Scontro</button><span class="bw"><button id="bpl" type="button" aria-label="Avvia la musica d'atmosfera" title="Avvia la musica d'atmosfera">▶</button><button id="bardo" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="bpop"><span aria-hidden="true">🎵</span><span class="bl">Atmosfera</span><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></button></span><span class="vw" id="vw"><button id="vtg" type="button" aria-pressed="true" aria-label="Narrazione vocale attiva: tocca per disattivarla" title="Narrazione vocale attiva: tocca per disattivarla"><span class="vi" aria-hidden="true">🔊</span><span class="bl">Voce ON</span><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></button><button id="vpp" type="button" aria-label="Metti in pausa la narrazione" title="Metti in pausa la narrazione" disabled>⏸</button><button id="vsk" type="button" aria-label="Salta la frase corrente" title="Salta la frase corrente" disabled>⏭</button></span><button id="mapb" type="button" hidden aria-label="Mappa tattica" title="Mappa tattica"><span aria-hidden="true">🗺</span><span class="bl">Mappa</span><i class="bd" id="mapbd" hidden>!</i></button><button id="mvb" class="solo-umano" type="button" aria-pressed="true" title="Passa alla Vista Giocatori (per condividere lo schermo)"><span aria-hidden="true">👁</span><span class="bl">Vista Master</span></button><button id="setb">Impostazioni</button><button id="sbt">Scheda</button></div>
  <div id="log" aria-live="polite"></div>
  <div id="err" role="alert"></div>
  <div id="req" hidden></div>
@@ -62,11 +62,11 @@
   <div id="who" class="row" hidden></div>
   <div id="qs" hidden></div>
   <div class="cmp"><textarea id="in" rows="1" maxlength="2000" placeholder="Cosa fai?" aria-label="Il tuo messaggio al Narratore"></textarea><button id="go" class="pri">Invia</button></div>
-  <div class="aux"><button id="flush" hidden></button><button id="opt" class="lnk">✦ Dammi 3 opzioni</button><button id="rg" class="lnk">↻ Rigenera risposta</button><small class="kb">Invio per inviare · Maiusc+Invio per andare a capo</small></div>
+  <div class="aux"><button id="flush" hidden></button><button id="opt" class="lnk solo-ia">✦ Dammi 3 opzioni</button><button id="rg" class="lnk solo-ia">↻ Rigenera risposta</button><small class="kb">Invio per inviare · Maiusc+Invio per andare a capo</small></div>
  </div>
 </main>
 <aside aria-label="Scheda, dadi, quaderno e mappa">
- <div class="tabs" role="tablist"><button data-t="a" aria-selected="true">Scheda</button><button data-t="b" aria-selected="false">Dadi</button><button data-t="q" aria-selected="false">Quaderno</button><button data-t="m" aria-selected="false">Mappa<i class="bd" id="mtbd" hidden>!</i></button><button id="sbx" aria-label="Chiudi">✕</button></div>
+ <div class="tabs" role="tablist"><button data-t="a" aria-selected="true">Scheda</button><button data-t="b" aria-selected="false">Dadi</button><button data-t="q" aria-selected="false">Quaderno</button><button data-t="m" aria-selected="false">Mappa<i class="bd" id="mtbd" hidden>!</i></button><button data-t="g" class="solo-master solo-umano" aria-selected="false">Master<i class="bd" id="gtbd" hidden>!</i></button><button id="sbx" aria-label="Chiudi">✕</button></div>
  <div class="pan" data-p="a" id="mini"></div>
  <div class="pan" data-p="b" hidden>
   <h3>Tiro libero</h3>
@@ -80,6 +80,7 @@
   <button type="button" data-cmpopen>📖 Apri il Compendio</button>
  </div>
  <div class="pan" data-p="q" hidden id="qpan"></div>
+ <div class="pan gpan solo-master solo-umano" data-p="g" hidden id="gpan"></div>
  <div class="pan mpan" data-p="m" hidden id="mpan">
   <div id="mempty" class="mempty">
    <h3>Mappa tattica</h3>
@@ -89,16 +90,17 @@
   </div>
   <div id="mmain" class="mmain" hidden>
    <div class="mtb" role="toolbar" aria-label="Strumenti della mappa">
-    <span class="mseg" role="group" aria-label="Strumento"><button data-mtool="move" aria-pressed="true" title="Sposta le pedine e scorri la mappa"><span aria-hidden="true">✋</span><span class="ml">Sposta</span></button><button data-mtool="linea" aria-pressed="false" title="Misura in linea retta (linea larga 1,5 m)"><span aria-hidden="true">📏</span><span class="ml">Linea</span></button><button data-mtool="sfera" aria-pressed="false" title="Area a sfera o raggio"><span aria-hidden="true">◯</span><span class="ml">Sfera</span></button><button data-mtool="cono" aria-pressed="false" title="Area a cono"><span aria-hidden="true">◸</span><span class="ml">Cono</span></button><button data-mtool="disegna" aria-pressed="false" title="Disegna o togli ostacoli"><span aria-hidden="true">✎</span><span class="ml">Ostacoli</span></button></span>
+    <span class="mseg" role="group" aria-label="Strumento"><button data-mtool="move" aria-pressed="true" title="Sposta le pedine e scorri la mappa"><span aria-hidden="true">✋</span><span class="ml">Sposta</span></button><button data-mtool="linea" aria-pressed="false" title="Misura in linea retta (linea larga 1,5 m)"><span aria-hidden="true">📏</span><span class="ml">Linea</span></button><button data-mtool="sfera" aria-pressed="false" title="Area a sfera o raggio"><span aria-hidden="true">◯</span><span class="ml">Sfera</span></button><button data-mtool="cono" aria-pressed="false" title="Area a cono"><span aria-hidden="true">◸</span><span class="ml">Cono</span></button><button data-mtool="disegna" class="solo-master" aria-pressed="false" title="Editor: disegna o cancella muri, porte, coperture, acqua, fuoco e altari"><span aria-hidden="true">✎</span><span class="ml">Ostacoli</span></button><button data-mtool="pedina" class="solo-master" aria-pressed="false" title="Editor: piazza mostri e PNG con i loro PF"><span aria-hidden="true">♟</span><span class="ml">Pedina</span></button><button data-mtool="nebbia" class="solo-master solo-umano" aria-pressed="false" title="Nebbia di guerra: rivela o nascondi aree"><span aria-hidden="true">🌫</span><span class="ml">Nebbia</span></button></span>
     <span class="mzm"><button id="mzo" type="button" aria-label="Riduci lo zoom" title="Riduci lo zoom">−</button><button id="mzi" type="button" aria-label="Aumenta lo zoom" title="Aumenta lo zoom">+</button><button id="mctr" type="button" title="Mostra tutta la mappa">Centra</button><button id="mexp" type="button" aria-pressed="false" aria-label="Espandi la mappa" title="Espandi la mappa">⤢</button></span>
    </div>
-   <div id="mpaint" class="row mpaint" hidden><small>Elemento da disegnare</small><select id="mptype" aria-label="Elemento da disegnare"></select></div>
+   <div id="mpaint" class="row mpaint" hidden><small>Elemento da disegnare</small><select id="mptype" aria-label="Elemento da disegnare"></select><select id="mpmode" aria-label="Modo del pennello"><option value="auto">Alterna</option><option value="add">Solo disegna</option><option value="erase">Gomma (cancella tutto)</option></select></div>
+   <div id="mfogp" class="row mpaint" hidden><small>Nebbia</small><select id="mfogm" aria-label="Effetto del pennello della nebbia"><option value="reveal">Rivela area</option><option value="hide">Nascondi area</option></select><select id="mfogr" aria-label="Larghezza del pennello"><option value="1">1 quadretto</option><option value="3">3×3</option><option value="5">5×5</option></select><button id="mfogall" type="button">Copri tutto</button><button id="mfogclr" type="button" class="lnk">Rivela tutto</button><small id="mfogn" class="mfogn"></small></div>
    <div id="mbox" class="mbox"><canvas id="mcv" tabindex="0" role="application" aria-roledescription="mappa tattica" aria-label="Mappa tattica a griglia. Frecce: sposta la pedina selezionata o scorri; più e meno: zoom; C: centra." aria-describedby="mstat"></canvas></div>
    <small id="mstat" class="mstat" role="status" aria-live="polite"></small>
    <div class="mleg" aria-hidden="true"><span class="mlg mlg-pg">Personaggi</span><span class="mlg mlg-al">Alleati</span><span class="mlg mlg-ne">Nemici</span><span class="mlg mlg-mv">Movimento</span><span class="mlg mlg-da">Scatto</span><span class="mlg mlg-ar">Area</span></div>
    <h3>Pedine</h3>
    <div id="mtoks" class="mtoks"></div>
-   <div class="row madd"><input id="mtnew" maxlength="40" placeholder="Nome della nuova pedina" aria-label="Nome della nuova pedina"><select id="mtfz" aria-label="Fazione della nuova pedina"><option value="nemico">Nemico</option><option value="alleato">Alleato</option><option value="pg">Personaggio</option></select><button id="mtadd" type="button">+ Pedina</button></div>
+   <div class="row madd solo-master"><input id="mtnew" maxlength="40" placeholder="Nome della nuova pedina" aria-label="Nome della nuova pedina"><select id="mtfz" aria-label="Fazione della nuova pedina"><option value="nemico">Nemico</option><option value="alleato">Alleato</option><option value="pg">Personaggio</option></select><input id="mtpf" class="mtpfn" type="number" min="1" max="9999" placeholder="PF" inputmode="numeric" aria-label="Punti ferita della nuova pedina"><select id="mtdim" aria-label="Taglia della nuova pedina"><option value="1">Media</option><option value="2">Grande</option><option value="3">Enorme</option><option value="4">Mastodontica</option></select><button id="mtadd" type="button">+ Pedina</button></div>
    <button id="mpgs" type="button" class="lnk">+ Metti sulla mappa tutti i personaggi</button>
    <details class="mopt"><summary>Ambientazione e griglia</summary>
     <div class="fg mnf"><label class="f"><span>Ambientazione</span><select id="mtheme"></select></label><label class="f"><span>Larghezza</span><input id="mw" type="number" min="4" max="40" inputmode="numeric"></label><label class="f"><span>Altezza</span><input id="mh" type="number" min="4" max="40" inputmode="numeric"></label><label class="f mdg"><span>Diagonali</span><select id="mdiag"><option value="0">1,5 m ciascuna (Manuale del Giocatore)</option><option value="1">1,5 m e 3 m alternate (Guida del DM)</option></select></label></div>
@@ -136,6 +138,9 @@
   <label><small>Animazione dei dadi <b id="v4" style="color:var(--acc)"></b></small><input type="range" min="0.6" max="2.5" step="0.1" data-u="dz"></label>
   <label class="ck"><input type="checkbox" id="dtap"><span>Il risultato del dado resta sullo schermo finché non tocchi</span></label>
   <div class="row"><button data-pre="c">Compatto</button><button data-pre="s">Standard</button><button data-pre="g">Ampio</button></div>
+  <h3>Regia della campagna</h3>
+  <select id="setregia" data-regia aria-label="Regia della campagna aperta"></select>
+  <small id="setregiad" data-regiad></small>
   <h3>Atmosfera sonora</h3>
   <div class="ba" id="bset"></div>
   <small>Musica ed effetti sono sintetizzati dal browser, senza file né connessione. Le preferenze restano su questo dispositivo e la musica parte sempre in pausa.</small>
@@ -167,6 +172,7 @@
  <small>Viene aggiunta alla lista delle tue campagne.</small>
  <label>Categoria</label><select id="cat"></select>
  <label>Tipo di campagna</label><select id="tipo"></select><small id="tipod"></small>
+ <label for="regia">Regia</label><select id="regia" data-regia></select><small id="regiad" data-regiad></small>
  <label>Personaggi (tocca per scegliere; l'ordine è l'ordine dei turni)</label>
  <div id="picks" style="display:grid;gap:6px;margin-top:6px"></div>
  <div class="row" style="margin-top:8px"><button type="button" data-aiq>✨ Crea un personaggio con IA</button></div>
@@ -182,6 +188,13 @@
  <div class="fg" style="margin-top:8px"><label class="f"><span>Razza</span><select id="air"></select></label><label class="f"><span>Classe</span><select id="aik"></select></label><label class="f"><span>Livello</span><input id="ail" type="number" min="1" max="20" value="1" inputmode="numeric"></label><label class="f"><span>Nome (facoltativo)</span><input id="ain" maxlength="60"></label></div>
  <p id="aist" class="aist" role="status"></p><p id="aierr" class="errt"></p>
  <div class="row" style="margin-top:10px"><button id="aigo" class="pri">Crea personaggio</button><button id="aicx">Annulla</button></div>
+</dialog>
+<dialog id="mpind" class="mpind" aria-labelledby="mpint">
+ <h2 id="mpint">Vista Master</h2>
+ <small>Inserisci il PIN del Master per mostrare note, nebbia e strumenti segreti.</small>
+ <input id="mpinin" type="password" inputmode="numeric" maxlength="12" autocomplete="off" aria-label="PIN del Master">
+ <p id="mpinerr" class="errt" role="alert"></p>
+ <div class="row"><button id="mpinok" type="button" class="pri">Sblocca</button><button id="mpincx" type="button">Annulla</button></div>
 </dialog>
 <dialog id="cmpd" class="cmpd" aria-labelledby="cmpt">
  <div class="cph"><h2 id="cmpt">Compendio rapido</h2><button type="button" id="cmpx" aria-label="Chiudi il compendio">✕</button></div>
@@ -215,6 +228,7 @@
 <script src="js/ui/render-compendium.js"></script>
 <script src="js/ui/render-chat.js"></script>
 <script src="js/ui/render-map.js"></script>
+<script src="js/ui/master-panel.js"></script>
 <script src="js/engine/tag-parser.js"></script>
 <script src="js/ui/app.js"></script>
 </body>

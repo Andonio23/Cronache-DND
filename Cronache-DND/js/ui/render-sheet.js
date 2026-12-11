@@ -41,7 +41,7 @@ function renderNotebook() {
  <button class="lnk" data-wadd="foes">+ Aggiungi nemico</button>
 ${AI.memoryNotebookHtml()}
  <h3>Cronaca</h3><textarea rows="12" maxlength="${Core.NOTES_MAX}" data-k="notes">${escapeHtml(Core.game.notes)}</textarea><small id="qlen">${Core.game.notes.length}/${Core.NOTES_MAX} caratteri</small>
- <details><summary>Trama del Master (spoiler)</summary><textarea rows="8" maxlength="8000" data-k="secret">${escapeHtml(Core.game.secret)}</textarea></details>`;
+ <details class="solo-master"><summary>Trama del Master (spoiler)</summary><textarea rows="8" maxlength="8000" data-k="secret">${escapeHtml(Core.game.secret)}</textarea></details>`;
 }
 function renderNotebookSafe() {
   const qpanEl = $('#qpan');

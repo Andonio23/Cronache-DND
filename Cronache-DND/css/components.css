@@ -2204,3 +2204,253 @@ body.mapx .mbox {
 input.bad {
   border-color: var(--bad);
 }
+/* ===== Fase 2: regia, Vista Master / Vista Giocatori, Schermo del Master ===== */
+/* .solo-umano: solo con un Master umano (regia diversa da Narratore IA); .solo-master: solo nella Vista Master */
+/* .solo-ia: solo con la regia Narratore IA */
+body[data-rg="ai_full"] .solo-umano,
+body[data-mv="players"] .solo-master,
+body[data-rg]:not([data-rg="ai_full"]) .solo-ia {
+  display: none !important;
+}
+#mvb {
+  border-color: #5a4a22;
+  color: var(--acc);
+  white-space: nowrap;
+}
+#mvb .bl {
+  margin-left: 4px;
+}
+#mvb[aria-pressed="false"] {
+  color: var(--mute);
+  border-color: var(--line);
+}
+.mtpfn {
+  flex: 0 1 4.6em !important;
+  width: 4.6em;
+}
+.mtk .mtpf {
+  flex: 0 0 4.4em;
+  width: 4.4em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.mfogn {
+  flex-basis: 100%;
+  color: var(--mute);
+}
+.mpind {
+  width: min(380px, 94vw);
+}
+.mpind input {
+  width: 100%;
+  margin-top: 10px;
+  letter-spacing: 0.3em;
+  text-align: center;
+}
+.ghd {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  border-bottom: 1px solid #5a4a22;
+  padding-bottom: 4px;
+}
+.ghd h3 {
+  font: 600 calc(var(--fs) + 3px) var(--cin);
+  letter-spacing: 0.05em;
+  color: var(--gold2);
+  margin: 0;
+}
+.ghd small {
+  color: var(--acc);
+}
+.gwait {
+  border: 1px solid #6b5326;
+  border-radius: 10px 3px 10px 3px;
+  background: linear-gradient(180deg, #221c11, #16130d);
+  color: var(--gold2);
+  padding: 7px 10px;
+}
+.gsec {
+  display: grid;
+  gap: 6px;
+  border: 1px solid #2d2a22;
+  border-radius: 10px 3px 10px 3px;
+  background: linear-gradient(180deg, #171b20, #10141a);
+  padding: 8px 10px 10px;
+}
+.gsec h3 {
+  font: 600 calc(var(--fs) + 1px) var(--cin);
+  color: var(--acc);
+  letter-spacing: 0.04em;
+  margin: 0;
+}
+.gsec textarea {
+  width: 100%;
+  font: 500 calc(var(--fs) + 2px) / 1.45 var(--serif);
+}
+.gsec .row input {
+  flex: 1 1 90px;
+  width: auto;
+  min-width: 0;
+}
+.gdice button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 6px 2px;
+  font: 600 12px var(--cin);
+}
+.ghl,
+.gini,
+.sgl,
+.ggob {
+  display: grid;
+  gap: 4px;
+}
+.ghl {
+  max-height: 180px;
+  overflow: auto;
+}
+.groll {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  border-bottom: 1px solid #25231f;
+  padding: 2px 0;
+}
+.groll b {
+  min-width: 2.4em;
+  text-align: right;
+  font: 700 calc(var(--fs) + 3px) var(--cin);
+  color: var(--gold2);
+  font-variant-numeric: tabular-nums;
+}
+.groll span {
+  color: var(--mute);
+  font-size: calc(var(--fs) - 1px);
+}
+.groll.crit b {
+  color: var(--ok);
+}
+.groll.fumble b {
+  color: var(--bad);
+}
+.ground {
+  color: var(--gold2);
+}
+.gir {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 3px 5px;
+  background: var(--panel2);
+}
+.gir.on {
+  border-color: var(--acc);
+  box-shadow: 0 0 0 1px #d9a44144;
+}
+.gir.down .gin {
+  text-decoration: line-through;
+  color: var(--mute);
+}
+.gir .gii,
+.gir .gipf {
+  width: 3.4em;
+  flex: 0 0 3.4em;
+  padding: 4px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.gin {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gin small,
+.gimax {
+  color: var(--mute);
+  font-variant-numeric: tabular-nums;
+}
+.sgl {
+  max-height: 340px;
+  overflow: auto;
+  padding-right: 3px;
+}
+.sgm {
+  border-radius: 10px 3px 10px 3px;
+  padding: 6px 9px;
+  border: 1px solid #2d2a22;
+}
+.sgm.me {
+  justify-self: end;
+  max-width: 88%;
+  background: #1d1a14;
+  color: var(--ink);
+}
+.sgm.ai {
+  background: var(--panel2);
+  font: 500 calc(var(--fs) + 1px) / 1.45 var(--serif);
+}
+.gtags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: 4px 0;
+}
+.gtags code {
+  font-size: 11px;
+  color: var(--gold2);
+  background: #0c0f12;
+  border: 1px solid #3a3322;
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+.sga {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+  font-family: var(--sans);
+}
+.sga button {
+  padding: 4px 8px;
+  font-size: calc(var(--fs) - 1.5px);
+}
+.gcard {
+  border: 1px solid #6b5326;
+  border-radius: 10px 3px 10px 3px;
+  background: linear-gradient(180deg, #1b1913, #121014);
+  padding: 6px 10px 8px;
+}
+.gcard.old {
+  border-color: #2d2a22;
+  opacity: 0.8;
+}
+.gsect h4 {
+  font: 600 12px var(--cin);
+  letter-spacing: 0.08em;
+  color: var(--acc);
+  margin: 8px 0 2px;
+}
+.gsect {
+  font: 500 calc(var(--fs) + 1px) / 1.45 var(--serif);
+}
+.gsect.read {
+  color: #efe6cf;
+  font-size: calc(var(--ns) - 1px);
+}
+/* con il campo PF della Vista Master la riga della pedina può andare a capo senza schiacciare il nome */
+.mtk:has(.mtpf) {
+  flex-wrap: wrap;
+}
+.mtk:has(.mtpf) input[data-mtn] {
+  flex: 1 1 7em;
+  min-width: 7em;
+}
+.mtk:has(.mtpf) .cd {
+  margin-left: auto;
+}

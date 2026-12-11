@@ -432,6 +432,8 @@ function setBusy(value) {
 }
 async function reply(extra, auto, isQuestion) {
   if (busy) return;
+  /* con un Master umano la narrazione dell'IA è spenta: decide js/ui/master-panel.js */
+  if (UI.regiaMode() !== 'ai_full') return UI.masterReply(extra, auto, isQuestion);
   const session = Core.game,
     aside = !!extra && !auto;
   let again = false,
@@ -828,6 +830,8 @@ function undoQueued() {
 }
 function regenerate() {
   if (!Core.game.started || busy || Engine.rolling) return;
+  /* con un Master umano la narrazione è sua: niente da rigenerare (il Gobbo si richiama dal pannello Master) */
+  if (UI.regiaMode() !== 'ai_full') return;
   const log = Core.game.log;
   let lastIdx = -1;
   {

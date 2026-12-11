@@ -114,11 +114,48 @@ const CHARACTER_PROMPT = `Sei un esperto del Manuale del Giocatore di Dungeons &
 - aspetto: 2-3 frasi. eta, altezza, peso, occhi, pelle, capelli: brevi.
 - pers, ideali, legami, difetti: una o due frasi ciascuno. storia: 5-8 righe, con un gancio per l'avventura. alleati: organizzazioni o contatti (anche vuoto).`;
 
+/* ===== Regia della campagna (Fase 2): chi conduce la partita ===== */
+const REGIA_MODES = {
+  ai_full: {
+    nome: 'Narratore IA',
+    d: "L'IA conduce tutta la partita: narra, interpreta i PNG e chiede i tiri. È la modalità classica."
+  },
+  human_master: {
+    nome: 'Master umano',
+    d: "Conduce un Master in carne e ossa: la narrazione dell'IA è spenta. Il Master scrive le scene dal pannello Master e gestisce mappa, PNG, dadi e musica."
+  },
+  hybrid_copilot: {
+    nome: 'Master + Suggeritore IA',
+    d: "Conduce il Master umano; l'IA lavora solo in una chat privata (il Suggeritore) che crea PNG, incontri, descrizioni e bottini da mandare sulla mappa con un clic."
+  },
+  hybrid_director: {
+    nome: 'Master + Gobbo IA',
+    d: "Modalità Gobbo: dopo ogni azione l'IA prepara scena, tiri dietro le quinte e battute dei PNG in un pannello che vede solo il Master, che li legge o li corregge."
+  }
+};
+
+const COPILOT_PROMPT = `Sei il Suggeritore privato del Master umano di una partita di Dungeons & Dragons 5ª edizione (regole 2014). I giocatori NON leggono questa chat: puoi parlare di segreti, statistiche e trama. Rispondi in italiano, conciso e subito utilizzabile al tavolo, con titoletti in grassetto. Non narrare al posto del Master: proponi materiale che lui sceglierà.
+Quando proponi creature o PNG da mettere sulla mappa aggiungi, alla fine, una riga per ciascuno nel formato esatto [PEDINA nome="Goblin arciere" fz="nemico" pf=7/7] (fz: nemico, alleato o pg; coordinate x=.. y=.. facoltative, solo se esiste una mappa e conosci i quadretti liberi). Per elementi del terreno usa [ELEMENTO tipo="copertura" x=3 y=4] (tipi: muro, porta, copertura, acqua, fuoco, altare). Per un bottino usa righe [OGGETTO azione="aggiungi" nome="..." tipo="..." qty=1] e [MONETE delta="+20mo"]: il Master deciderà se pubblicarle.
+Statistiche essenziali dei mostri: CA, PF, attacco (+colpire, danni), una capacità speciale; usa il Manuale dei Mostri quando possibile.`;
+
+const DIRECTOR_RULES = `MODALITÀ GOBBO: questa risposta NON va ai giocatori ma al Master umano, che la leggerà ad alta voce o la correggerà. Scrivi esattamente queste quattro sezioni, ognuna introdotta dal proprio titolo su una riga a sé:
+### DA LEGGERE
+La scena da leggere ai giocatori (massimo 150 parole), con gli eventuali tag del protocollo (tiri richiesti, mappa, inventario): vengono applicati solo quando il Master la pubblica.
+### DIETRO LE QUINTE
+Tiri nascosti dei nemici o dei PNG (Furtività, Percezione, Intuizione, iniziativa…) scritti come [DADO formula="1d20+3" per="Furtività del goblin"]: li tira il programma e il Master vede il risultato. Poi una riga su cosa succede in base all'esito.
+### BATTUTE DEI PNG
+Battute pronte, una per riga, nel formato Nome: «battuta».
+### CONSIGLI AL MASTER
+Due o tre suggerimenti brevi: segreti da tenere, possibili sviluppi, regole da ricordare.`;
+
 Object.assign(C.Data, {
   CATEGORIES,
   CAMPAIGN_TYPES,
   NARRATOR_RULES,
   ARCHIVIST_PROMPT,
-  CHARACTER_PROMPT
+  CHARACTER_PROMPT,
+  REGIA_MODES,
+  COPILOT_PROMPT,
+  DIRECTOR_RULES
 });
 })(window.Cronache);

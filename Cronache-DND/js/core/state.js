@@ -12,7 +12,7 @@
 (function (C) {
 'use strict';
 const { AI, Core, Data, Engine, UI } = C;
-const { ABILITIES, ALIGNMENTS, ARMORS, BACKGROUNDS, CAMPAIGN_TYPES, CLASSES, CONDITIONS, DEFAULT_PROVIDERS, OLD_DEFAULT_MODELS, RACES, SKILLS, SKILL_BY_ID } = Data;
+const { ABILITIES, ALIGNMENTS, ARMORS, BACKGROUNDS, CAMPAIGN_TYPES, CLASSES, CONDITIONS, DEFAULT_PROVIDERS, OLD_DEFAULT_MODELS, RACES, REGIA_MODES, SKILLS, SKILL_BY_ID } = Data;
 const { clampInt, clampNum, clampStr, clone, emitState, isNumeric, isValidId, newId, normText, store } = Core;
 
 
@@ -355,6 +355,63 @@ const newCombat = () => ({
   held: [],
   turnLog: null /* indice del registro in cui è iniziato il turno corrente */
 });
+/* ===== strumenti del Master umano (Fase 2, js/ui/master-panel.js) ===== */
+const REGIA_IDS = Object.keys(REGIA_MODES);
+const cleanRegia = value => (REGIA_IDS.includes(value) ? value : 'ai_full');
+const newMaster = () => ({
+  pin: '' /* impronta del PIN della Vista Master (non è una protezione crittografica) */,
+  notes: '' /* note segrete della sessione */,
+  draft: '' /* narrazione del Master in preparazione */,
+  rolls: [] /* tiri nascosti */,
+  init: { list: [], turn: 0, round: 1 } /* tracker d'iniziativa */,
+  chat: [] /* Suggeritore Master */,
+  gobbo: [] /* schede del Gobbo */,
+  wait: false /* i giocatori attendono la risposta del Master */
+});
+function cleanMaster(raw) {
+  const master = newMaster();
+  if (!raw || typeof raw !== 'object') return master;
+  master.pin = /^[0-9a-z]{1,16}$/.test(raw.pin || '') ? raw.pin : '';
+  master.notes = clampStr(raw.notes, 8000);
+  master.draft = clampStr(raw.draft, 8000);
+  master.wait = raw.wait === true;
+  master.rolls = (Array.isArray(raw.rolls) ? raw.rolls : [])
+    .slice(0, 20)
+    .filter(item => item && typeof item === 'object' && isNumeric(item.t))
+    .map(item => ({ f: clampStr(item.f, 60), l: clampStr(item.l, 80), d: clampStr(item.d, 200), t: clampInt(item.t, 0, -9999, 99999) }));
+  const init = raw.init && typeof raw.init === 'object' ? raw.init : {};
+  master.init.list = (Array.isArray(init.list) ? init.list : [])
+    .slice(0, 30)
+    .filter(item => item && typeof item === 'object' && clampStr(item.nome, 40).trim())
+    .map(item => ({
+      id: isValidId(item.id) ? item.id : newId(),
+      nome: clampStr(item.nome, 40).trim(),
+      ini: isNumeric(item.ini) ? clampInt(item.ini, 0, -10, 60) : null,
+      mod: clampInt(item.mod, 0, -10, 20),
+      pf: isNumeric(item.pf) ? clampInt(item.pf, 0, 0, 9999) : null,
+      pfmax: isNumeric(item.pfmax) ? clampInt(item.pfmax, 1, 1, 9999) : null,
+      tk: clampStr(item.tk, 40),
+      pg: isNumeric(item.pg) ? clampInt(item.pg, -1, -1, 5) : -1
+    }));
+  master.init.turn = clampInt(init.turn, 0, 0, Math.max(0, master.init.list.length - 1));
+  master.init.round = clampInt(init.round, 1, 1, 999);
+  master.chat = (Array.isArray(raw.chat) ? raw.chat : [])
+    .slice(-40)
+    .filter(item => item && (item.r === 'me' || item.r === 'ai') && typeof item.t === 'string')
+    .map(item => ({ r: item.r, t: item.t.slice(0, 6000) }));
+  master.gobbo = (Array.isArray(raw.gobbo) ? raw.gobbo : [])
+    .slice(0, 12)
+    .filter(item => item && typeof item.t === 'string')
+    .map(item => ({
+      t: item.t.slice(0, 8000),
+      at: clampInt(item.at, 0, 0, 1e6),
+      rolls: (Array.isArray(item.rolls) ? item.rolls : [])
+        .slice(0, 12)
+        .filter(roll => roll && isNumeric(roll.t))
+        .map(roll => ({ f: clampStr(roll.f, 60), l: clampStr(roll.l, 80), d: clampStr(roll.d, 200), t: clampInt(roll.t, 0, -9999, 99999) }))
+    }));
+  return master;
+}
 const newSession = () => ({
   id: '',
   pl: [],
@@ -376,7 +433,9 @@ const newSession = () => ({
   wsync: 0,
   arcFail: 0,
   map: null /* mappa tattica (js/engine/map.js) */,
-  ltm: { luoghi: [], scelte: [], blocchi: 0, msgs: 0 } /* memoria a lungo termine (js/ai/memory.js) */
+  ltm: { luoghi: [], scelte: [], blocchi: 0, msgs: 0 } /* memoria a lungo termine (js/ai/memory.js) */,
+  regia: 'ai_full' /* modalità di regia (Data.REGIA_MODES) */,
+  master: newMaster() /* strumenti del Master umano */
 });
 function cleanCombat(combat, pgCount) {
   const result = newCombat();
@@ -434,6 +493,7 @@ function cleanCampaign(j) {
       t: entry.t.slice(0, 8000),
       aside: entry.aside === true,
       n: clampStr(entry.n, 60),
+      ...(entry.mm === true ? { mm: true } : {}),
       ...(entry.q === true ? { q: true, pi: clampInt(entry.pi, 0, 0, 5) } : {})
     }));
   const count = campaign.pl.length;
@@ -450,6 +510,8 @@ function cleanCampaign(j) {
   campaign.combat = cleanCombat(j.combat, count);
   campaign.map = Engine.cleanMap(j.map);
   campaign.ltm = AI.cleanMemory(j.ltm);
+  campaign.regia = cleanRegia(j.regia);
+  campaign.master = cleanMaster(j.master);
   campaign.started = campaign.log.length > 0;
   campaign.chain = clampInt(j.chain, 0, 0, 3);
   campaign.legacy = !Array.isArray(j.pend);
@@ -703,6 +765,10 @@ Object.assign(Core, {
   capNotes,
   newCombat,
   newSession,
+  REGIA_IDS,
+  cleanRegia,
+  newMaster,
+  cleanMaster,
   cleanCombat,
   cleanCampaign,
   campaignMeta,

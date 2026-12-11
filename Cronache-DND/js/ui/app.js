@@ -511,6 +511,7 @@ const openSettings = message => {
   $('#ack').checked = Core.uiPrefs.ack;
   $('#kimp').disabled = !Core.uiPrefs.ack;
   renderDbInfo();
+  UI.syncRegiaSelects();
   $('#set').showModal();
 };
 async function renderDbInfo() {
@@ -538,14 +539,9 @@ function openNewCampaign() {
     showError('Hai raggiunto il limite di 30 campagne: eliminane una dalla lista.');
     return;
   }
-  if (!hasProvider()) {
-    wantNewCampaign = true;
-    openSettings(
-      'Per iniziare serve almeno una chiave API gratuita: spunta la conferma sulle chiavi, inseriscila qui sotto (i link per ottenerla sono nel testo), poi premi Chiudi.'
-    );
-    return;
-  }
+  /* senza chiavi API si può comunque creare una campagna con un Master umano: il controllo è in createCampaign */
   $('#set').close();
+  UI.syncRegiaSelects();
   picked = picked.filter(id => Core.roster.some(character => character.id === id));
   UI.renderPicks();
   $('#dlgerr').textContent = '';
@@ -568,7 +564,16 @@ async function createCampaign() {
   if (AI.aiWork) return;
   const amb = $('#amb').value.trim(),
     cat = $('#cat').value,
-    tipo = $('#tipo').value;
+    tipo = $('#tipo').value,
+    regia = Core.cleanRegia($('#regia').value);
+  if (regia !== 'human_master' && !hasProvider()) {
+    $('#dlg').close();
+    wantNewCampaign = true;
+    openSettings(
+      'Per iniziare serve almeno una chiave API gratuita: spunta la conferma sulle chiavi, inseriscila qui sotto (i link per ottenerla sono nel testo), poi premi Chiudi. Con la regia «Master umano» la chiave non serve.'
+    );
+    return;
+  }
   const list = picked
     .map(id => Core.roster.find(character => character.id === id))
     .filter(Boolean)
@@ -586,14 +591,30 @@ async function createCampaign() {
   Core.game.id = newId();
   Core.game.pl = list;
   Core.game.cfg = { cat, tipo };
+  Core.game.regia = regia;
   Core.game.started = true;
   navigate('play');
+  if (regia === 'human_master') {
+    /* nessuna chiamata all'IA: la scena iniziale la scrive il Master */
+    UI.addEntry({
+      r: 'sys',
+      t: `Campagna creata con la regia «Master umano»: la narrazione dell'IA è spenta. Il Master apre la scena dalla scheda «Master»${amb ? ' (ambientazione: ' + amb + ')' : ''}.`
+    });
+    Core.game.master.wait = true;
+    Core.save();
+    UI.applyRegiaUi();
+    UI.renderRequests();
+    UI.renderQuickSheet();
+    renderCampaignList();
+    $('[data-t="g"]')?.click();
+    return;
+  }
   UI.setBusy(true);
   showError('');
   UI.genController = new AbortController();
   const live = UI.liveBubble(false, text => {
     const i = text.indexOf('===SCENA===');
-    return i < 0 ? '' : text.slice(i + 11);
+    return i < 0 || regia !== 'ai_full' ? '' : text.slice(i + 11);
   });
   try {
     const text = await AI.askAI(
@@ -613,9 +634,21 @@ async function createCampaign() {
       scene = (i >= 0 ? text.slice(i + 11) : text).trim();
     Core.game.secret = sec.slice(0, 8000);
     Core.game.snap = { li: 0, v: Core.game.pl.map(Core.volatileState), ch: 0 };
-    UI.addEntry({ r: 'dm', t: scene.slice(0, 8000) });
-    Media.VoceBardo.speakAuto(scene.slice(0, 8000));
-    await Engine.processNarratorTags(Core.game.log[0].t);
+    if (regia === 'ai_full') {
+      UI.addEntry({ r: 'dm', t: scene.slice(0, 8000) });
+      Media.VoceBardo.speakAuto(scene.slice(0, 8000));
+      await Engine.processNarratorTags(Core.game.log[0].t);
+    } else {
+      /* regia con Master umano: la scena iniziale va al Master, che la legge o la corregge prima di pubblicarla */
+      const master = Core.game.master;
+      if (regia === 'hybrid_director') master.gobbo.unshift(UI.resolveGobbo('### DA LEGGERE\n' + scene.slice(0, 7000)));
+      else {
+        master.chat.push({ r: 'ai', t: scene.slice(0, 6000) });
+        master.draft = scene.slice(0, 8000);
+      }
+      master.wait = true;
+      UI.addEntry({ r: 'sys', t: `Campagna creata con la regia «${Data.REGIA_MODES[regia].nome}»: la scena iniziale è nel pannello del Master.` });
+    }
     Core.game.snap.end = Core.game.log.length;
     setTimeout(() => AI.updateMemory(true), 0);
   } catch (err) {
@@ -632,6 +665,10 @@ async function createCampaign() {
   UI.renderRequests();
   UI.renderQuickSheet();
   renderCampaignList();
+  if (regia !== 'ai_full') {
+    UI.applyRegiaUi();
+    $('[data-t="g"]')?.click();
+  }
 }
 async function importFile(file) {
   try {

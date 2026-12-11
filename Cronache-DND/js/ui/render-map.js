@@ -41,13 +41,24 @@ const TOOL_HINTS = {
   linea: 'Tocca il quadretto di partenza e trascina: distanza sulla griglia e linea larga 1,5 m.',
   sfera: "Tocca un incrocio della griglia (il punto d'origine) e trascina per scegliere il raggio.",
   cono: "Tocca un incrocio della griglia (il punto d'origine) e trascina nella direzione del cono.",
-  disegna: "Tocca o trascina sui quadretti per aggiungere l'elemento scelto; sopra uno uguale lo togli."
+  disegna: "Tocca o trascina sui quadretti per aggiungere l'elemento scelto; sopra uno uguale lo togli. Con la gomma cancelli qualsiasi elemento.",
+  nebbia: 'Nebbia di guerra: tocca o trascina per rivelare o nascondere le aree. Nella Vista Giocatori le zone coperte restano nere.',
+  pedina: 'Tocca un quadretto per piazzare la pedina descritta qui sotto (nome, fazione, PF e taglia).'
 };
+/* strumenti che modificano la mappa: solo nella Vista Master */
+const EDIT_TOOLS = ['disegna', 'nebbia', 'pedina'];
+const masterView = () => UI.isMasterView(),
+  fogActive = map => !!(map && map.fog) && UI.regiaFog();
+/* nella Vista Giocatori le pedine sotto la nebbia non si vedono e non si toccano */
+const tokenVisible = (map, tok) => masterView() || !fogActive(map) || !Engine.mapTokenHidden(map, tok);
 
 /* stato della vista (solo in memoria) */
 const view = { s: 32, ox: 0, oy: 0, mapId: '', fit: 32 };
 let tool = 'move',
   paintType = 'muro',
+  paintMode = 'auto',
+  fogHide = false,
+  fogSize = 1,
   selected = '',
   drag = null,
   pan = null,
@@ -557,6 +568,7 @@ function hitToken(map, world) {
     cy = Math.floor(world.y);
   for (let i = map.tk.length - 1; i >= 0; i--) {
     const tok = map.tk[i];
+    if (!tokenVisible(map, tok)) continue;
     if (cx >= tok.x && cx < tok.x + tok.dim && cy >= tok.y && cy < tok.y + tok.dim) return tok;
   }
   return null;
@@ -864,6 +876,7 @@ function drawMap() {
   /* pedine */
   const turnTok = activeToken(map);
   for (const tok of map.tk) {
+    if (!tokenVisible(map, tok)) continue;
     if (drag && drag.id === tok.id && drag.moved) {
       drawToken(ctx, map, tok, view.ox + (tok.x + tok.dim / 2) * s, view.oy + (tok.y + tok.dim / 2) * s, { ghost: true });
       continue;
@@ -873,6 +886,7 @@ function drawMap() {
       turn: turnTok === tok
     });
   }
+  if (fogActive(map)) drawFog(ctx, map);
   /* pedina trascinata, quadretto di arrivo e righello in metri */
   if (drag && drag.moved) {
     const tok = map.tk.find(item => item.id === drag.id);
@@ -902,6 +916,40 @@ function drawMap() {
       pill(ctx, info.short, drag.px, drag.py, info.color);
     }
   }
+}
+/* nebbia di guerra: nera e opaca per i giocatori, velata e tratteggiata per il Master */
+function drawFog(ctx, map) {
+  const s = view.s,
+    players = !masterView();
+  ctx.save();
+  ctx.beginPath();
+  for (let y = 0; y < map.h; y++) {
+    let x = 0;
+    while (x < map.w) {
+      if (map.fog[y * map.w + x] !== '1') {
+        x++;
+        continue;
+      }
+      const start = x;
+      while (x < map.w && map.fog[y * map.w + x] === '1') x++;
+      ctx.rect(view.ox + start * s - 0.5, view.oy + y * s - 0.5, (x - start) * s + 1, s + 1);
+    }
+  }
+  ctx.fillStyle = players ? '#0d0b09' : 'rgba(12,10,8,.5)';
+  ctx.fill();
+  ctx.clip();
+  ctx.strokeStyle = players ? 'rgba(217,164,65,.07)' : 'rgba(217,164,65,.32)';
+  ctx.lineWidth = 1;
+  const W = map.w * s,
+    H = map.h * s,
+    gap = Math.max(6, s / 3);
+  ctx.beginPath();
+  for (let k = -H; k < W; k += gap) {
+    ctx.moveTo(view.ox + k, view.oy + H);
+    ctx.lineTo(view.ox + k + H, view.oy);
+  }
+  ctx.stroke();
+  ctx.restore();
 }
 /* esito del trascinamento: distanza in metri, costo del percorso e se resta entro velocità o Scatto */
 function dragInfo(map, tok) {
@@ -1030,12 +1078,14 @@ function mapOnDrawerClose() {
 }
 function tokenRows(map) {
   if (!map.tk.length) return '<small>Nessuna pedina. Aggiungine una qui sotto oppure metti sulla mappa i personaggi.</small>';
+  const master = masterView();
   return map.tk
+    .filter(tok => tokenVisible(map, tok))
     .map(tok => {
       const options = Object.entries({ pg: 'PG', alleato: 'Alleato', nemico: 'Nemico' })
         .map(([key, label]) => `<option value="${key}"${key === tok.fz ? ' selected' : ''}>${label}</option>`)
         .join('');
-      return `<div class="mtk${tok.id === selected ? ' on' : ''}"><button class="mtc mf-${tok.fz}" data-msel="${escapeHtml(tok.id)}" aria-label="Seleziona ${escapeHtml(tok.nome)} sulla mappa" title="Seleziona">${escapeHtml(initials(tok.nome))}</button><input data-mtn="${escapeHtml(tok.id)}" value="${escapeHtml(tok.nome)}" maxlength="40" aria-label="Nome della pedina"><select data-mtz="${escapeHtml(tok.id)}" aria-label="Fazione di ${escapeHtml(tok.nome)}">${options}</select><small>${tok.x},${tok.y}</small><button class="cd" data-mtdel="${escapeHtml(tok.id)}" aria-label="Rimuovi ${escapeHtml(tok.nome)} dalla mappa">×</button></div>`;
+      return `<div class="mtk${tok.id === selected ? ' on' : ''}"><button class="mtc mf-${tok.fz}" data-msel="${escapeHtml(tok.id)}" aria-label="Seleziona ${escapeHtml(tok.nome)} sulla mappa" title="Seleziona">${escapeHtml(initials(tok.nome))}</button><input data-mtn="${escapeHtml(tok.id)}" value="${escapeHtml(tok.nome)}" maxlength="40" aria-label="Nome della pedina"><select data-mtz="${escapeHtml(tok.id)}" aria-label="Fazione di ${escapeHtml(tok.nome)}">${options}</select>${master && tok.fz !== 'pg' ? `<input class="mtpf" data-mtpf="${escapeHtml(tok.id)}" value="${tok.pf != null && tok.pfmax ? tok.pf + '/' + tok.pfmax : ''}" maxlength="9" placeholder="PF" inputmode="numeric" aria-label="Punti ferita di ${escapeHtml(tok.nome)} (attuali/massimi)" title="PF attuali/massimi, es. 7/11">` : ''}${master && fogActive(map) && Engine.mapTokenHidden(map, tok) ? '<small title="Sotto la nebbia: i giocatori non la vedono">🌫</small>' : ''}<small>${tok.x},${tok.y}</small><button class="cd solo-master" data-mtdel="${escapeHtml(tok.id)}" aria-label="Rimuovi ${escapeHtml(tok.nome)} dalla mappa">×</button></div>`;
     })
     .join('');
 }
@@ -1074,8 +1124,11 @@ function renderMap() {
     list.innerHTML = tokenRows(map);
   }
   fitBoxHeight(map);
+  if (EDIT_TOOLS.includes(tool) && (!masterView() || (tool === 'nebbia' && !UI.regiaFog()))) tool = 'move';
   $$('[data-mtool]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.mtool === tool)));
   $('#mpaint').hidden = tool !== 'disegna';
+  $('#mfogp').hidden = tool !== 'nebbia';
+  $('#mfogn').textContent = map.fog ? `${Engine.mapFogCount(map)} quadretti coperti su ${map.w * map.h}` : 'Nessuna area coperta';
   if (!drag) setStatus(defaultStatus());
   scheduleDraw();
 }
@@ -1099,6 +1152,30 @@ function centerCell(map) {
   const { w, h } = boxSize(),
     world = toWorld(w / 2, h / 2);
   return { x: Math.max(0, Math.min(map.w - 1, Math.floor(world.x))), y: Math.max(0, Math.min(map.h - 1, Math.floor(world.y))) };
+}
+
+/* nuova pedina dai campi sotto l'elenco: al centro della vista oppure nel quadretto toccato con lo strumento Pedina */
+function placeNewToken(map, spot) {
+  const nameEl = $('#mtnew'),
+    fz = $('#mtfz').value,
+    count = map.tk.filter(tok => tok.fz === fz).length + 1,
+    name = nameEl.value.trim() || (fz === 'pg' ? 'Personaggio ' : fz === 'alleato' ? 'Alleato ' : 'Nemico ') + count,
+    pfEl = $('#mtpf'),
+    pf = pfEl && /^\d{1,4}$/.test(pfEl.value.trim()) && +pfEl.value > 0 ? +pfEl.value : null,
+    dim = $('#mtdim') ? +$('#mtdim').value || 1 : 1,
+    at = spot || centerCell(map),
+    tok = Engine.mapPlaceToken(map, { nome: name, fz, dim, pf, pfmax: pf }, at.x, at.y);
+  if (!tok) {
+    setStatus('Nessun quadretto libero per una nuova pedina.');
+    return null;
+  }
+  Engine.mapTouch(map);
+  nameEl.value = '';
+  selected = tok.id;
+  saveMap();
+  renderMap();
+  setStatus(`${tok.nome} aggiunto in (${tok.x},${tok.y})${pf ? ' con ' + pf + ' PF' : ''}.${spot ? '' : ' Trascinalo dove serve.'}`);
+  return tok;
 }
 
 /* ================= puntatore: mouse, penna e touch ================= */
@@ -1136,9 +1213,16 @@ function onPointerDown(event) {
       y = Math.floor(world.y);
     if (x >= 0 && y >= 0 && x < map.w && y < map.h) {
       const has = map.el.some(item => item.tipo === paintType && x >= item.x && x < item.x + item.w && y >= item.y && y < item.y + item.h);
-      paint = { mode: has ? 'del' : 'add', last: '' };
+      paint = { mode: paintMode === 'auto' ? (has ? 'del' : 'add') : paintMode, last: '' };
       paintAt(map, x, y);
     }
+  } else if (tool === 'nebbia') {
+    paint = { mode: 'fog', last: '' };
+    paintAt(map, Math.floor(world.x), Math.floor(world.y));
+  } else if (tool === 'pedina') {
+    const x = Math.floor(world.x),
+      y = Math.floor(world.y);
+    if (x >= 0 && y >= 0 && x < map.w && y < map.h) placeNewToken(map, { x, y });
   } else {
     measure = { kind: tool, a: world, b: world, end: point, res: Engine.mapArea(map, tool, world, world) };
     setStatus(defaultStatus());
@@ -1149,6 +1233,14 @@ function paintAt(map, x, y) {
   const key = x + ',' + y;
   if (!paint || paint.last === key || x < 0 || y < 0 || x >= map.w || y >= map.h) return;
   paint.last = key;
+  if (paint.mode === 'fog') {
+    if (Engine.mapFogPaint(map, x, y, fogHide, fogSize)) paint.changed = true;
+    return;
+  }
+  if (paint.mode === 'erase') {
+    if (Engine.mapToggleElement(map, x, y, paintType, 'del')) paint.changed = true;
+    return;
+  }
   if (paint.mode === 'del') {
     if (!map.el.some(item => item.tipo === paintType && x >= item.x && x < item.x + item.w && y >= item.y && y < item.y + item.h)) return;
     Engine.mapToggleElement(map, x, y, paintType);
@@ -1196,7 +1288,7 @@ function onPointerMove(event) {
   } else if (paint) {
     paintAt(map, Math.floor(world.x), Math.floor(world.y));
     scheduleDraw();
-  } else if (measure && tool !== 'move' && tool !== 'disegna') {
+  } else if (measure && !['move', ...EDIT_TOOLS].includes(tool)) {
     measure.b = world;
     measure.end = point;
     measure.res = Engine.mapArea(map, measure.kind, measure.a, world);
@@ -1337,21 +1429,11 @@ function onKey(event) {
           renderMap();
           setStatus(`${tok.nome} rimosso dalla mappa.`);
         }
-      } else if (target.id === 'mtadd' && map) {
-        const nameEl = $('#mtnew'),
-          fz = $('#mtfz').value,
-          count = map.tk.filter(tok => tok.fz === fz).length + 1,
-          name = nameEl.value.trim() || (fz === 'pg' ? 'Personaggio ' : fz === 'alleato' ? 'Alleato ' : 'Nemico ') + count,
-          spot = centerCell(map),
-          tok = Engine.mapPlaceToken(map, { nome: name, fz }, spot.x, spot.y);
-        if (tok) {
-          Engine.mapTouch(map);
-          nameEl.value = '';
-          selected = tok.id;
-          saveMap();
-          renderMap();
-          setStatus(`${tok.nome} aggiunto in (${tok.x},${tok.y}). Trascinalo dove serve.`);
-        } else setStatus('Nessun quadretto libero per una nuova pedina.');
+      } else if (target.id === 'mtadd' && map) placeNewToken(map, null);
+      else if ((target.id === 'mfogall' || target.id === 'mfogclr') && map) {
+        if (Engine.mapFogAll(map, target.id === 'mfogall')) saveMap();
+        renderMap();
+        setStatus(target.id === 'mfogall' ? 'Tutta la mappa è coperta dalla nebbia: rivela le aree con il pennello.' : 'Nebbia rimossa: i giocatori vedono tutta la mappa.');
       } else if (target.id === 'mpgs' && map) {
         const added = Engine.mapAddParty(map);
         if (added) saveMap();
@@ -1391,10 +1473,25 @@ function onKey(event) {
         paintType = target.value;
         return;
       }
+      if (target.id === 'mpmode' || target.id === 'mfogm' || target.id === 'mfogr') {
+        if (target.id === 'mpmode') paintMode = ['add', 'erase'].includes(target.value) ? target.value : 'auto';
+        else if (target.id === 'mfogm') fogHide = target.value === 'hide';
+        else fogSize = +target.value || 1;
+        return;
+      }
       if (!map) return;
-      const tok = map.tk.find(item => item.id === (target.dataset.mtn || target.dataset.mtz));
+      const tok = map.tk.find(item => item.id === (target.dataset.mtn || target.dataset.mtz || target.dataset.mtpf));
       if (!tok) return;
-      if (target.dataset.mtn) {
+      if (target.dataset.mtpf) {
+        const match = /^\s*(\d{1,4})\s*(?:\/\s*(\d{1,4}))?\s*$/.exec(target.value);
+        if (match) {
+          const max = Math.max(1, +(match[2] || tok.pfmax || match[1]));
+          tok.pfmax = max;
+          tok.pf = Math.min(+match[1], max);
+        } else if (!target.value.trim()) tok.pf = tok.pfmax = null;
+        target.value = tok.pf != null && tok.pfmax ? tok.pf + '/' + tok.pfmax : '';
+        Events.emit('mapHp', tok);
+      } else if (target.dataset.mtn) {
         const name = target.value.trim().slice(0, 40);
         if (name) tok.nome = name;
         else target.value = tok.nome;
@@ -1407,7 +1504,7 @@ function onKey(event) {
       if (event.key === 'Enter' && event.target.id === 'mtnew') {
         event.preventDefault();
         $('#mtadd').click();
-      } else if (event.key === 'Enter' && event.target.dataset.mtn) event.target.blur();
+      } else if (event.key === 'Enter' && (event.target.dataset.mtn || event.target.dataset.mtpf)) event.target.blur();
     });
     panel.addEventListener('focusout', () =>
       setTimeout(() => {

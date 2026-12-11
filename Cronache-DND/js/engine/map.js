@@ -157,6 +157,7 @@ function mapParseAttrs(raw) {
 const numOr = (value, fallback) => (isNumeric(value) ? +value : fallback);
 
 /* ================= modello e pulizia ================= */
+const cleanFog = (fog, w, h) => (typeof fog === 'string' && fog.length === w * h && /^[01]+$/.test(fog) && fog.includes('1') ? fog : '');
 function cleanMap(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const w = clampInt(raw.w, 12, MAP_MIN, MAP_MAX),
@@ -170,7 +171,8 @@ function cleanMap(raw) {
     dg: raw.dg === 1 ? 1 : 0,
     rev: clampInt(raw.rev, 0, 0, 1e9),
     el: [],
-    tk: []
+    tk: [],
+    fog: cleanFog(raw.fog, w, h)
   };
   (Array.isArray(raw.el) ? raw.el : []).slice(0, MAP_EL_MAX).forEach(item => {
     if (!item || typeof item !== 'object' || !Object.hasOwn(MAP_ELEMENTS, item.tipo)) return;
@@ -215,6 +217,44 @@ function mapTouch(map) {
 
 /* ================= griglia: terreno, occupazione, distanze ================= */
 const inBounds = (map, x, y) => x >= 0 && y >= 0 && x < map.w && y < map.h;
+
+/* ===== nebbia di guerra (Fase 2): stringa di w×h caratteri, '1' = quadretto coperto; '' = nessuna nebbia ===== */
+function mapFogHidden(map, x, y) {
+  return !!(map && map.fog) && inBounds(map, x, y) && map.fog[y * map.w + x] === '1';
+}
+/* una pedina è nascosta se tutti i suoi quadretti sono coperti */
+function mapTokenHidden(map, tok) {
+  if (!map || !map.fog) return false;
+  for (let y = tok.y; y < tok.y + tok.dim; y++) for (let x = tok.x; x < tok.x + tok.dim; x++) if (!mapFogHidden(map, x, y)) return false;
+  return true;
+}
+/* pennello del Master: copre (hide) o rivela un quadrato di lato size centrato sul quadretto */
+function mapFogPaint(map, cx, cy, hide, size) {
+  if (!map || !inBounds(map, cx, cy)) return false;
+  const r = Math.floor((clampInt(size, 1, 1, 9) - 1) / 2),
+    cells = (map.fog || '0'.repeat(map.w * map.h)).split(''),
+    value = hide ? '1' : '0';
+  let changed = false;
+  for (let y = cy - r; y <= cy + r; y++)
+    for (let x = cx - r; x <= cx + r; x++) {
+      if (!inBounds(map, x, y) || cells[y * map.w + x] === value) continue;
+      cells[y * map.w + x] = value;
+      changed = true;
+    }
+  if (!changed) return false;
+  map.fog = cleanFog(cells.join(''), map.w, map.h);
+  mapTouch(map);
+  return true;
+}
+function mapFogAll(map, hide) {
+  if (!map) return false;
+  const next = hide ? '1'.repeat(map.w * map.h) : '';
+  if (map.fog === next) return false;
+  map.fog = next;
+  mapTouch(map);
+  return true;
+}
+const mapFogCount = map => (map && map.fog ? map.fog.split('1').length - 1 : 0);
 /* per ogni quadretto: 1 = bloccato, 2 = terreno difficile, 4 = pericolo. Una porta apre il muro su cui si trova */
 function mapTerrain(map) {
   const grid = new Uint8Array(map.w * map.h),
@@ -555,6 +595,12 @@ function mapResize(map, w, h, tema, dg) {
   const next = cleanMap({ ...map, w, h, tema: mapTheme(tema), dg, el: map.el.filter(item => item.x < w && item.y < h), tk: [] });
   next.id = map.id;
   next.rev = map.rev + 1;
+  if (map.fog) {
+    /* la nebbia resta dov'era; i quadretti nuovi nascono coperti */
+    let fog = '';
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) fog += x < map.w && y < map.h ? map.fog[y * map.w + x] : '1';
+    next.fog = cleanFog(fog, w, h);
+  }
   for (const tok of map.tk) {
     const placed = mapPlaceToken(next, tok, tok.x, tok.y);
     if (placed) placed.id = tok.id;
@@ -902,6 +948,8 @@ function mapSummary() {
         '.'
     );
   }
+  if (map.fog && game.regia !== 'ai_full')
+    lines.push(`NEBBIA DI GUERRA: ${mapFogCount(map)} quadretti su ${map.w * map.h} sono coperti; i giocatori non vedono ciò che vi si trova.`);
   lines.push(
     'Quando una creatura si sposta scrivi [MUOVI id="…" x=… y=…] rispettando la sua velocità (terreno difficile: costo doppio; i muri bloccano).'
   );
@@ -945,6 +993,11 @@ Object.assign(Engine, {
   mapResize,
   mapToggleElement,
   mapAddParty,
+  mapFogHidden,
+  mapTokenHidden,
+  mapFogPaint,
+  mapFogAll,
+  mapFogCount,
   mapBeginTags,
   mapApplyTag,
   mapAfterTags,
