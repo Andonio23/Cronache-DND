@@ -138,13 +138,30 @@ function applyUI() {
   $('#dtap').checked = Core.uiPrefs.dt;
 }
 /* esiti evidenziati nelle righe dei dadi; la fine di un turno diventa un separatore */
+/* risultato naturale del d20 di una riga di registro: 2d20 con vantaggio/svantaggio (→ tenuto), d20 [n] (anche
+   «1→n» del Fortunato), dado fisico n o d20 lanciato dalla scheda «Dadi»; 0 se la riga non contiene un d20 */
+function naturalD20(text) {
+  const match = /2d20 con (?:vantaggio|svantaggio) \[[^\]]*\] → (\d{1,2})|\bd20 \[(?:\d{1,2}→)?(\d{1,2})\]|\bdado fisico (\d{1,2})\b|\bd20 \(tiro libero\): (\d{1,2})\b/.exec(text);
+  return match ? +(match[1] || match[2] || match[3] || match[4]) : 0;
+}
+const NAT_BADGES = {
+  20: '<span class="nat n20" title="20 naturale sul d20">NAT 20 • CRITICO</span>',
+  1: '<span class="nat n1" title="1 naturale sul d20">NAT 1 • FALLIMENTO CRITICO</span>'
+};
 function systemHtml(text) {
   if (/^.{1,60} termina il turno\.$/.test(text)) return `<div class="m sys sep"><span>${escapeHtml(text)}</span></div>`;
+  const nat = naturalD20(text),
+    badge = NAT_BADGES[nat] || '';
   const html = escapeHtml(text).replace(
     /(COLPO CRITICO|critico automatico[^.→]*|20 naturale: torna a 1 PF e riprende i sensi)|(COLPITO|SUCCESSO|\bsuccesso\b|Riprende i sensi|è stabile)|(MANCATO(?: \(1 naturale\))?|FALLIMENTO|\bfallimento\b|due fallimenti|un fallimento|muore\b|Muore\b|morte istantanea|cade privo di sensi)|(PF \d+ → \d+\/\d+)/g,
-    (match, crit, good, bad, hpChange) => `<b class="${crit ? 'cr' : good ? 'ok' : bad ? 'ko' : 'pf'}">${match}</b>`
+    (match, crit, good, bad, hpChange) => {
+      /* variazione dei PF: verso il basso o verso l'alto, per la micro-animazione della riga nuova */
+      const hp = hpChange && /PF (\d+) → (\d+)/.exec(match),
+        dir = hp ? (+hp[2] < +hp[1] ? ' dn' : +hp[2] > +hp[1] ? ' up' : '') : '';
+      return `<b class="${crit ? 'cr' : good ? 'ok' : bad ? 'ko' : 'pf' + dir}">${match}</b>`;
+    }
   );
-  return `<div class="m sys">${html}</div>`;
+  return `<div class="m sys${nat === 20 || nat === 1 ? ' nat' + nat : ''}">${badge}${html}</div>`;
 }
 
 /* ================= home, campagne e personaggi ================= */
@@ -394,6 +411,7 @@ function route() {
     UI.renderNotebook();
     UI.renderMap();
     UI.setBusy(UI.busy);
+    applyVista();
   }
   if (text === 'home') renderHome();
   emitState();
@@ -608,6 +626,7 @@ async function createCampaign() {
     UI.renderQuickSheet();
     renderCampaignList();
     $('[data-t="g"]')?.click();
+    Events.emit('campaignCreated', { regia });
     return;
   }
   UI.setBusy(true);
@@ -670,6 +689,7 @@ async function createCampaign() {
     UI.applyRegiaUi();
     $('[data-t="g"]')?.click();
   }
+  Events.emit('campaignCreated', { regia });
 }
 async function importFile(file) {
   try {
@@ -1503,6 +1523,50 @@ $('#kfile').onchange = async event => {
   });
 })();
 
+/* ================= Vista Storia / Vista Tavolo Completo ================= */
+/* preferenza di questo dispositivo (localStorage); senza scelta: Vista Storia per i Giocatori remoti e per le
+   campagne nate dall'Avventura Rapida, Tavolo Completo per tutti gli altri (Master con campagne tattiche) */
+const VISTA_KEY = 'cronache_vista';
+const narrowScreen = matchMedia('(max-width: 860px)');
+const vistaMode = () => {
+  if (Core.lobby.role === 'display') return 'completa';
+  const saved = store.get(VISTA_KEY);
+  if (saved === 'storia' || saved === 'completa') return saved;
+  return Core.lobby.role === 'client' || (Core.game.started && Core.game.cfg.rapida) ? 'storia' : 'completa';
+};
+function applyVista() {
+  const body = document.body,
+    mode = vistaMode(),
+    entering = body.dataset.vista !== mode;
+  if (entering) body.dataset.vista = mode;
+  $$('[data-vmode]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.vmode === mode)));
+  /* scontro in Vista Storia: banner per raggiungere mappa e iniziativa, e scheda «Mappa» visibile */
+  const combat = mode === 'storia' && Core.game.started && Core.game.combat.active;
+  body.classList.toggle('vsmap', !!combat);
+  $('#vsb').hidden = !combat;
+  /* entrando in Vista Storia da una scheda che sparisce (Dadi, Quaderno, Master) si torna alla scheda dell'eroe */
+  if (mode === 'storia' && entering) {
+    const tab = $('.tabs [data-t][aria-selected="true"]');
+    if (tab && ['b', 'q', 'g'].includes(tab.dataset.t)) $('.tabs [data-t="a"]').click();
+  }
+}
+function setVista(mode) {
+  if (mode !== 'storia' && mode !== 'completa') return;
+  store.set(VISTA_KEY, mode);
+  applyVista();
+  Events.emit('vista', mode);
+}
+$$('[data-vmode]').forEach(button => (button.onclick = () => setVista(button.dataset.vmode)));
+document.addEventListener('click', event => {
+  const elem = event.target.closest('[data-vsmap]');
+  if (!elem) return;
+  $('.tabs [data-t="m"]').click();
+  if (narrowScreen.matches) Drawer.open('sb', elem);
+});
+Events.on('state', applyVista);
+Events.on('lobby', applyVista);
+applyVista();
+
 /* ================= PWA: icona, manifest in linea, uscita sicura ================= */
 const ICON =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#0c0f12"/><g fill="none" stroke="#d9a441" stroke-width="14" stroke-linejoin="round" stroke-linecap="round"><path d="M256 66 421 161V351L256 446 91 351V161Z"/><path d="M256 130 372 330H140Z"/><path d="M256 66V130M256 130 91 161M256 130 421 161M421 161 372 330M91 161 140 330M421 351 372 330M91 351 140 330M256 446 372 330M256 446 140 330"/></g><text x="256" y="298" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="84" fill="#d9a441">20</text></svg>';
@@ -1587,6 +1651,7 @@ Object.assign(UI, {
   Toast,
   toast,
   applyUI,
+  naturalD20,
   systemHtml,
   formatDate,
   sortedCampaigns,
@@ -1617,7 +1682,10 @@ Object.assign(UI, {
   growInput,
   keyMessage,
   ICON,
-  flushAll
+  flushAll,
+  vistaMode,
+  applyVista,
+  setVista
 });
 Object.defineProperty(UI, 'armedCampaignDelete', {
   get: () => armedCampaignDelete,

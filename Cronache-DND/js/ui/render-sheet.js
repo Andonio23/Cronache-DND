@@ -85,7 +85,7 @@ function renderQuickSheet() {
   miniEl.innerHTML =
     UI.combatHtml() +
     `<div class="mh"><div><span class="mn">${escapeHtml(Core.pgName(Core.game.cur))}</span><small>${escapeHtml(pgSubtitle(character))}${character.isp ? ' · ispirazione' : ''}</small></div><div class="mhb"><button type="button" data-cmpopen title="Compendio rapido: incantesimi, condizioni e azioni">📖 Compendio</button><button data-mini="ed">Scheda completa</button></div></div>${AI.missingFields(character).length ? `<button class="lnk" data-mini="ed">⚠ Scheda incompleta: ${AI.missingFields(character).length} voci da completare</button>` : ''}
- <div class="kp"><div><small>CA</small><b>${Engine.armorClass(character)}</b></div><div><small>Iniz.</small><b>${signed(initiativeTotal(character))}</b></div><div><small>Vel.</small><b>${escapeHtml(character.velocita || '—')}</b></div><div><small>Comp.</small><b>${signed(profBonus(character))}</b></div></div>
+ <div class="kp"><div><small>CA</small><b>${Engine.armorClass(character)}</b></div><div><small>Iniz.</small><button type="button" class="qr" data-qroll="ini" aria-label="Tira l'iniziativa: d20 ${signed(initiativeTotal(character))}"><b>${signed(initiativeTotal(character))}</b></button></div><div><small>Vel.</small><b>${escapeHtml(character.velocita || '—')}</b></div><div><small>Comp.</small><b>${signed(profBonus(character))}</b></div></div>
  <div class="row hpr"><label><small>PF</small><input type="number" min="0" max="${character.pfmax}" data-hp="pf" value="${character.pf}"></label><label><small>PF max</small><input value="${character.pfmax}" disabled></label><label><small>Temporanei</small><input type="number" min="0" max="999" data-hp="pft" value="${character.pft}"></label></div>
  <div class="hq" role="group" aria-label="Punti ferita rapidi"><button class="dmg" data-hpd="-5">−5</button><button class="dmg" data-hpd="-1">−1</button><button class="heal" data-hpd="1">+1</button><button class="heal" data-hpd="5">+5</button></div>
  <div class="hp"><i id="hpb" style="width:${clampNum((character.pf / character.pfmax) * 100, 0, 0, 100)}%"></i></div>
@@ -99,19 +99,27 @@ function renderQuickSheet() {
          .join('')}</div>`
      : ''
  }
- <div class="g6">${ABILITIES.map(ability => `<div class="gb"><small>${ability}</small><b>${character.car[ability]}</b><i>${signed(abilityMod(character.car[ability]))}</i><small>TS ${signed(saveTotal(character, ability))}${character.ts[ability] ? ' ●' : ''}</small></div>`).join('')}</div>
+ <small class="qrh">🎲 Tocca un modificatore, un tiro salvezza, un'abilità o un attacco per tirare il dado.</small>
+ <div class="g6">${ABILITIES.map(ability => `<div class="gb"><small>${ability}</small><b>${character.car[ability]}</b><button type="button" class="qr" data-qroll="ab:${ability}" aria-label="Prova di ${ABILITY_NAMES[ability]}: d20 ${signed(Engine.abilityCheckTotal(character, ability))}"><i>${signed(abilityMod(character.car[ability]))}</i></button><button type="button" class="qr qts" data-qroll="ts:${ability}" aria-label="Tiro salvezza su ${ABILITY_NAMES[ability]}: d20 ${signed(saveTotal(character, ability))}">TS ${signed(saveTotal(character, ability))}${character.ts[ability] ? ' ●' : ''}</button></div>`).join('')}</div>
  <h3>Attacchi</h3><div class="mlist">${Engine.weaponList(character)
-   .map(attack => {
+   .map((attack, i) => {
      const info = Engine.attackInfo(character, attack);
-     return `<div><span>${escapeHtml(attack.nome || 'Senza nome')}</span><b>${signed(info.bon)} · ${escapeHtml(info.dmg)}</b></div>`;
+     return `<div><span>${escapeHtml(attack.nome || 'Senza nome')}</span><span class="qra"><button type="button" class="qr" data-qroll="at:${i}" aria-label="Attacco con ${escapeHtml(attack.nome || 'arma')}: d20 ${signed(info.bon)}"><b>${signed(info.bon)}</b></button><button type="button" class="qr" data-qroll="dm:${i}" aria-label="Danni con ${escapeHtml(attack.nome || 'arma')}: ${escapeHtml(info.dmg)}"><b>${escapeHtml(info.dmg)}</b></button></span></div>`;
    })
    .join('')}</div>
  ${UI.inventoryHtml(character, 'mini')}
  ${text || Engine.spellAbility(character) ? `<h3>Incantesimi</h3>${UI.spellButtonsHtml(character)}<div class="mlist">${Engine.spellAbility(character) ? `<div><span>CD / attacco</span><b>${Engine.spellSaveDC(character)} / ${signed(Engine.spellAttackBonus(character))}</b></div>` : ''}${text}</div>${text ? '<small>Tocca un cerchio pieno per spendere uno slot, uno vuoto per ripristinarlo.</small>' : ''}` : ''}
- <h3>Abilità</h3><div class="mlist">${SKILLS.map(skill => `<div><span>${skill[1]}${character.ab[skill[0]] ? (character.ab[skill[0]] === 2 ? ' ●●' : ' ●') : ''}</span><b>${signed(skillTotal(character, skill[0]))}</b></div>`).join('')}<div><span>Percezione passiva</span><b>${10 + skillTotal(character, 'percezione')}</b></div></div>`;
+ <h3>Abilità</h3><div class="mlist">${SKILLS.map(skill => `<button type="button" class="qr qrow" data-qroll="sk:${skill[0]}" aria-label="Prova di ${skill[1]}: d20 ${signed(skillTotal(character, skill[0]))}"><span>${skill[1]}${character.ab[skill[0]] ? (character.ab[skill[0]] === 2 ? ' ●●' : ' ●') : ''}</span><b>${signed(skillTotal(character, skill[0]))}</b></button>`).join('')}<div><span>Percezione passiva</span><b>${10 + skillTotal(character, 'percezione')}</b></div></div>`;
   typed();
   if (prev != null && prev !== hpValue) hpEffect(miniEl, hpValue - prev);
 }
+/* scheda a un clic: modificatori, tiri salvezza, abilità, iniziativa e attacchi tirano il dado (lo stesso tiro libero
+   della scheda «Dadi», con il vantaggio scelto lì; da un dispositivo remoto diventa la richiesta DICE_ROLL al Master) */
+document.addEventListener('click', event => {
+  const elem = event.target.closest('[data-qroll]');
+  if (!elem || !Core.game.started || elem.disabled) return;
+  UI.freeRoll({ pg: Core.game.cur, ref: elem.dataset.qroll, adv: clampInt($('#fradv')?.value, 0, -1, 1) });
+});
 /* lampo sulla barra dei PF e numero che sale: −danni in rosso, +cure in verde */
 function hpEffect(elem, delta) {
   if (prefersReducedMotion()) return;

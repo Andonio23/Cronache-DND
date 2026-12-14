@@ -67,9 +67,10 @@
 
 <div id="play">
 <main>
- <div class="top"><button id="cmenu" aria-label="Campagne">☰</button><h2 id="ttl"></h2><span id="st"></span><button id="cbb" hidden>Scontro</button><span class="bw"><button id="bpl" type="button" aria-label="Avvia la musica d'atmosfera" title="Avvia la musica d'atmosfera">▶</button><button id="bardo" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="bpop"><span aria-hidden="true">🎵</span><span class="bl">Atmosfera</span><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></button></span><span class="vw" id="vw"><button id="vtg" type="button" aria-pressed="true" aria-label="Narrazione vocale attiva: tocca per disattivarla" title="Narrazione vocale attiva: tocca per disattivarla"><span class="vi" aria-hidden="true">🔊</span><span class="bl">Voce ON</span><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></button><button id="vpp" type="button" aria-label="Metti in pausa la narrazione" title="Metti in pausa la narrazione" disabled>⏸</button><button id="vsk" type="button" aria-label="Salta la frase corrente" title="Salta la frase corrente" disabled>⏭</button></span><button id="mapb" type="button" hidden aria-label="Mappa tattica" title="Mappa tattica"><span aria-hidden="true">🗺</span><span class="bl">Mappa</span><i class="bd" id="mapbd" hidden>!</i></button><button id="mvb" class="solo-umano" type="button" aria-pressed="true" title="Passa alla Vista Giocatori (per condividere lo schermo)"><span aria-hidden="true">👁</span><span class="bl">Vista Master</span></button><button id="lobbyt" type="button" aria-label="Lobby e Schermo Tavolo" title="Lobby e Schermo Tavolo"><span aria-hidden="true">🕯</span><span class="bl"></span></button><button id="setb">Impostazioni</button><button id="sbt">Scheda</button></div>
+ <div class="top"><button id="cmenu" aria-label="Campagne">☰</button><h2 id="ttl"></h2><span id="st"></span><button id="cbb" hidden>Scontro</button><span class="bw"><button id="bpl" type="button" aria-label="Avvia la musica d'atmosfera" title="Avvia la musica d'atmosfera">▶</button><button id="bardo" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="bpop"><span aria-hidden="true">🎵</span><span class="bl">Atmosfera</span><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></button></span><span class="vw" id="vw"><button id="vtg" type="button" aria-pressed="true" aria-label="Narrazione vocale attiva: tocca per disattivarla" title="Narrazione vocale attiva: tocca per disattivarla"><span class="vi" aria-hidden="true">🔊</span><span class="bl">Voce ON</span><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></button><button id="vpp" type="button" aria-label="Metti in pausa la narrazione" title="Metti in pausa la narrazione" disabled>⏸</button><button id="vsk" type="button" aria-label="Salta la frase corrente" title="Salta la frase corrente" disabled>⏭</button></span><button id="mapb" type="button" hidden aria-label="Mappa tattica" title="Mappa tattica"><span aria-hidden="true">🗺</span><span class="bl">Mappa</span><i class="bd" id="mapbd" hidden>!</i></button><button id="mvb" class="solo-umano" type="button" aria-pressed="true" title="Passa alla Vista Giocatori (per condividere lo schermo)"><span aria-hidden="true">👁</span><span class="bl">Vista Master</span></button><span class="seg vseg" role="group" aria-label="Vista della partita"><button id="vstory" type="button" data-vmode="storia" aria-pressed="false" aria-label="Vista Storia" title="Vista Storia: cronaca ampia, azioni e scheda; gli strumenti tecnici restano nascosti"><span aria-hidden="true">📖</span><span class="vlong">Vista Storia</span><span class="vshort">Storia</span></button><button id="vfull" type="button" data-vmode="completa" aria-pressed="true" aria-label="Vista Tavolo Completo" title="Vista Tavolo Completo: mappa, dadi, quaderno e strumenti del Master"><span aria-hidden="true">🗺</span><span class="vlong">Tavolo Completo</span><span class="vshort">Tavolo</span></button></span><button id="tourb" type="button" aria-label="Guida rapida della partita" title="Guida rapida della partita">?</button><button id="lobbyt" type="button" aria-label="Lobby e Schermo Tavolo" title="Lobby e Schermo Tavolo"><span aria-hidden="true">🕯</span><span class="bl"></span></button><button id="setb">Impostazioni</button><button id="sbt">Scheda</button></div>
  <div id="party" class="party" aria-label="Compagni di avventura" hidden></div>
  <section id="trk" class="trk" aria-label="Ordine di iniziativa" hidden></section>
+ <div id="vsb" class="vsb" role="status" hidden><span><b>⚔ Scontro in corso</b><small>Posizioni, turni e iniziativa sono nella mappa tattica.</small></span><button type="button" class="pri" data-vsmap>Apri Mappa &amp; Iniziativa</button></div>
  <div id="log" aria-live="polite"></div>
  <div id="err" role="alert"></div>
  <div id="req" hidden></div>
@@ -77,6 +78,7 @@
   <div id="cbn" hidden></div>
   <div id="who" class="row" hidden></div>
   <div id="qs" hidden></div>
+  <div id="qa" class="qax" role="group" aria-label="Azioni rapide" hidden></div>
   <div class="cmp"><textarea id="in" rows="1" maxlength="2000" placeholder="Cosa fai?" aria-label="Il tuo messaggio al Narratore"></textarea><button id="go" class="pri">Invia</button></div>
   <div class="aux"><button id="flush" hidden></button><button id="opt" class="lnk solo-ia">✦ Dammi 3 opzioni</button><button id="rg" class="lnk solo-ia">↻ Rigenera risposta</button><small class="kb">Invio per inviare · Maiusc+Invio per andare a capo</small></div>
  </div>
@@ -139,6 +141,7 @@
 <div id="scrim"></div>
 <div id="tray" aria-hidden="true"></div>
 <div id="toasts" aria-live="polite"></div>
+<div id="tour" class="tour" hidden><div class="tring" aria-hidden="true"></div><div class="tcard" role="dialog" aria-modal="false" aria-labelledby="tourt" aria-describedby="tourp"><small id="tours" class="tours"></small><h3 id="tourt"></h3><p id="tourp"></p><div class="row"><button type="button" id="tourskip" class="lnk">Salta</button><span class="tsp"></span><button type="button" id="tourprev">Indietro</button><button type="button" id="tournext" class="pri">Avanti</button></div></div></div>
 <datalist id="invcat"></datalist>
 <input type="file" id="imp" accept=".json,application/json" hidden>
 <input type="file" id="bfile" accept="audio/*,.mp3,.ogg,.oga,.wav,.m4a" hidden>
@@ -268,6 +271,7 @@
 <script src="js/ui/render-inventory.js"></script>
 <script src="js/ui/render-compendium.js"></script>
 <script src="js/ui/render-chat.js"></script>
+<script src="js/ui/quick-actions.js"></script>
 <script src="js/ui/combat-ui.js"></script>
 <script src="js/ui/render-narrative.js"></script>
 <script src="js/ui/render-map.js"></script>
@@ -282,6 +286,7 @@
 <script src="js/ui/lobby-ui.js"></script>
 <script src="js/ui/render-table.js"></script>
 <script src="js/ui/onboarding.js"></script>
+<script src="js/ui/tour.js"></script>
 <script src="js/ui/app.js"></script>
 </body>
 </html>

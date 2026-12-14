@@ -76,6 +76,7 @@ function renderRequests() {
     atEnd = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 40;
   UI.refreshNarrativeCards();
   drawRequests();
+  UI.renderQuickActions();
   if (atEnd) logEl.scrollTop = logEl.scrollHeight; /* il pannello dei tiri accorcia la cronaca: l'ultima riga resta in vista */
 }
 function drawRequests() {
@@ -401,11 +402,13 @@ function addEntry(entry) {
   logEl.lastElementChild?.classList.add('nw');
   if (busy) logEl.insertAdjacentHTML('beforeend', TYPING_BUBBLE);
   logEl.scrollTop = logEl.scrollHeight;
+  UI.renderQuickActions();
 }
 function drawLog() {
   const logEl = $('#log');
   UI.keepDice(logEl, () => (logEl.innerHTML = Core.game.log.map(entryHtml).join('') + (busy ? TYPING_BUBBLE : '')));
   logEl.scrollTop = logEl.scrollHeight;
+  UI.renderQuickActions();
 }
 let busy = false;
 function setBusy(value) {
@@ -419,6 +422,7 @@ function setBusy(value) {
   $$('#req button,#req select,#req input').forEach(elem => (elem.disabled = value));
   $('.typ')?.remove();
   updateGroupUi();
+  UI.renderQuickActions();
   if (value && document.body.dataset.v === 'play') {
     $('#st').textContent = '';
     const logEl = $('#log');

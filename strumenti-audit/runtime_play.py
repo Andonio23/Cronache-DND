@@ -125,7 +125,7 @@ async def run(pw, url, campaign_file):
                 await page.evaluate(step)
             await page.wait_for_timeout(1200)
             log['states'][name] = await page.evaluate("({v: document.body.dataset.v || null, dialogs: [...document.querySelectorAll('dialog[open]')].map(d => d.id), msgs: document.querySelectorAll('.m').length, cards: document.querySelectorAll('.cd').length})")
-            log['chat_text'][name] = await page.evaluate("(document.querySelector('main') || document.body).innerText.slice(-1500)")
+            log['chat_text'][name] = await page.evaluate("[...(document.querySelector('main') || document.body).innerText].slice(-1500).join('')")
             styles[name] = await page.evaluate(STYLE_DUMP)
         except Exception as e:
             log['states'][name] = 'ERRORE: ' + str(e)[:300]

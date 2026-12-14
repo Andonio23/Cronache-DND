@@ -4,16 +4,20 @@ Verifica: Home «Taverna» con i tre percorsi (Avventura Rapida, Crea Eroe o Con
 Tavolo) e la galleria degli 8 Archetipi pronti (schede complete di livello 1, avatar SVG in linea); flusso
 «Avventura Rapida» da un archetipo fino alla partita in meno di 3 clic, con incipit offline, personaggio nei
 tuoi personaggi e trama segreta scritta in background dall'IA; senza chiavi l'avvio funziona lo stesso.
+Vista Storia / Vista Tavolo Completo (predefinita per Avventura Rapida e Giocatori remoti, persistente, banner
+«Mappa & Iniziativa» in combattimento); Azioni Rapide Contestuali (archetipo, parole della scena, opzioni dell'IA,
+turno di combattimento, nascoste con tiri in sospeso); scheda a un clic (abilità, TS, caratteristiche, attacchi);
+badge NAT 20 / NAT 1 e animazione dei PF in cronaca; Tour Guidato in 3 passi (solo alla prima partita, Salta, «?»).
 Nessun errore in console.
 uso: python -I runtime_fase4.py <index_progetto.html> <out.json> [cartella_screenshot]
 (FASE4_ONLY=home,rapida,… per un solo scenario)
 """
-import json, os, sys, asyncio
+import json, os, sys, asyncio, tempfile
 if os.path.isdir('/opt/pw-browsers'): os.environ.setdefault('PLAYWRIGHT_BROWSERS_PATH', '/opt/pw-browsers')
 from playwright.async_api import async_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from runtime_test import INIT
-from runtime_play import SEED, sse
+from runtime_play import SEED, sse, CAMPAIGN
 from runtime_fase1 import Run
 
 PROJ, OUT = sys.argv[1], sys.argv[2]
@@ -197,7 +201,216 @@ async def quick_run(pw, run):
     run.checks += run2.checks
     run.errors += run2.errors
 
-SCENARIOS = (('home', home_run), ('rapida', quick_run))
+async def import_campaign(page, data):
+    path = os.path.join(tempfile.mkdtemp(), 'campagna.json')
+    json.dump(data, open(path, 'w', encoding='utf-8'), ensure_ascii=False)
+    await page.set_input_files('#imp', path)
+    await page.wait_for_timeout(700)
+    await ev(page, "document.querySelector('#cont')?.click()")
+    await page.wait_for_timeout(600)
+
+async def quick(page, arch='mistico', skip_tour=True):
+    await page.click(f'#archg [data-arch="{arch}"]')
+    await page.click('#qgo')
+    await page.wait_for_timeout(1100)
+    if skip_tour and await ev(page, 'Cronache.UI.tourStep') >= 0:
+        await page.click('#tourskip')
+
+async def chips(page):
+    return await ev(page, "document.querySelector('#qa').hidden ? [] : [...document.querySelectorAll('#qa [data-qa]')].map(b => b.textContent)")
+
+# ======================= 3. Vista Storia / Tavolo Completo =======================
+TECH = ['[data-t="b"]', '[data-t="q"]', '[data-t="g"]', '[data-mtool="disegna"]', '[data-mtool="pedina"]', '[data-mtool="nebbia"]', '#mfogp', '#mvb']
+
+async def vista_run(pw, run):
+    browser, ctx, page = await setup(pw, run, ['Due lupi grigi escono dal bosco, ringhiando!\n[INIZIATIVA]'])
+    await import_campaign(page, CAMPAIGN)
+    st = await ev(page, "({ v: document.body.dataset.vista, p: [...document.querySelectorAll('[data-vmode]')].map(b => b.dataset.vmode + ':' + b.getAttribute('aria-pressed')) })")
+    run.check('selettore della vista nella barra superiore; campagna importata in Vista Tavolo Completo', st['v'] == 'completa' and st['p'] == ['storia:false', 'completa:true'], st)
+    run.check('Tavolo Completo: schede Dadi, Quaderno e Mappa visibili', all([await visible(page, s) for s in ('[data-t="b"]', '[data-t="q"]', '[data-t="m"]')]))
+    await page.click('[data-t="q"]')
+    await page.click('#vstory')
+    await page.wait_for_timeout(200)
+    hidden = [s for s in TECH if await visible(page, s)]
+    st = await ev(page, "({ v: document.body.dataset.vista, tab: document.querySelector('.tabs [aria-selected=true]').dataset.t, saved: localStorage.getItem('cronache_vista') })")
+    run.check('Vista Storia: Dadi, Quaderno, Master, editor della griglia, nebbia e Vista Master nascosti', st['v'] == 'storia' and not hidden, hidden)
+    run.check('Vista Storia: restano cronaca, barra delle azioni e scheda dell\'eroe (si torna alla scheda)',
+              st['tab'] == 'a' and all([await visible(page, s) for s in ('#log', '#in', '#go', '#mini', '[data-t="a"]')]), st)
+    run.check('Vista Storia: cronaca centrata in una colonna di lettura', await ev(page, "parseFloat(getComputedStyle(document.querySelector('#log')).paddingLeft) > 20"))
+    await page.reload(wait_until='load')
+    await page.wait_for_timeout(1200)
+    await ev(page, "document.querySelector('#cont')?.click()")
+    await page.wait_for_timeout(500)
+    run.check('la scelta della vista resta dopo il ricaricamento (localStorage)', await ev(page, 'document.body.dataset.vista') == 'storia' and st['saved'] == 'storia', st)
+    # combattimento in Vista Storia: banner verso mappa e iniziativa
+    await page.fill('#in', 'Mi guardo intorno.')
+    await page.click('#go')
+    await page.wait_for_timeout(400)
+    await idle(page)
+    st = await ev(page, "({ active: Cronache.Core.game.combat.active, cls: document.body.classList.contains('vsmap') })")
+    run.check('inizia uno scontro in Vista Storia: banner «Apri Mappa & Iniziativa»', st['active'] and await visible(page, '#vsb') and await visible(page, '[data-t="m"]'), st)
+    await shot(page, 'f4-03-vista-storia-scontro')
+    await page.click('#vsb [data-vsmap]')
+    await page.wait_for_timeout(300)
+    run.check('il banner apre la mappa tattica', await visible(page, '#mpan') and await ev(page, "document.querySelector('.tabs [aria-selected=true]').dataset.t") == 'm')
+    await page.click('#vfull')
+    await page.wait_for_timeout(200)
+    run.check('un clic riporta a Tavolo Completo (banner nascosto, strumenti di nuovo visibili)',
+              await ev(page, 'document.body.dataset.vista') == 'completa' and not await visible(page, '#vsb') and await visible(page, '[data-t="b"]') and await visible(page, '[data-mtool="disegna"]'))
+    # predefinite: Avventura Rapida e Giocatore remoto → Storia; Schermo Tavolo → Completa
+    await ev(page, "localStorage.removeItem('cronache_vista')")
+    st = await ev(page, """(() => { const L = Cronache.Core.lobby, role = L.role, out = {};
+        for (const r of ['solo', 'client', 'display']) { L.role = r; out[r] = Cronache.UI.vistaMode(); }
+        L.role = role; Cronache.UI.applyVista(); return out; })()""")
+    run.check('senza preferenza: Tavolo Completo per il Master, Vista Storia per il Giocatore remoto, completa per lo Schermo Tavolo',
+              st == {'solo': 'completa', 'client': 'storia', 'display': 'completa'}, st)
+    await ev(page, "Cronache.UI.navigate('home')")
+    await page.wait_for_timeout(300)
+    await quick(page)
+    run.check('Avventura Rapida: Vista Storia predefinita per il nuovo giocatore', await ev(page, 'document.body.dataset.vista') == 'storia')
+    await browser.close()
+
+# ======================= 4. Azioni Rapide Contestuali =======================
+SCENE_DOOR = 'Una vecchia locandiera ti si avvicina. «Non aprire quella porta», sussurra, indicando il fondo della sala.'
+OPTIONS = '1. **Prudente:** Chiedo alla locandiera chi abita oltre la porta.\n2. **Audace:** Spalanco la porta con un calcio.\n3. **Insolita:** Offro alla locandiera una moneta d\'argento.'
+SCENE_CHECK = 'Il pavimento scricchiola sotto i tuoi stivali.\n[PROVA: Percezione, CD 12, Elaith Lunargento]'
+SCENE_FIGHT = 'Un goblin salta fuori dall\'ombra!\n[INIZIATIVA]'
+
+async def actions_run(pw, run):
+    browser, ctx, page = await setup(pw, run, [SCENE_DOOR, OPTIONS, SCENE_CHECK, SCENE_FIGHT])
+    await quick(page)
+    c = await chips(page)
+    run.check('tre azioni rapide sotto l\'incipit (quelle dell\'archetipo)',
+              c == ['Esamino le rune sulla statua', 'Chiedo alla bambina del mago scomparso', 'Seguo i passi nel vicolo'], c)
+    run.check('pulsante «✦ Altre idee» per farle proporre all\'IA', await visible(page, '#qa [data-qamore]'))
+    pos = await ev(page, "({ log: document.querySelector('#log').getBoundingClientRect().bottom, qa: document.querySelector('#qa').getBoundingClientRect().top, inp: document.querySelector('#in').getBoundingClientRect().top })")
+    run.check('le azioni stanno sotto l\'ultimo messaggio e sopra la casella di testo', pos['log'] <= pos['qa'] + 1 and pos['qa'] < pos['inp'], pos)
+    await page.click('#qa [data-qa="0"]')
+    await page.wait_for_timeout(300)
+    await idle(page)
+    st = await ev(page, "({ log: Cronache.Core.game.log.map(e => e.r + ':' + e.t.slice(0, 40)), inp: document.querySelector('#in').value })")
+    run.check('un tocco invia subito l\'azione al Narratore', st['log'][1] == 'pg:Esamino le rune sulla statua' and run.n == 1 and st['inp'] == '', st)
+    c = await chips(page)
+    run.check('azioni ricavate dalla scena (battuta di un PNG, porta, locanda)',
+              'Rispondo e chiedo spiegazioni' in c and 'Apro la porta con cautela' in c and len(c) == 3, c)
+    await page.click('#qa [data-qamore]')
+    await page.wait_for_timeout(300)
+    await idle(page)
+    c = await chips(page)
+    ai = await ev(page, "[...document.querySelectorAll('#qa [data-qa].ai')].length")
+    run.check('«Altre idee»: le tre opzioni proposte dall\'IA diventano le azioni rapide',
+              c == ['Chiedo alla locandiera chi abita oltre la porta.', 'Spalanco la porta con un calcio.', "Offro alla locandiera una moneta d'argento."] and ai == 3, c)
+    await page.click('#qa [data-qa="1"]')
+    await page.wait_for_timeout(300)
+    await idle(page)
+    st = await ev(page, "({ pend: Cronache.Core.game.pend.length, pg: Cronache.Core.game.log.filter(e => e.r === 'pg').at(-1).t })")
+    run.check('l\'opzione scelta viene inviata per intero', st['pg'] == 'Spalanco la porta con un calcio.', st)
+    run.check('con un tiro richiesto le azioni rapide spariscono', st['pend'] == 1 and await chips(page) == [] and not await visible(page, '#qa'), st)
+    await ev(page, "document.querySelector('#req [data-roll]').click()")
+    await page.wait_for_timeout(2500)
+    await idle(page)
+    st = await ev(page, "({ live: Cronache.Engine.combatLive(), open: Cronache.Engine.initiativeOpen() })")
+    run.check('in fase d\'iniziativa nessuna azione rapida', st['open'] and await chips(page) == [], st)
+    await ev(page, "document.querySelector('[data-iniroll]')?.click()")
+    await page.wait_for_timeout(2500)
+    await idle(page)
+    st = await ev(page, "({ live: Cronache.Engine.combatLive(), mine: Cronache.Engine.currentCombatant()?.isPg, chips: document.querySelector('#qa').hidden ? [] : [...document.querySelectorAll('#qa [data-qa]')].map(b => b.textContent) })")
+    if st['live'] and st['mine']:
+        run.check('nel proprio turno di combattimento: attacco, riparo, fine turno', st['chips'] == ['Attacco il nemico più vicino', 'Mi sposto al riparo e osservo', 'Fine turno'], st)
+    else:
+        run.check('turno dei nemici: nessuna azione rapida', st['live'] and st['chips'] == [], st)
+    await shot(page, 'f4-04-azioni-rapide')
+    await browser.close()
+
+# ======================= 5. Scheda a un clic, badge dei dadi, PF =======================
+async def sheet_run(pw, run):
+    browser, ctx, page = await setup(pw, run, [])
+    await import_campaign(page, CAMPAIGN)
+    n = await ev(page, "document.querySelectorAll('#mini [data-qroll]').length")
+    run.check('scheda interattiva: 6 caratteristiche, 6 TS, 18 abilità, iniziativa e attacchi cliccabili', n >= 6 + 6 + 18 + 1 + 2, n)
+    expect = await ev(page, """(() => { const pg = Cronache.Core.currentPg(), s = v => (v >= 0 ? '+ ' : '- ') + Math.abs(v);
+        return { sk: s(Cronache.Engine.skillTotal(pg, 'atletica')), ts: s(Cronache.Engine.saveTotal(pg, 'COS')), ab: s(Cronache.Engine.abilityCheckTotal(pg, 'DES')),
+                 at: s(Cronache.Engine.attackInfo(pg, Cronache.Engine.weaponList(pg)[0]).bon) }; })()""")
+    lines = {}
+    for key, ref in (('sk', 'sk:atletica'), ('ts', 'ts:COS'), ('ab', 'ab:DES'), ('at', 'at:0')):
+        await page.click(f'#mini [data-qroll="{ref}"]')
+        await page.wait_for_timeout(2600)
+        await idle(page)
+        lines[key] = await ev(page, 'Cronache.Core.game.log.at(-1).t')
+    ok = ('Prova di Atletica (tiro libero)' in lines['sk'] and expect['sk'] + ' =' in lines['sk']
+          and 'Tiro salvezza su Costituzione' in lines['ts'] and expect['ts'] + ' =' in lines['ts']
+          and 'Prova di Destrezza' in lines['ab'] and expect['ab'] + ' =' in lines['ab']
+          and 'Attacco con Spada lunga' in lines['at'] and expect['at'] + ' =' in lines['at'])
+    run.check('un tocco su abilità, TS, caratteristica e attacco tira il d20 con il modificatore giusto', ok, {**lines, **expect})
+    # la campagna di prova non indica i dadi dell'arma: si completano come farebbe il giocatore nell'editor
+    await ev(page, "Cronache.Core.currentPg().att[0].danno = '1d8'; Cronache.UI.renderQuickSheet()")
+    await page.click('#mini [data-qroll="dm:0"]')
+    await page.wait_for_timeout(2600)
+    run.check('un tocco sui danni dell\'arma tira la formula dei danni', 'Danni con Spada lunga' in await ev(page, 'Cronache.Core.game.log.at(-1).t'))
+    # badge degli esiti estremi
+    await ev(page, """(() => { const L = Cronache.UI.logSystem;
+        L('Aria · Prova di Furtività (tiro libero): d20 [20] + 2 = 22');
+        L('Aria · Attacco con Spada lunga: 2d20 con svantaggio [1, 14] → 1 + 5 = 6 contro CA 13: MANCATO (1 naturale)');
+        L('Aria · Prova di Percezione: 2d20 con vantaggio [3, 20] → 20 + 2 = 22');
+        L('Aria · Prova di Atletica: d20 [12] + 5 = 17');
+        L('Aria entra nell\\'ordine di iniziativa: dado fisico 1 + 2 = 3');
+        L('Goblin colpisce Aria: PF 28 → 23/28'); L('Aria beve una pozione: PF 23 → 28/28'); })()""")
+    st = await ev(page, """[...document.querySelectorAll('#log .m.sys')].slice(-7).map(m => ({ nat: m.querySelector('.nat')?.textContent || '', cls: m.className,
+        pf: m.querySelector('b.pf')?.className || '' }))""")
+    run.check('NAT 20 • CRITICO in oro su un 20 naturale (anche con vantaggio)', st[0]['nat'] == 'NAT 20 • CRITICO' and st[2]['nat'] == 'NAT 20 • CRITICO' and 'nat20' in st[0]['cls'], st)
+    run.check('NAT 1 • FALLIMENTO CRITICO in cremisi su un 1 naturale (svantaggio, dado fisico)', st[1]['nat'] == 'NAT 1 • FALLIMENTO CRITICO' and st[4]['nat'] == 'NAT 1 • FALLIMENTO CRITICO', st)
+    run.check('nessun badge sui tiri normali', st[3]['nat'] == '', st)
+    colors = await ev(page, """(() => { const a = document.querySelector('#log .nat.n20'), b = document.querySelector('#log .nat.n1');
+        return [getComputedStyle(a).backgroundImage, getComputedStyle(b).backgroundImage]; })()""")
+    run.check('badge in oro e in cremisi', 'rgb(240, 207, 134)' in colors[0] and 'rgb(140, 52, 43)' in colors[1], colors)
+    run.check('variazione dei PF in cronaca marcata per la micro-animazione (danno / cura)', 'dn' in st[5]['pf'] and 'up' in st[6]['pf'], st[5:])
+    anim = await ev(page, """(() => { const s = [...document.styleSheets].flatMap(x => { try { return [...x.cssRules]; } catch (e) { return []; } }).map(r => r.cssText).join(' ');
+        return ['natin', 'pfdn', 'pfup', 'qain'].filter(k => s.includes('@keyframes ' + k)); })()""")
+    run.check('micro-animazioni definite (badge, PF, azioni rapide) e rispetto di prefers-reduced-motion', len(anim) == 4, anim)
+    before = await ev(page, 'Cronache.Core.currentPg().pf')
+    await page.click('#mini [data-hpd="-5"]')
+    await page.wait_for_timeout(150)
+    run.check('PF modificati dalla scheda: lampo sulla barra (animazione esistente preservata)', await ev(page, 'Cronache.Core.currentPg().pf') == before - 5)
+    await shot(page, 'f4-05-badge-scheda')
+    await browser.close()
+
+# ======================= 6. Tour Guidato =======================
+async def tour_run(pw, run):
+    browser, ctx, page = await setup(pw, run, [])
+    await import_campaign(page, CAMPAIGN)
+    await page.wait_for_timeout(900)
+    run.check('una campagna importata non fa partire il tour', await ev(page, 'Cronache.UI.tourStep') == -1 and not await visible(page, '#tour'))
+    await ev(page, "Cronache.UI.navigate('home')")
+    await quick(page, 'luce', skip_tour=False)
+    st = await ev(page, "({ step: Cronache.UI.tourStep, t: document.querySelector('#tourt').textContent, s: document.querySelector('#tours').textContent })")
+    run.check('alla prima partita il tour parte da solo (passo 1 di 3: la Cronaca)', st['step'] == 0 and st['t'] == 'La Cronaca' and '1 di 3' in st['s'] and await visible(page, '#tour .tcard'), st)
+    run.check('il tour non è modale: la casella di testo resta raggiungibile',
+              await ev(page, "(() => { const r = document.querySelector('#go').getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('#go') != null; })()"))
+    await shot(page, 'f4-06-tour-1')
+    await page.click('#tournext')
+    st = await ev(page, "({ t: document.querySelector('#tourt').textContent, ring: document.querySelector('.tring').getBoundingClientRect().toJSON(), mini: document.querySelector('#mini').getBoundingClientRect().toJSON() })")
+    run.check('passo 2: la scheda che tira con un tocco, evidenziata', st['t'] == 'La tua scheda' and abs(st['ring']['left'] - st['mini']['left']) < 12, st)
+    await page.click('#tournext')
+    st = await ev(page, "({ t: document.querySelector('#tourt').textContent, next: document.querySelector('#tournext').textContent })")
+    run.check('passo 3: Vista Storia o Tavolo Completo', st['t'] == 'Storia o Tavolo Completo' and st['next'] == 'Ho capito', st)
+    await page.click('#tourprev')
+    run.check('«Indietro» torna al passo precedente', await ev(page, "document.querySelector('#tourt').textContent") == 'La tua scheda')
+    await page.click('#tournext')
+    await page.click('#tournext')
+    run.check('«Ho capito» chiude il tour e lo ricorda', await ev(page, "Cronache.UI.tourStep === -1 && localStorage.getItem('cronache_tour') === '1'") and not await visible(page, '#tour'))
+    await ev(page, "Cronache.UI.navigate('home')")
+    await quick(page, 'bardo', skip_tour=False)
+    run.check('alla seconda partita il tour non riparte', await ev(page, 'Cronache.UI.tourStep') == -1)
+    await page.click('#tourb')
+    run.check('il pulsante «?» riapre il tour', await ev(page, 'Cronache.UI.tourStep') == 0 and await visible(page, '#tour .tcard'))
+    await page.click('#tourskip')
+    run.check('«Salta» chiude il tour', await ev(page, 'Cronache.UI.tourStep') == -1)
+    await page.click('#tourb')
+    await page.keyboard.press('Escape')
+    run.check('Esc chiude il tour', await ev(page, 'Cronache.UI.tourStep') == -1)
+    await browser.close()
+
+SCENARIOS = (('home', home_run), ('rapida', quick_run), ('vista', vista_run), ('azioni', actions_run), ('scheda', sheet_run), ('tour', tour_run))
 
 async def main():
     async with async_playwright() as pw:

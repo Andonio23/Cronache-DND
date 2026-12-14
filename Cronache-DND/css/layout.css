@@ -494,6 +494,20 @@ label.ck > span {
       container: chat / inline-size;
     }
 }
+/* chat media (Fase 4): per far stare il selettore della vista su una riga, musica, voce, Mappa e Vista Master
+   mostrano solo l'icona (restano title e aria-label) e il selettore usa le etichette brevi */
+@container chat (max-width: 1240px) {
+    .top {
+      gap: 8px;
+    }
+    .top :is(.bw, .vw, #mapb, #mvb) .bl,
+    .top .vseg button .vlong {
+      display: none;
+    }
+    .top .vseg button .vshort {
+      display: inline;
+    }
+}
 /* chat stretta: la barra superiore va a capo invece di traboccare */
 @container chat (max-width: 920px) {
     .top {
@@ -653,4 +667,17 @@ aside {
     .vw .bl {
       display: none;
     }
+}
+/* ================= Fase 4 · Vista Storia (body[data-vista="storia"], js/ui/app.js) ================= */
+/* restano cronaca, barra delle azioni e scheda dell'eroe; gli strumenti tecnici tornano con «Tavolo Completo» */
+body[data-vista="storia"] .tabs :is([data-t="b"], [data-t="q"], [data-t="g"]),
+body[data-vista="storia"]:not(.vsmap) .tabs [data-t="m"]:not([aria-selected="true"]),
+body[data-vista="storia"] :is(#mvb, #party),
+body[data-vista="storia"] :is([data-mtool="disegna"], [data-mtool="pedina"], [data-mtool="nebbia"]),
+body[data-vista="storia"] :is(#mpaint, #mfogp, .madd, #mpgs, .mopt, #mempty .mnf, #mnew) {
+  display: none !important;
+}
+/* cronaca centrale ampia: colonna di lettura comoda anche su schermi larghi */
+body[data-vista="storia"] #log {
+  padding-inline: max(20px, (100% - 860px) / 2);
 }
