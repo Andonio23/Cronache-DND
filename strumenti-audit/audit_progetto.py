@@ -13,7 +13,7 @@ Riesegue tutti gli altri controlli sul solo progetto:
      (runtime_fase3.py: multigiocatore su tre contesti isolati, senza rete) e del Regista Narrativo
      (runtime_regia.py: corpus di frasi italiane, card di prova, scontri, annulla, estrattore IA,
      fase d'iniziativa) e della Fase 4 (runtime_fase4.py: Home «Taverna», 8 Archetipi, Avventura Rapida, Vista Storia,
-     Azioni Rapide, scheda a un clic, badge dei dadi, Tour Guidato),
+     Azioni Rapide, scheda a un clic, badge dei dadi, Tour Guidato, smartphone con barra a schede),
      con 0 errori in console
   5. portabilità (portability.js) e analisi come script classici (acorn)
 uso: python audit_progetto.py [<cartella Cronache-DND> [<cartella output report>]]
@@ -158,7 +158,7 @@ def point4():
         f"Fase 2 (regie ai_full/human_master/hybrid_copilot/hybrid_director, Vista Master/Giocatori con PIN, editor mappa, nebbia di guerra, Schermo del Master): {sum(c['ok'] for c in f2['controlli'])}/{len(f2['controlli'])} controlli superati",
         f"Barra laterale ridimensionabile (maniglia, limiti, doppio clic, pulsante, tastiera, mappa che si adatta, persistenza, mobile): {sum(c['ok'] for c in asd['controlli'])}/{len(asd['controlli'])} controlli superati",
         f"Fase 3 (Master, Giocatore e Schermo Tavolo in tre contesti isolati: isolamento dei segreti, sync nei due versi, permessi; lobby, trasporti, CSP): {sum(c['ok'] for c in f3['controlli'])}/{len(f3['controlli'])} controlli superati",
-        f"Fase 4 (Home «Taverna» con tre percorsi e 8 Archetipi pronti, Avventura Rapida in meno di 3 clic, Vista Storia/Tavolo Completo, Azioni Rapide Contestuali, scheda a un clic, badge NAT 20/NAT 1, Tour Guidato): {sum(c['ok'] for c in f4['controlli'])}/{len(f4['controlli'])} controlli superati",
+        f"Fase 4 (Home «Taverna» con tre percorsi e 8 Archetipi pronti, Avventura Rapida in meno di 3 clic, Vista Storia/Tavolo Completo, Azioni Rapide Contestuali, scheda a un clic, badge NAT 20/NAT 1, Tour Guidato, smartphone 390×844 con barra a schede, target da 44px e nessuna sovrapposizione): {sum(c['ok'] for c in f4['controlli'])}/{len(f4['controlli'])} controlli superati",
         f"Regista Narrativo Naturale (frasi riconosciute e trappole narrative, card «Tira Prova» da un Giocatore remoto, scontro con i due tracker, annulla/CD/bersaglio, intenti IA, fase d'iniziativa con tiro virtuale e dado fisico): {sum(c['ok'] for c in rg['controlli'])}/{len(rg['controlli'])} controlli superati",
     ], errs)
     json.dump(f4, open(os.path.join(OUTDIR, 'fase4.json'), 'w', encoding='utf-8'), indent=1, ensure_ascii=False)

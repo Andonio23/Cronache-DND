@@ -84,3 +84,32 @@ forzata). Ogni nuova funzione va coperta da un test headless aggiunto al Punto 4
     git add . && git commit -m "..."
 
 prima di passare al checkpoint successivo.
+
+## 8. Fase 4: UX/UI per ogni giocatore
+- **Home «Taverna»** (`js/ui/onboarding.js`): tre percorsi a schede (`.paths [data-path]` → pannelli `[data-pp]`):
+  Avventura Rapida (galleria `#archg` + anteprima `#archp`, `UI.quickStart`), Crea Eroe o Continua (`#n1`, `#npg`,
+  `#npgai`, `.imp`, `#hcamps`, `#hpgs`), Multigiocatore (`#hhost`, `#lobbyb`, `#htv`). Gli id esistenti restano: i test li usano.
+- **Archetipi** in `data/archetypes.js` (`Data.ARCHETYPES`): schede di livello 1 che passano da `Core.cleanCharacter`
+  senza campi mancanti (`AI.missingFields` vuoto), avatar SVG in linea, `incipit` offline e 3 `azioni`. Una campagna
+  rapida ha `game.cfg.rapida` (id dell'archetipo, validato in `cleanCampaign`); la trama segreta la scrive l'IA in
+  background solo se c'è un provider.
+- **Vista Storia / Tavolo Completo** (`js/ui/app.js`, `body[data-vista]`, chiave `localStorage` `cronache_vista`):
+  senza scelta, Storia per i Giocatori remoti e le campagne rapide, Completa per gli altri (lo Schermo Tavolo è sempre
+  Completa). In Storia si nasconde con il CSS (`css/layout.css`), non si toglie dal DOM: i test cliccano anche elementi
+  nascosti. Uno scontro mostra `#vsb` («Apri Mappa & Iniziativa») e la scheda Mappa (`body.vsmap`).
+- **Azioni Rapide** (`js/ui/quick-actions.js`, `#qa` nella `.bar`): opzioni dell'IA (`UI.parseOptions`), azioni
+  dell'archetipo, turno di combattimento, parole della scena, riserva; solo quando si può agire. L'invio passa sempre
+  da `UI.sendAction` (da un dispositivo remoto diventa `CHAT_ACTION`). Le chip non usano le classi `.m`, `.cd`, `.qa`.
+- **Scheda a un clic** (`js/ui/render-sheet.js`): ogni `[data-qroll]` chiama `UI.freeRoll({pg, ref, adv})`; i `ref`
+  sono quelli di `#frk` (`sk:`, `ab:`, `ts:`, `ini`, `at:`, `dm:`).
+- **Badge dei dadi**: `UI.naturalD20(text)` riconosce `d20 [n]`, `2d20 con … → n`, `dado fisico n` e
+  `d20 (tiro libero): n`; `UI.systemHtml` aggiunge `.nat.n20` / `.nat.n1` e marca i PF con `b.pf.dn` / `b.pf.up`.
+  Un nuovo formato di tiro del d20 nel registro va aggiunto lì e provato in `runtime_fase4.py`.
+- **Tour Guidato** (`js/ui/tour.js`, chiave `cronache_tour`): non modale, parte da solo solo dopo `quickStart` o
+  `campaignCreated` (mai per importazioni o partite ricevute dal Master), si riapre da `#tourb`.
+- **Smartphone ≤ 768px** (`js/ui/mobile-nav.js`, `#mtab`): Storia chiude il cassetto, Eroe e Mappa lo aprono sulla
+  scheda giusta (`UI.Drawer`). Il cassetto e il velo finiscono sopra la barra (`--mtab-h`); con la tastiera virtuale
+  `body.kbd` la ritira. Ogni comando in partita ha un target di almeno 44×44px (eccetto i cerchietti degli slot).
+  La barra superiore deve restare su una riga a larghezza predefinita su desktop (`runtime_aside.py`): sopra i
+  920px di chat le etichette lunghe si accorciano (container query in `css/layout.css`), non si va a capo.
+- La suite è `strumenti-audit/runtime_fase4.py` (`FASE4_ONLY=home,rapida,vista,azioni,scheda,tour,mobile`).

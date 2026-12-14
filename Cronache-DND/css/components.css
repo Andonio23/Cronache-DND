@@ -3442,3 +3442,86 @@ body[data-vista="storia"] .top :is(.bw, .vw) .bl {
     animation: none;
   }
 }
+/* ================= Fase 4 · smartphone: barra a schede, barra superiore compatta, target da 44px ================= */
+@media (max-width: 768px) {
+  .mtab button {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 2px;
+    min-height: 44px;
+    min-width: 44px;
+    margin: 6px 2px;
+    padding: 4px 6px;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    color: var(--mute);
+    font: 600 calc(var(--fs) - 2px) var(--cin);
+    letter-spacing: 0.05em;
+  }
+  .mtab .mti {
+    font-size: 20px;
+    line-height: 1;
+  }
+  .mtab button[aria-current="page"] {
+    color: var(--acc);
+    border-color: #5a4723;
+    background: linear-gradient(180deg, #221b10, #15120c);
+    box-shadow: inset 0 0 0 1px #d9a44122;
+  }
+  .mtab .bd {
+    position: absolute;
+    top: 4px;
+    right: calc(50% - 30px);
+    margin: 0;
+    background: var(--crim);
+    color: #fbe3de;
+    box-shadow: 0 0 10px #8c342b;
+  }
+  /* barra superiore compatta: icone con aria-label, selettore della vista con le etichette brevi */
+  .top :is(.bw, .vw, #mapb, #mvb, #lobbyt, #setb) .bl,
+  .top .vseg button .vlong {
+    display: none;
+  }
+  .top .vseg button .vshort {
+    display: inline;
+  }
+  .top .vseg {
+    flex: 1 1 auto;
+  }
+  /* target touch minimi 44×44px (i cerchietti degli slot incantesimo restano piccoli: sono una griglia di stato) */
+  #play button:not(.dot),
+  #play select,
+  #play input:not([type="checkbox"]):not([type="range"]),
+  .mtab button {
+    min-height: 44px;
+  }
+  #play button:not(.dot) {
+    min-width: 44px;
+  }
+  #play .lnk {
+    display: inline-flex;
+    align-items: center;
+  }
+  #in {
+    min-height: 46px;
+  }
+  /* azioni rapide su una sola riga scorrevole: la cronaca resta ampia */
+  .qax {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+  .qal {
+    display: none;
+  }
+  .qac {
+    flex: none;
+    white-space: nowrap;
+  }
+  .vsb {
+    margin: 8px 12px 0;
+  }
+}

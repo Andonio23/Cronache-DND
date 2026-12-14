@@ -681,3 +681,47 @@ body[data-vista="storia"] :is(#mpaint, #mfogp, .madd, #mpgs, .mopt, #mempty .mnf
 body[data-vista="storia"] #log {
   padding-inline: max(20px, (100% - 860px) / 2);
 }
+/* ================= Fase 4 · smartphone (≤ 768px): barra a schede inferiore, tocchi da 44px ================= */
+.mtab {
+  display: none;
+}
+@media (max-width: 768px) {
+    :root {
+      --mtab-h: calc(60px + env(safe-area-inset-bottom, 0px));
+    }
+    #play {
+      height: calc(100dvh - var(--mtab-h));
+    }
+    .mtab {
+      position: fixed;
+      inset: auto 0 0 0;
+      z-index: 5;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      height: var(--mtab-h);
+      padding: 0 6px env(safe-area-inset-bottom, 0px);
+      background: linear-gradient(180deg, #14181d, #0c0f12);
+      border-top: 1px solid transparent;
+      border-image: linear-gradient(90deg, transparent, #d9a44166 18%, #d9a44166 82%, transparent) 1;
+    }
+    /* il cassetto della scheda finisce sopra la barra: niente si sovrappone */
+    aside {
+      bottom: var(--mtab-h);
+    }
+    #scrim {
+      bottom: var(--mtab-h);
+    }
+    /* tastiera virtuale aperta o Schermo Tavolo: la barra si ritira e la partita torna a tutta altezza */
+    body.kbd .mtab,
+    body[data-remote="display"] .mtab {
+      display: none;
+    }
+    body.kbd #play,
+    body[data-remote="display"] #play {
+      height: 100dvh;
+    }
+    body.kbd aside,
+    body.kbd #scrim {
+      bottom: 0;
+    }
+}

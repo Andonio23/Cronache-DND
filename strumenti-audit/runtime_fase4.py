@@ -8,7 +8,9 @@ Vista Storia / Vista Tavolo Completo (predefinita per Avventura Rapida e Giocato
 «Mappa & Iniziativa» in combattimento); Azioni Rapide Contestuali (archetipo, parole della scena, opzioni dell'IA,
 turno di combattimento, nascoste con tiri in sospeso); scheda a un clic (abilità, TS, caratteristiche, attacchi);
 badge NAT 20 / NAT 1 e animazione dei PF in cronaca; Tour Guidato in 3 passi (solo alla prima partita, Salta, «?»).
-Nessun errore in console.
+Smartphone 390×844 con touch: Avventura Rapida in meno di 3 tocchi, barra a schede inferiore Storia / Eroe / Mappa
+con badge di notifica, target touch di almeno 44×44px, nessuna sovrapposizione (barra superiore, casella di testo,
+cassetto, barra inferiore) e barra che si ritira con la tastiera virtuale. Nessun errore in console.
 uso: python -I runtime_fase4.py <index_progetto.html> <out.json> [cartella_screenshot]
 (FASE4_ONLY=home,rapida,… per un solo scenario)
 """
@@ -410,7 +412,103 @@ async def tour_run(pw, run):
     run.check('Esc chiude il tour', await ev(page, 'Cronache.UI.tourStep') == -1)
     await browser.close()
 
-SCENARIOS = (('home', home_run), ('rapida', quick_run), ('vista', vista_run), ('azioni', actions_run), ('scheda', sheet_run), ('tour', tour_run))
+# ======================= 7. Smartphone 390×844 (touch) =======================
+OVERLAPS = """(sel => { const els = [...document.querySelectorAll(sel)].filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden');
+    const out = []; for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) {
+      const a = els[i].getBoundingClientRect(), b = els[j].getBoundingClientRect();
+      if (els[i].contains(els[j]) || els[j].contains(els[i])) continue;
+      if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) out.push((els[i].id || els[i].className) + ' × ' + (els[j].id || els[j].className)); }
+    return out; })"""
+SMALL = """(root => [...document.querySelectorAll(root)].filter(e => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
+      return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth && cs.visibility !== 'hidden' && !e.closest('[hidden]'); })
+    .filter(e => { const r = e.getBoundingClientRect(); return r.height < 43.5 || r.width < 43.5; }).map(e => (e.id ? '#' + e.id : e.className || e.tagName) + ' ' + Math.round(e.getBoundingClientRect().width) + 'x' + Math.round(e.getBoundingClientRect().height)))"""
+
+async def mobile_run(pw, run):
+    browser, ctx, page = await setup(pw, run, ['Le guardie alzano le lanterne verso il tetto!\n[PROVA: Furtività, CD 13, Pip Lestamano]'], viewport=(390, 844), touch=True)
+    taps = 0
+    await page.tap('#archg [data-arch="ombra"]'); taps += 1
+    await page.tap('#qgo'); taps += 1
+    await page.wait_for_timeout(1100)
+    run.check(f'smartphone: Avventura Rapida in {taps} tocchi (meno di 3)', taps < 3 and await ev(page, 'document.body.dataset.v') == 'play')
+    run.check('smartphone: il tour parte e si chiude con «Salta»', await ev(page, 'Cronache.UI.tourStep') == 0)
+    await page.tap('#tourskip')
+    await page.wait_for_timeout(200)
+    tabs = await ev(page, """[...document.querySelectorAll('#mtab [data-mt]')].map(b => { const r = b.getBoundingClientRect(); return { t: b.querySelector('.mtl').textContent, w: r.width, h: r.height, cur: b.getAttribute('aria-current') }; })""")
+    run.check('barra a schede inferiore fissa: Storia, Eroe, Mappa (Storia attiva)',
+              [t['t'] for t in tabs] == ['Storia', 'Eroe', 'Mappa'] and tabs[0]['cur'] == 'page' and await ev(page, "(r => Math.abs(r.bottom - innerHeight) < 1)(document.querySelector('#mtab').getBoundingClientRect())"), tabs)
+    run.check('schede della barra inferiore di almeno 44×44px', all(t['w'] >= 44 and t['h'] >= 44 for t in tabs), tabs)
+    small = await ev(page, SMALL + "('#play button:not(.dot), #play select, #play input:not([type=checkbox]):not([type=range]), #play textarea, #mtab button')")
+    run.check('Storia: tutti i comandi a schermo hanno un target touch di almeno 44×44px', not small, small)
+    lay = await ev(page, """(() => { const r = s => document.querySelector(s).getBoundingClientRect();
+        return { tab: r('#mtab').top, bar: r('.bar').bottom, inp: r('#in').bottom, go: r('#go').bottom, log: r('#log').height, top: r('.top').bottom, logTop: r('#log').top,
+                 sw: document.documentElement.scrollWidth, qa: [...document.querySelectorAll('#qa [data-qa]')].map(b => Math.round(b.getBoundingClientRect().height)) }; })()""")
+    run.check('nessuna sovrapposizione: barra delle azioni sopra la barra inferiore, cronaca sotto la barra superiore',
+              lay['bar'] <= lay['tab'] + 1 and lay['inp'] <= lay['tab'] and lay['go'] <= lay['tab'] and lay['logTop'] >= lay['top'] - 1 and lay['log'] > 300, lay)
+    run.check('nessuno scorrimento orizzontale a 390px', lay['sw'] <= 390, lay['sw'])
+    run.check('azioni rapide su una riga scorrevole con chip da 44px', lay['qa'] and all(h >= 44 for h in lay['qa']), lay['qa'])
+    over = await ev(page, OVERLAPS + "('.top > button, .top > .bw, .top > .vw, .top > .vseg, .top > h2')")
+    run.check('barra superiore compatta senza elementi sovrapposti', not over, over)
+    await shot(page, 'f4-07-mobile-storia')
+    # Eroe: la scheda nel cassetto, sopra la barra inferiore
+    await page.tap('#mtab [data-mt="eroe"]')
+    await page.wait_for_timeout(500)
+    st = await ev(page, """(() => { const a = document.querySelector('aside').getBoundingClientRect(), t = document.querySelector('#mtab').getBoundingClientRect();
+        return { sec: Cronache.UI.mobileSection(), right: a.right, bottom: a.bottom, tab: t.top, cur: document.querySelector('#mtab [aria-current]').dataset.mt }; })()""")
+    run.check('Eroe: la scheda si apre nel cassetto, che finisce sopra la barra inferiore',
+              st['sec'] == 'eroe' and st['cur'] == 'eroe' and abs(st['right'] - 390) < 1 and st['bottom'] <= st['tab'] + 1 and await visible(page, '#mini'), st)
+    small = await ev(page, SMALL + "('#mini button:not(.dot), #mini select, #mini input:not([type=checkbox]), .tabs button')")
+    run.check('Eroe: comandi della scheda (tiri a un tocco compresi) di almeno 44×44px', not small, small)
+    await page.tap('#mini [data-qroll="sk:furtivita"]')
+    await page.wait_for_timeout(2600)
+    await idle(page)
+    run.check('Eroe: un tocco su Furtività tira il dado con il modificatore della scheda (+7)',
+              'Prova di Furtività (tiro libero)' in await ev(page, 'Cronache.Core.game.log.at(-1).t') and '+ 7 =' in await ev(page, 'Cronache.Core.game.log.at(-1).t'),
+              await ev(page, 'Cronache.Core.game.log.at(-1).t'))
+    await shot(page, 'f4-08-mobile-eroe')
+    # Mappa
+    await page.tap('#mtab [data-mt="mappa"]')
+    await page.wait_for_timeout(400)
+    run.check('Mappa: la scheda Mappa nel cassetto', await ev(page, 'Cronache.UI.mobileSection()') == 'mappa' and await visible(page, '#mpan'))
+    # Storia e badge: un tiro richiesto mentre si guarda la scheda accende il badge di Storia
+    await page.tap('#mtab [data-mt="storia"]')
+    await page.wait_for_timeout(400)
+    run.check('Storia: il cassetto si chiude e torna la cronaca', await ev(page, "Cronache.UI.mobileSection() === 'storia' && !document.body.classList.contains('sb')"))
+    await page.tap('#qa [data-qa="0"]')
+    await page.wait_for_timeout(300)
+    await idle(page)
+    run.check('azione rapida toccata: il Narratore chiede una prova', await ev(page, 'Cronache.Core.game.pend.length') == 1)
+    run.check('in Storia nessun badge sulla scheda attiva', await ev(page, "document.querySelector('#mtab [data-mt=storia] .bd').hidden"))
+    await page.tap('#mtab [data-mt="eroe"]')
+    await page.wait_for_timeout(400)
+    run.check('badge di notifica su Storia quando c\'è una prova richiesta e si guarda altro',
+              await ev(page, "!document.querySelector('#mtab [data-mt=storia] .bd').hidden && /qualcosa per te/.test(document.querySelector('#mtab [data-mt=storia]').getAttribute('aria-label'))"))
+    await ev(page, "Cronache.Core.currentPg().pf = 2; Cronache.Core.save()")
+    await page.tap('#mtab [data-mt="storia"]')
+    await page.wait_for_timeout(400)
+    run.check('badge su Eroe con i PF bassi', await ev(page, "!document.querySelector('#mtab [data-mt=eroe] .bd').hidden"))
+    await shot(page, 'f4-09-mobile-badge')
+    # tastiera virtuale
+    await ev(page, "Cronache.Core.game.pend = []; Cronache.UI.renderRequests()")
+    await page.tap('#in')
+    await page.wait_for_timeout(300)
+    st = await ev(page, "({ kbd: document.body.classList.contains('kbd'), tab: getComputedStyle(document.querySelector('#mtab')).display, inp: document.querySelector('#in').getBoundingClientRect().bottom })")
+    run.check('con la tastiera virtuale la barra inferiore si ritira e non copre la casella di testo', st['kbd'] and st['tab'] == 'none' and st['inp'] <= 844, st)
+    await page.fill('#in', 'Scivolo lungo la grondaia.')
+    await page.click('#go')
+    await page.wait_for_timeout(300)
+    await idle(page)
+    run.check('con la tastiera aperta «Invia» invia davvero (la barra torna solo dopo il tocco)',
+              await ev(page, "document.querySelector('#in').value === '' && Cronache.Core.game.log.some(e => e.r === 'pg' && e.t.includes('grondaia'))"),
+              await ev(page, "Cronache.Core.game.log.slice(-2).map(e => e.r + ' ' + e.t.slice(0, 40))"))
+    await ev(page, 'document.activeElement.blur()')
+    await page.wait_for_timeout(600)
+    run.check('chiusa la tastiera la barra inferiore ritorna', await ev(page, "!document.body.classList.contains('kbd') && getComputedStyle(document.querySelector('#mtab')).display === 'grid'"))
+    await page.set_viewport_size({'width': 1366, 'height': 900})
+    await page.wait_for_timeout(300)
+    run.check('su desktop nessuna barra inferiore', not await visible(page, '#mtab'))
+    await browser.close()
+
+SCENARIOS = (('home', home_run), ('rapida', quick_run), ('vista', vista_run), ('azioni', actions_run), ('scheda', sheet_run), ('tour', tour_run), ('mobile', mobile_run))
 
 async def main():
     async with async_playwright() as pw:
