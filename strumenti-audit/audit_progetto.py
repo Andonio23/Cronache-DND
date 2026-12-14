@@ -12,7 +12,8 @@ Riesegue tutti gli altri controlli sul solo progetto:
      Suggeritore e Gobbo) e della barra laterale ridimensionabile (runtime_aside.py) e della Fase 3
      (runtime_fase3.py: multigiocatore su tre contesti isolati, senza rete) e del Regista Narrativo
      (runtime_regia.py: corpus di frasi italiane, card di prova, scontri, annulla, estrattore IA,
-     fase d'iniziativa), con 0 errori in console
+     fase d'iniziativa) e della Fase 4 (runtime_fase4.py: Home «Taverna», 8 Archetipi, Avventura Rapida),
+     con 0 errori in console
   5. portabilità (portability.js) e analisi come script classici (acorn)
 uso: python audit_progetto.py [<cartella Cronache-DND> [<cartella output report>]]
    (senza argomenti: ../Cronache-DND accanto a questa cartella e report in strumenti-audit/report)
@@ -143,6 +144,10 @@ def point4():
     py('runtime_regia.py', os.path.join(PROJ, 'index.html'), rg_out, os.path.join(OUTDIR, 'screenshot-regia'), check=False)
     rg = json.load(open(rg_out, encoding='utf-8')) if os.path.exists(rg_out) else {'controlli': [], 'errori': ['runtime_regia.py non ha prodotto risultati']}
     errs += ['regia narrativa: ' + e for e in rg['errori']]
+    f4_out = os.path.join(WORK, 'fase4.json')
+    py('runtime_fase4.py', os.path.join(PROJ, 'index.html'), f4_out, os.path.join(OUTDIR, 'screenshot-fase4'), check=False)
+    f4 = json.load(open(f4_out, encoding='utf-8')) if os.path.exists(f4_out) else {'controlli': [], 'errori': ['runtime_fase4.py non ha prodotto risultati']}
+    errs += ['fase 4: ' + e for e in f4['errori']]
     add('4', [
         f"Chromium headless via file://: {sum(f in local_loaded for f in expected)}/{len(expected)} file CSS/JS caricati, window.Cronache con i livelli {rt['project']['has_namespace']}",
         f"{len(rt['project']['states'])} stati dell'interfaccia percorsi senza errori",
@@ -152,8 +157,10 @@ def point4():
         f"Fase 2 (regie ai_full/human_master/hybrid_copilot/hybrid_director, Vista Master/Giocatori con PIN, editor mappa, nebbia di guerra, Schermo del Master): {sum(c['ok'] for c in f2['controlli'])}/{len(f2['controlli'])} controlli superati",
         f"Barra laterale ridimensionabile (maniglia, limiti, doppio clic, pulsante, tastiera, mappa che si adatta, persistenza, mobile): {sum(c['ok'] for c in asd['controlli'])}/{len(asd['controlli'])} controlli superati",
         f"Fase 3 (Master, Giocatore e Schermo Tavolo in tre contesti isolati: isolamento dei segreti, sync nei due versi, permessi; lobby, trasporti, CSP): {sum(c['ok'] for c in f3['controlli'])}/{len(f3['controlli'])} controlli superati",
+        f"Fase 4 (Home «Taverna» con tre percorsi e 8 Archetipi pronti, Avventura Rapida in meno di 3 clic): {sum(c['ok'] for c in f4['controlli'])}/{len(f4['controlli'])} controlli superati",
         f"Regista Narrativo Naturale (frasi riconosciute e trappole narrative, card «Tira Prova» da un Giocatore remoto, scontro con i due tracker, annulla/CD/bersaglio, intenti IA, fase d'iniziativa con tiro virtuale e dado fisico): {sum(c['ok'] for c in rg['controlli'])}/{len(rg['controlli'])} controlli superati",
     ], errs)
+    json.dump(f4, open(os.path.join(OUTDIR, 'fase4.json'), 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
     json.dump(rg, open(os.path.join(OUTDIR, 'regia.json'), 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
     json.dump(f3, open(os.path.join(OUTDIR, 'fase3.json'), 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
     json.dump(asd, open(os.path.join(OUTDIR, 'aside.json'), 'w', encoding='utf-8'), indent=1, ensure_ascii=False)

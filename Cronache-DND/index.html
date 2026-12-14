@@ -23,27 +23,40 @@
  <div class="hero">
   <div>
    <h1>Cronache</h1>
-   <p class="lead">Una campagna di Dungeons &amp; Dragons narrata dall'IA, con le vostre schede, i vostri dadi e scelte che lasciano il segno.</p>
+   <p class="lead">La tua taverna di Dungeons &amp; Dragons: scegli un eroe, siediti al tavolo e lascia che la storia cominci.</p>
    <svg class="orn" viewBox="0 0 320 24" role="presentation" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12H112"/><path d="M112 12C122 12 124 5 132 5C138 5 140 10 136 12C133 13.5 130 11 132 9"/><path d="M312 12H208"/><path d="M208 12C198 12 196 5 188 5C182 5 180 10 184 12C187 13.5 190 11 188 9"/><path d="M146 12L160 5L174 12L160 19Z" fill="currentColor" fill-opacity=".16"/><path d="M155 12L160 9L165 12L160 15Z" fill="currentColor" stroke="none"/><circle cx="141" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="179" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="96" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="224" cy="12" r="1.4" fill="currentColor" stroke="none"/></g></svg>
-   <div class="cta">
-    <button class="pri" id="cont" hidden></button>
-    <button class="pri" id="n1">Nuova campagna</button>
-    <button id="npg">Crea personaggio</button>
-    <button id="npgai">✨ Crea con IA</button>
-    <button class="imp">Importa</button>
-    <button id="lobbyb">🕯 Lobby &amp; Schermo Tavolo</button>
-    <button id="sethome">Impostazioni</button>
-   </div>
+   <div class="cta"><button class="pri" id="cont" hidden></button></div>
    <p id="herr" role="alert" class="errt"></p>
    <small id="hinfo"></small>
-   <details class="bdet"><summary>🎵 Atmosfera sonora</summary><div class="ba" id="bhome"></div></details>
   </div>
   <svg class="d20" viewBox="0 0 200 200" role="img" aria-label="Dado a venti facce"><defs><radialGradient id="d20g" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#d9a441" stop-opacity=".22"/><stop offset=".7" stop-color="#d9a441" stop-opacity=".05"/><stop offset="1" stop-color="#d9a441" stop-opacity="0"/></radialGradient></defs><circle class="halo" cx="100" cy="100" r="104" fill="url(#d20g)"/><path pathLength="1" d="M100 10L178 55L178 145L100 190L22 145L22 55Z M100 52L152 140L48 140Z M100 52L100 10 M100 52L22 55 M100 52L178 55 M152 140L178 55 M152 140L178 145 M152 140L100 190 M48 140L22 55 M48 140L22 145 M48 140L100 190"/><text x="100" y="124" text-anchor="middle">20</text></svg>
  </div>
- <div class="lists">
-  <section><h3>Le tue campagne</h3><div id="hcamps" class="lst"></div></section>
-  <section><h3>I tuoi personaggi</h3><div id="hpgs" class="lst"></div></section>
+ <div class="paths" role="tablist" aria-label="Come vuoi giocare">
+  <button type="button" role="tab" id="ptq" data-path="q" aria-selected="true" aria-controls="ppq"><span class="pic" aria-hidden="true">⚔</span><b>Avventura Rapida</b><small>Scegli un eroe pronto e gioca in 10 secondi</small></button>
+  <button type="button" role="tab" id="ptc" data-path="c" aria-selected="false" aria-controls="ppc" tabindex="-1"><span class="pic" aria-hidden="true">📜</span><b>Crea Eroe o Continua</b><small>Creazione guidata, campagne e personaggi salvati</small></button>
+  <button type="button" role="tab" id="ptm" data-path="m" aria-selected="false" aria-controls="ppm" tabindex="-1"><span class="pic" aria-hidden="true">🕯</span><b>Multigiocatore &amp; Schermo Tavolo</b><small>Ospita una stanza, entra con un codice o collega la TV</small></button>
  </div>
+ <section class="ppan" id="ppq" data-pp="q" role="tabpanel" aria-labelledby="ptq">
+  <div class="qgrid">
+   <div><h3>Scegli il tuo eroe</h3><div id="archg" class="archg" role="radiogroup" aria-label="Archetipi pronti da giocare"></div></div>
+   <div id="archp" class="archp" aria-live="polite"></div>
+  </div>
+ </section>
+ <section class="ppan" id="ppc" data-pp="c" role="tabpanel" aria-labelledby="ptc" hidden>
+  <div class="row pacts"><button class="pri" id="n1">Nuova campagna</button><button id="npg">Crea personaggio passo passo</button><button id="npgai">✨ Crea con IA</button><button class="imp">Importa</button></div>
+  <div class="lists">
+   <section><h3>Le tue campagne</h3><div id="hcamps" class="lst"></div></section>
+   <section><h3>I tuoi personaggi</h3><div id="hpgs" class="lst"></div></section>
+  </div>
+ </section>
+ <section class="ppan" id="ppm" data-pp="m" role="tabpanel" aria-labelledby="ptm" hidden>
+  <div class="mpath">
+   <div class="box"><h3>Ospita la stanza</h3><small>Sei il Master: apri la campagna sul tuo dispositivo e i giocatori si collegano con il proprio telefono.</small><button type="button" id="hhost" class="pri">Ospita stanza</button></div>
+   <div class="box"><h3>Entra con un codice</h3><small>Sei un giocatore: inserisci il codice che ti ha dato il Master, scegli il personaggio e gioca dal tuo dispositivo.</small><button type="button" id="lobbyb">Entra con codice</button></div>
+   <div class="box"><h3>Schermo Tavolo</h3><small>TV, secondo monitor o tablet al centro del tavolo: mostra mappa, iniziativa e cronaca, senza segreti.</small><button type="button" id="htv">Collega Schermo Tavolo</button></div>
+  </div>
+ </section>
+ <div class="hbar"><button id="sethome">⚙ Impostazioni</button><details class="bdet"><summary>🎵 Atmosfera sonora</summary><div class="ba" id="bhome"></div></details></div>
  <ul class="feat">
   <li><h3>Schede complete</h3><p>Caratteristiche, abilità, attacchi, incantesimi ed equipaggiamento: il Narratore conosce ogni dettaglio dei vostri personaggi.</p></li>
   <li><h3>Dadi secondo le regole</h3><p>Modificatori, vantaggio, critici e tiri dei nemici li calcola il programma. Il Narratore racconta soltanto l'esito.</p></li>
@@ -234,6 +247,7 @@
 <script src="data/providers.js"></script>
 <script src="data/compendium.js"></script>
 <script src="data/bestiary.js"></script>
+<script src="data/archetypes.js"></script>
 <script src="js/core/utils.js"></script>
 <script src="js/ui/aside-resize.js"></script>
 <script src="js/engine/rules.js"></script>
@@ -267,6 +281,7 @@
 <script src="js/net/sync.js"></script>
 <script src="js/ui/lobby-ui.js"></script>
 <script src="js/ui/render-table.js"></script>
+<script src="js/ui/onboarding.js"></script>
 <script src="js/ui/app.js"></script>
 </body>
 </html>

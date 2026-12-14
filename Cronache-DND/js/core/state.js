@@ -546,6 +546,8 @@ function cleanCampaign(j) {
   campaign.cur = clampInt(j.cur, 0, 0, count - 1);
   campaign.act = clampInt(j.act, 0, 0, count - 1);
   campaign.cfg = { cat: clampStr(j.cfg?.cat, 60), tipo: Object.hasOwn(CAMPAIGN_TYPES, j.cfg?.tipo) ? j.cfg.tipo : '' };
+  /* campagna nata dall'Avventura Rapida (js/ui/onboarding.js): id dell'archetipo, decide la vista predefinita */
+  if (Data.ARCHETYPES.some(arch => arch.id === j.cfg?.rapida)) campaign.cfg.rapida = j.cfg.rapida;
   campaign.notes = capNotes(clampStr(j.notes, 12000));
   campaign.secret = clampStr(j.secret, 8000);
   campaign.sum = clampInt(j.sum, 0, 0, campaign.log.length);
