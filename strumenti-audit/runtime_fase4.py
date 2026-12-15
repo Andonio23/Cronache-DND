@@ -250,15 +250,15 @@ async def vista_run(pw, run):
     await page.wait_for_timeout(400)
     await idle(page)
     st = await ev(page, "({ active: Cronache.Core.game.combat.active, cls: document.body.classList.contains('vsmap') })")
-    run.check('inizia uno scontro in Vista Storia: banner «Apri Mappa & Iniziativa»', st['active'] and await visible(page, '#vsb') and await visible(page, '[data-t="m"]'), st)
+    run.check('inizia uno scontro in Vista Storia: barra dello scontro con «🗺️ Mappa»', st['active'] and await visible(page, '#cbn [data-vsmap]') and await visible(page, '[data-t="m"]'), st)
     await shot(page, 'f4-03-vista-storia-scontro')
-    await page.click('#vsb [data-vsmap]')
+    await page.click('#cbn [data-vsmap]')
     await page.wait_for_timeout(300)
     run.check('il banner apre la mappa tattica', await visible(page, '#mpan') and await ev(page, "document.querySelector('.tabs [aria-selected=true]').dataset.t") == 'm')
     await page.click('#vfull')
     await page.wait_for_timeout(200)
-    run.check('un clic riporta a Tavolo Completo (banner nascosto, strumenti di nuovo visibili)',
-              await ev(page, 'document.body.dataset.vista') == 'completa' and not await visible(page, '#vsb') and await visible(page, '[data-t="b"]') and await visible(page, '[data-mtool="disegna"]'))
+    run.check('un clic riporta a Tavolo Completo (strumenti di nuovo visibili, la barra dello scontro resta unica)',
+              await ev(page, 'document.body.dataset.vista') == 'completa' and await visible(page, '#cbn') and await ev(page, "document.querySelectorAll('[data-vsmap]').length") == 1 and await visible(page, '[data-t="b"]') and await visible(page, '[data-mtool="disegna"]'))
     # predefinite: Avventura Rapida e Giocatore remoto → Storia; Schermo Tavolo → Completa
     await ev(page, "localStorage.removeItem('cronache_vista')")
     st = await ev(page, """(() => { const L = Cronache.Core.lobby, role = L.role, out = {};
@@ -284,7 +284,8 @@ async def actions_run(pw, run):
     c = await chips(page)
     run.check('tre azioni rapide sotto l\'incipit (quelle dell\'archetipo)',
               c == ['Esamino le rune sulla statua', 'Chiedo alla bambina del mago scomparso', 'Seguo i passi nel vicolo'], c)
-    run.check('pulsante «✦ Altre idee» per farle proporre all\'IA', await visible(page, '#qa [data-qamore]'))
+    run.check('«✦ Opzioni» sull\'ultimo messaggio del Narratore per farle proporre all\'IA (nessun doppione tra le chip)',
+              await visible(page, '#log .m.dm .rlw #opt') and not await ev(page, "!!document.querySelector('#qa [data-qamore]')"))
     pos = await ev(page, "({ log: document.querySelector('#log').getBoundingClientRect().bottom, qa: document.querySelector('#qa').getBoundingClientRect().top, inp: document.querySelector('#in').getBoundingClientRect().top })")
     run.check('le azioni stanno sotto l\'ultimo messaggio e sopra la casella di testo', pos['log'] <= pos['qa'] + 1 and pos['qa'] < pos['inp'], pos)
     await page.click('#qa [data-qa="0"]')
@@ -295,12 +296,12 @@ async def actions_run(pw, run):
     c = await chips(page)
     run.check('azioni ricavate dalla scena (battuta di un PNG, porta, locanda)',
               'Rispondo e chiedo spiegazioni' in c and 'Apro la porta con cautela' in c and len(c) == 3, c)
-    await page.click('#qa [data-qamore]')
+    await page.click('#opt')
     await page.wait_for_timeout(300)
     await idle(page)
     c = await chips(page)
     ai = await ev(page, "[...document.querySelectorAll('#qa [data-qa].ai')].length")
-    run.check('«Altre idee»: le tre opzioni proposte dall\'IA diventano le azioni rapide',
+    run.check('«✦ Opzioni»: le tre opzioni proposte dall\'IA diventano le azioni rapide',
               c == ['Chiedo alla locandiera chi abita oltre la porta.', 'Spalanco la porta con un calcio.', "Offro alla locandiera una moneta d'argento."] and ai == 3, c)
     await page.click('#qa [data-qa="1"]')
     await page.wait_for_timeout(300)
@@ -318,7 +319,8 @@ async def actions_run(pw, run):
     await idle(page)
     st = await ev(page, "({ live: Cronache.Engine.combatLive(), mine: Cronache.Engine.currentCombatant()?.isPg, chips: document.querySelector('#qa').hidden ? [] : [...document.querySelectorAll('#qa [data-qa]')].map(b => b.textContent) })")
     if st['live'] and st['mine']:
-        run.check('nel proprio turno di combattimento: attacco, riparo, fine turno', st['chips'] == ['Attacco il nemico più vicino', 'Mi sposto al riparo e osservo', 'Fine turno'], st)
+        run.check('nel proprio turno di combattimento: attacco, riparo, Schivata («Fine turno» sta nella barra dello scontro)',
+                  st['chips'] == ['Attacco il nemico più vicino', 'Mi sposto al riparo e osservo', 'Mi difendo con l’azione Schivata'] and await visible(page, '#cbn [data-endturn]'), st)
     else:
         run.check('turno dei nemici: nessuna azione rapida', st['live'] and st['chips'] == [], st)
     await shot(page, 'f4-04-azioni-rapide')

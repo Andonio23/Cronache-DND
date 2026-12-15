@@ -70,16 +70,15 @@
  <div class="top"><button id="cmenu" type="button" aria-label="Menu: partita, multigiocatore, regia, regole e impostazioni" title="Menu" aria-haspopup="true" aria-expanded="false" aria-controls="camps"><span aria-hidden="true">≡</span></button><h2 id="ttl"></h2><button id="sbt" type="button" class="hbx" aria-label="Apri la scheda dell'eroe" title="Apri la scheda dell'eroe"><span class="hbpf" id="hbpf"><span aria-hidden="true">❤️</span><b id="hpf">–</b></span><span class="hbca" id="hbca"><span aria-hidden="true">🛡️</span><b id="hca">–</b></span></button><span id="st"></span><button id="cbb" hidden>Scontro</button><button id="room" type="button" class="room" hidden aria-label="Stanza multigiocatore" title="Stanza multigiocatore: apri la lobby"><span aria-hidden="true">🕯</span><span class="bl"></span></button><button id="mapb" type="button" hidden aria-label="Mappa tattica" title="Mappa tattica"><span aria-hidden="true">🗺</span><span class="bl">Mappa</span><i class="bd" id="mapbd" hidden>!</i></button><span class="seg vseg" role="group" aria-label="Vista della partita"><button id="vstory" type="button" data-vmode="storia" aria-pressed="false" aria-label="Vista Storia" title="Vista Storia: cronaca ampia, azioni e scheda; gli strumenti tecnici restano nascosti"><span aria-hidden="true">📖</span><span class="vlong">Vista Storia</span><span class="vshort">Storia</span></button><button id="vfull" type="button" data-vmode="completa" aria-pressed="true" aria-label="Vista Tavolo Completo" title="Vista Tavolo Completo: mappa, dadi, quaderno e strumenti del Master"><span aria-hidden="true">🗺</span><span class="vlong">Tavolo Completo</span><span class="vshort">Tavolo</span></button></span></div>
  <div id="party" class="party" aria-label="Compagni di avventura" hidden></div>
  <section id="trk" class="trk" aria-label="Ordine di iniziativa" hidden></section>
- <div id="vsb" class="vsb" role="status" hidden><span><b>⚔ Scontro in corso</b><small>Posizioni, turni e iniziativa sono nella mappa tattica.</small></span><button type="button" class="pri" data-vsmap>Apri Mappa &amp; Iniziativa</button></div>
+ <div id="cbn" class="cbar" role="region" aria-label="Scontro in corso" hidden></div>
  <div id="log" aria-live="polite"></div>
  <div id="err" role="alert"></div>
  <div id="req" hidden></div>
  <div class="bar">
-  <div id="cbn" hidden></div>
   <div id="who" class="row" hidden></div>
   <div id="qs" hidden></div>
   <div id="qa" class="qax" role="group" aria-label="Azioni rapide" hidden></div>
-  <div class="cmp"><textarea id="in" rows="1" maxlength="2000" placeholder="Cosa fai?" aria-label="Il tuo messaggio al Narratore"></textarea><button id="go" class="pri">Invia</button></div>
+  <div class="cmp"><textarea id="in" rows="1" maxlength="2000" placeholder="Cosa fai?" aria-label="Il tuo messaggio al Narratore"></textarea><button id="qdice" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="qdp" aria-label="Tiro rapido: d20, dadi e danni" title="Tiro rapido: d20, dadi e danni"><span aria-hidden="true">🎲</span></button><button id="go" class="pri">Invia</button><div id="qdp" class="qdp" role="dialog" aria-label="Tiro rapido" hidden></div></div>
   <div class="aux"><button id="flush" hidden></button><span id="mctl" class="mctl" role="group" aria-label="Comandi del Narratore"><button id="opt" type="button" class="lnk solo-ia" aria-label="Dammi 3 opzioni" title="Dammi 3 opzioni">✦ Opzioni</button><button id="rg" type="button" class="lnk solo-ia" aria-label="Rigenera risposta" title="Rigenera risposta">↻ Rigenera</button></span><small class="kb">Invio per inviare · Maiusc+Invio per andare a capo</small></div>
  </div>
 </main>

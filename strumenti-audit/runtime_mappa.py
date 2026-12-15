@@ -170,9 +170,9 @@ async def desktop(pw, campaign_file):
     run.check('mappa attiva conservata allo scontro', st['id'] == map_id)
     run.check('[PEDINA] del nemico in (5,1)', 'Goblin 1@5,1' in st['toks'], str(st['toks']))
     run.check('sincronizzazione: Goblin 2 aggiunto dall\'iniziativa', any(t.startswith('Goblin 2@') for t in st['toks']), str(st))
-    await page.click('#mapb')
+    await page.click('#cbn [data-vsmap]')
     await page.wait_for_timeout(300)
-    run.check('pulsante Mappa riapre e toglie il badge', await page.evaluate("document.querySelector('[data-t=\"m\"]').getAttribute('aria-selected') === 'true' && document.querySelector('#mtbd').hidden"))
+    run.check('«🗺️ Mappa» della barra dello scontro riapre e toglie il badge', await page.evaluate("document.querySelector('[data-t=\"m\"]').getAttribute('aria-selected') === 'true' && document.querySelector('#mtbd').hidden"))
     await shot(page, '03-desktop-scontro')
 
     # 5. iniziativa e turni (eventuali turni dei nemici gestiti dal programma)

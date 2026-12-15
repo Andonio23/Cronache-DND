@@ -460,32 +460,6 @@ button:active:not(:disabled) {
 #who {
   flex: 1 1 100%;
 }
-#cbn {
-  flex: 1 1 100%;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-  align-items: center;
-  justify-content: space-between;
-  border: 1px solid var(--acc);
-  background: #17140b;
-  border-radius: 10px;
-  padding: calc(6px * var(--d)) 10px calc(6px * var(--d)) 12px;
-}
-#cbn > div:first-child {
-  flex: 1 1 220px;
-  min-width: 0;
-}
-#cbn .row {
-  gap: 6px;
-  flex: 0 0 auto;
-}
-#cbn button {
-  padding: calc(6px * var(--d)) 12px;
-}
-#cbn.flip {
-  animation: flip 0.7s ease-out;
-}
 @keyframes flip {
   0% {
     box-shadow: 0 0 0 0 #d9a44188;
@@ -494,23 +468,6 @@ button:active:not(:disabled) {
   100% {
     box-shadow: 0 0 0 10px #d9a44100;
   }
-}
-#cbn b {
-  color: var(--acc);
-  font-size: calc(var(--fs) + 1px);
-}
-#cbn small {
-  display: block;
-  color: #c9b27a;
-  line-height: 1.35;
-}
-#cbn small.nx {
-  color: var(--mute);
-  margin-top: 1px;
-}
-#cbn.rx {
-  border-style: dashed;
-  background: #1a1410;
 }
 .chip.off {
   opacity: 0.55;
@@ -834,35 +791,14 @@ dialog label {
     box-shadow: 0 0 0 7px #d9a44100;
   }
 }
-.cmb {
-  border: 1px solid #5a4a22;
-  background: #17140b;
-  border-radius: 10px;
-  padding: 6px 10px;
-}
-.cmb summary {
-  cursor: pointer;
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  font-weight: 600;
-  color: var(--acc);
-}
-.cmb summary span {
-  color: var(--ink);
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.cmb ol {
+.cbx ol {
   list-style: none;
   margin: 8px 0;
   padding: 0;
   display: grid;
   gap: 3px;
 }
-.cmb li {
+.cbx li {
   display: grid;
   grid-template-columns: 30px 1fr auto;
   align-items: center;
@@ -871,30 +807,30 @@ dialog label {
   border-radius: 8px;
   padding: 3px 4px;
 }
-.cmb li.on {
+.cbx li.on {
   border-color: var(--acc);
   background: #2a2412;
 }
-.cmb li.dn .cn {
+.cbx li.dn .cn {
   text-decoration: line-through;
   color: var(--mute);
 }
-.cmb .cin {
+.cbx .cin {
   text-align: center;
   color: var(--acc);
   font-variant-numeric: tabular-nums;
 }
-.cmb .cn {
+.cbx .cn {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.cmb li small {
+.cbx li small {
   grid-column: 2/4;
   color: var(--mute);
   margin-top: -3px;
 }
-.cmb li .cd {
+.cbx li .cd {
   grid-column: 3;
   grid-row: 1;
   min-width: 30px;
@@ -1218,9 +1154,6 @@ h3 {
 .box,
 .qi,
 .pv,
-.cmb {
-  border-color: #2d2a22;
-}
 .kp div,
 .gb,
 .abx,
@@ -1247,37 +1180,7 @@ dialog {
   background: #0c0f12ee;
 }
 /* banner dello scontro: stendardo tattico */
-#cbn {
-  border: 1px solid var(--crim);
-  border-top: 2px solid var(--acc);
-  border-bottom: 2px solid var(--crim);
-  border-radius: 3px 3px 10px 10px;
-  background: linear-gradient(180deg, #2d1613, #1a120d 60%, #17140b);
-  box-shadow:
-    inset 0 0 0 1px #d9a44133,
-    0 0 22px #8c342b44,
-    0 6px 18px #0009;
-  position: relative;
-}
-#cbn b {
-  font-family: var(--cin);
-  letter-spacing: 0.05em;
-  color: var(--gold2);
-}
-#cbn small {
-  color: #d9b98e;
-}
-#cbn small.nx {
-  color: #9a8c7a;
-}
-#cbn.rx {
-  background: linear-gradient(180deg, #26140f, #1a1410);
-}
-.cmb {
-  border-color: var(--crim);
-  background: linear-gradient(180deg, #26130f, #16120c);
-}
-.cmb li.on {
+.cbx li.on {
   border-color: var(--acc);
   background: #2f1a12;
 }
@@ -2856,7 +2759,6 @@ body[data-remote='display'] :is(#log, .trk, .party) {
 .inid input[data-inidie] {
   width: 8.5em;
 }
-.cmb li .inic,
 .trk li .inic,
 .gir .inic {
   grid-column: 1 / -1;
@@ -3165,33 +3067,6 @@ body[data-remote='display'] :is(#log, .trk, .party) {
   font: 700 13px var(--cin);
   color: var(--acc);
 }
-.vsb {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: center;
-  justify-content: space-between;
-  margin: 8px 20px 0;
-  padding: 10px 14px;
-  border: 1px solid var(--crim);
-  border-top: 2px solid var(--acc);
-  border-radius: 3px 3px 10px 10px;
-  background: linear-gradient(180deg, #2d1613, #1a120d);
-  box-shadow: 0 0 22px #8c342b44;
-  animation: vin 0.28s ease-out;
-}
-.vsb b {
-  display: block;
-  font-family: var(--cin);
-  letter-spacing: 0.05em;
-  color: var(--gold2);
-}
-.vsb small {
-  color: #d9b98e;
-}
-.vsb button {
-  min-height: 44px;
-}
 .qax {
   flex: 1 1 100%;
   display: flex;
@@ -3231,11 +3106,6 @@ body[data-remote='display'] :is(#log, .trk, .party) {
 }
 .qac.ai {
   border-color: var(--acc);
-}
-.qac.qmore {
-  border-style: dashed;
-  color: var(--mute);
-  background: transparent;
 }
 @keyframes qain {
   from {
@@ -3370,7 +3240,6 @@ body[data-remote='display'] :is(#log, .trk, .party) {
 }
 @media (prefers-reduced-motion: reduce) {
   .qac,
-  .vsb,
   .m.sys.nw .nat,
   .m.sys.nw b.pf {
     animation: none;
@@ -3507,9 +3376,6 @@ body[data-remote='display'] :is(#log, .trk, .party) {
     flex: none;
     white-space: nowrap;
   }
-  .vsb {
-    margin: 8px 12px 0;
-  }
 }
 /* ================= Fase 5 · intestazione a una riga: ≡, eroe attivo con PF e CA, stanza, vista ================= */
 .top #cmenu {
@@ -3585,7 +3451,9 @@ body[data-remote='display'] :is(#log, .trk, .party) {
 body[data-remote="display"] .hbx {
   display: none;
 }
-/* lo stato dello scontro vive nella cronaca: il badge resta solo come testo per i lettori di schermo */
+/* lo stato dello scontro e la Mappa vivono nella barra dello scontro, nella barra laterale e nella barra a schede:
+   #cbb e #mapb restano solo come stato (badge e testo) per chi li legge */
+.top #mapb,
 .top #cbb {
   display: none !important;
 }
@@ -3744,5 +3612,297 @@ body[data-remote="display"] .hbx {
 @media (max-width: 560px) {
   .aux:not(:has(> :not([hidden]):not(.kb))) {
     display: none;
+  }
+}
+/* ================= Fase 5 · barra tattica dello scontro (#cbn, in cima alla cronaca) ================= */
+.cbar {
+  flex: none;
+  width: min(calc(100% - 32px), 900px);
+  margin: 6px auto 0;
+  border: 1px solid var(--crim);
+  border-top: 2px solid var(--acc);
+  border-radius: 4px 4px 12px 12px;
+  background: linear-gradient(180deg, #2d1613, #1a120d 70%, #17140b);
+  box-shadow:
+    inset 0 0 0 1px #d9a44126,
+    0 0 18px #8c342b3d,
+    0 6px 16px #0008;
+}
+.cbar.flip {
+  animation: flip 0.7s ease-out;
+}
+.cbar.rx {
+  border-style: dashed;
+}
+.cbr {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 3px 4px 3px 10px;
+}
+.cbi {
+  flex: none;
+  font-size: 16px;
+}
+.cbt {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #e9d6ae;
+  font-size: calc(var(--fs) - 0.5px);
+}
+.cbt .cbrn {
+  font-family: var(--sans);
+  font-weight: 700;
+}
+.cbt b {
+  font-family: var(--cin);
+  letter-spacing: 0.04em;
+  color: var(--gold2);
+}
+.cbr button {
+  flex: none;
+  min-height: 36px;
+  padding: 4px 12px;
+  white-space: nowrap;
+}
+.cbr .cbm {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-color: #5a4723;
+  color: var(--gold2);
+}
+.cbr .cbv {
+  width: 36px;
+  min-width: 36px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--acc);
+  font-size: 15px;
+}
+.cbr .cbv span {
+  display: inline-block;
+  transition: transform 0.2s;
+}
+.cbar.open .cbv span {
+  transform: rotate(180deg);
+}
+.cbx {
+  display: grid;
+  gap: 8px;
+  padding: 2px 12px 10px;
+  border-top: 1px solid #d9a44126;
+}
+.cbx > small {
+  color: #d9b98e;
+  padding-top: 6px;
+}
+.cbx ol {
+  margin: 0;
+  max-height: 30vh;
+  overflow: auto;
+}
+.cbx li.wait .cn {
+  color: var(--mute);
+}
+@media (max-width: 768px) {
+  .cbar {
+    width: calc(100% - 16px);
+    margin-top: 4px;
+  }
+  .cbr .cbl {
+    display: none;
+  }
+  .cbr {
+    gap: 4px;
+    padding-left: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cbr .cbv span {
+    transition: none;
+  }
+}
+/* ================= Fase 5 · composer a capsula con 🎲 Tiro rapido ================= */
+.cmp {
+  position: relative;
+  align-items: stretch;
+  padding: 4px;
+  border: 1px solid #3a3322;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #12161b, #0d1014);
+  box-shadow: inset 0 0 0 1px #d9a44112;
+}
+.cmp:focus-within {
+  border-color: #8a6a2c;
+  box-shadow:
+    inset 0 0 0 1px #d9a44122,
+    0 0 16px #d9a44118;
+}
+.cmp textarea {
+  border-color: transparent;
+  background: transparent;
+  min-height: 44px;
+}
+.cmp textarea:focus {
+  outline: none;
+}
+.cmp #go {
+  min-height: 44px;
+  border-radius: 12px;
+}
+#qdice {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-color: #3a3322;
+  border-radius: 12px;
+  background: #15130f;
+  font-size: 19px;
+}
+#qdice[aria-expanded="true"] {
+  border-color: var(--acc);
+  background: #2a2412;
+}
+.qdp {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 8;
+  width: min(360px, calc(100vw - 24px));
+  max-height: 55vh;
+  overflow: auto;
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #8a6a2c;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #1e1b14, #14130f);
+  box-shadow:
+    inset 0 0 0 3px #14120d,
+    inset 0 0 0 4px #d9a4412a,
+    0 18px 44px #000c;
+  animation: vin 0.18s ease-out;
+}
+.qdh b {
+  font-family: var(--cin);
+  letter-spacing: 0.05em;
+  color: var(--gold2);
+}
+.qdd {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.qdd button {
+  min-height: 44px;
+  font-variant-numeric: tabular-nums;
+}
+.qdd [data-d="20"] {
+  grid-column: span 4;
+  font: 700 calc(var(--fs) + 2px) var(--cin);
+}
+.qdl {
+  display: grid;
+  gap: 6px;
+}
+.qdw {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 6px;
+  align-items: center;
+}
+.qdw span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.qdw button {
+  min-height: 44px;
+  padding: 4px 10px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+/* ================= Fase 5 · Azioni Rapide senza tagli ================= */
+.qac {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+@media (max-width: 768px) {
+  /* su telefono tre colonne uguali: il testo va a capo dentro la chip, niente scorre fuori dallo schermo */
+  .qax {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    overflow: visible;
+    gap: 6px;
+    margin-bottom: 0;
+  }
+  .qac {
+    flex: initial;
+    white-space: normal;
+    min-width: 0;
+    min-height: 44px;
+    padding: 5px 8px;
+    border-radius: 14px;
+    text-align: center;
+    font-size: calc(var(--fs) - 1.5px);
+  }
+  .bar {
+    gap: 6px;
+    padding: 6px 10px 8px;
+  }
+}
+/* ================= Fase 5 · cronaca immersiva ================= */
+#log {
+  scroll-padding-bottom: 24px;
+}
+.m.dm {
+  font-size: var(--ns);
+  line-height: 1.72;
+  color: #ece6d6;
+  text-shadow: 0 1px 0 #0006;
+}
+.m.dm p {
+  margin: 0 0 0.8em;
+}
+.m.pg {
+  width: fit-content;
+  max-width: min(66ch, 88%);
+  margin-right: max(0px, (100% - 66ch) / 2);
+  margin-left: auto;
+  padding: 8px 14px;
+  border: 1px solid #3a3322;
+  border-left: 3px solid var(--acc);
+  border-radius: 14px 4px 14px 14px;
+  background: linear-gradient(180deg, #1b1913, #141310);
+  color: #e4dccb;
+}
+.m.pg .who {
+  font: 600 calc(var(--fs) - 2px) var(--cin);
+  letter-spacing: 0.06em;
+}
+.m.sys:not(.sep) {
+  margin-inline: auto;
+  border-radius: 14px;
+  padding: 4px 14px;
+  background: linear-gradient(180deg, #1c170d, #15120b);
+  box-shadow: inset 0 0 0 1px #d9a44114;
+}
+.m.nxc {
+  box-shadow:
+    inset 0 0 0 3px #11151a,
+    inset 0 0 0 4px #d9a4411f,
+    0 8px 22px #0007;
+}
+@media (max-width: 560px) {
+  .m.pg {
+    max-width: 92%;
   }
 }

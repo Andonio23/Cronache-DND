@@ -630,48 +630,86 @@ function inputPlaceholder() {
   }
   return Core.game.mode === 'group' && Core.game.pl.length > 1 ? `Cosa fa ${Core.pgName(Core.game.cur)}?` : 'Cosa fai?';
 }
+/* barra tattica dello scontro (Fase 5): una riga da ~44px in cima alla cronaca con round, turno, Mappa, il comando
+   principale (Fine turno / Fai agire / Annulla reazione) e ▾ per l'ordine d'iniziativa, Reazione e Chiudi scontro */
+function combatOrderHtml(view) {
+  const combat = Core.game.combat;
+  return combat.order
+    .map((combatant, i) => {
+      const character = combatant.isPg ? Core.game.pl[combatant.pgIdx] : null,
+        on = !view.pending && i === combat.turnIdx,
+        note = character
+          ? `PF ${character.pf}/${character.pfmax}${character.pft ? ' +' + character.pft : ''}${character.mF >= 3 ? ' · morto' : character.cond.length ? ' · ' + character.cond.join(', ') : ''}`
+          : Engine.foeNote(combatant);
+      return `<li class="${on ? 'on' : ''}${character && (character.pf === 0 || character.mF >= 3) ? ' dn' : ''}"${on ? ' aria-current="true"' : ''}><b class="cin">${combatant.init}</b><span class="cn">${escapeHtml(combatant.name)}</span>${note ? `<small>${escapeHtml(note)}</small>` : ''}<button type="button" class="cd" data-cbdel="${i}" aria-label="Rimuovi ${escapeHtml(combatant.name)} dallo scontro">×</button></li>`;
+    })
+    .concat(
+      Engine.initiativeWaiting().map(pg => `<li class="wait"><b class="cin">–</b><span class="cn">${escapeHtml(Core.pgName(pg))}</span>${UI.initiativeControls(pg)}</li>`)
+    )
+    .join('');
+}
 function renderCombatBanner() {
   const banner = $('#cbn');
   if (!banner) return;
   const combat = Core.game.combat;
-  if (!Core.game.started || !combat.active || (!combat.order.length && !combat.initiativePending)) {
+  if (Core.game.remote || !Core.game.started || !combat.active || (!combat.order.length && !combat.initiativePending)) {
     banner.hidden = true;
     banner.innerHTML = '';
+    banner.dataset.k = '';
     return;
   }
   banner.hidden = false;
-  if (!Engine.combatLive()) {
-    banner.className = '';
-    banner.innerHTML =
-      `<div><b>Scontro · iniziativa</b><small>I turni partono quando tutti hanno tirato l’iniziativa. Mancano: ${escapeHtml(Engine.initiativeWaiting().map(Core.pgName).join(', ') || 'nessuno')}.</small></div>`;
-    return;
+  const view = UI.initiativeView(),
+    live = Engine.combatLive(),
+    /* chi deve ancora tirare l'iniziativa (anche a Round iniziato) trova qui i propri comandi: la barra si apre */
+    open = !!Engine.combatPanelOpen || Engine.initiativeWaiting().length > 0;
+  let title,
+    sub,
+    main = '';
+  if (!live) {
+    const waiting = Engine.initiativeWaiting().map(Core.pgName);
+    title = `<b>Iniziativa</b> • ${waiting.length ? 'mancano ' + escapeHtml(waiting.join(', ')) : 'tutti pronti'}`;
+    sub = 'I turni partono quando tutti hanno tirato l’iniziativa: i comandi per tirare sono nella card in cronaca.';
+  } else {
+    const active = Engine.currentCombatant(),
+      auto = Engine.isAutoTurn(active),
+      idle = !busy && !Engine.rolling && !Core.game.pend.length;
+    title = `<b class="cbrn">R${combat.round}</b> • Turno di <b>${escapeHtml(active.name)}</b>`;
+    sub = Engine.reactMode
+      ? `Reazione di ${escapeHtml(Core.pgName(Core.game.cur))}: scrivi cosa fa. Il turno non avanza.`
+      : auto
+        ? busy
+          ? `${escapeHtml(active.name)} sta agendo…`
+          : active.isPg
+            ? 'È a 0 PF: tiro salvezza contro la morte.'
+            : 'Agisce il Narratore.'
+        : Core.game.cur === active.pgIdx
+          ? combat.acted
+            ? "Puoi ancora muoverti o usare l'azione bonus, poi Fine turno."
+            : 'Movimento, azione e azione bonus. Le domande con «?» non consumano il turno.'
+          : `Fuori turno: stai guardando ${escapeHtml(Core.pgName(Core.game.cur))}. Tocca a ${escapeHtml(active.name)}.`;
+    if (Engine.reactMode) main = busy ? '' : '<button type="button" class="pri" data-rx>Annulla reazione</button>';
+    else if (!auto && active.isPg && Core.game.cur === active.pgIdx && !busy)
+      main = `<button type="button" class="pri${combat.acted ? ' lit' : ''}" data-endturn${idle ? '' : ' disabled'}>Fine turno</button>`;
+    else if (auto && idle)
+      main = `<button type="button" class="pri" data-kick aria-label="Fai agire ${escapeHtml(active.name)}" title="Fai agire ${escapeHtml(active.name)}">Fai agire</button>`;
   }
-  const active = Engine.currentCombatant(),
-    auto = Engine.isAutoTurn(active),
-    idle = !busy && !Engine.rolling && !Core.game.pend.length;
-  const sub = Engine.reactMode
-    ? `Reazione di ${escapeHtml(Core.pgName(Core.game.cur))}: scrivi cosa fa. Il turno non avanza.`
-    : auto
-      ? busy
-        ? `${escapeHtml(active.name)} sta agendo…`
-        : active.isPg
-          ? 'È a 0 PF: tiro salvezza contro la morte.'
-          : 'Agisce il Narratore.'
-      : Core.game.cur === active.pgIdx
-        ? combat.acted
-          ? "Puoi ancora muoverti o usare l'azione bonus, poi Termina turno."
-          : 'Movimento, azione e azione bonus. Le domande con «?» non consumano il turno.'
-        : `Fuori turno: stai guardando ${escapeHtml(Core.pgName(Core.game.cur))}. Tocca a ${escapeHtml(active.name)}.`;
-  banner.className = (Engine.reactMode ? 'rx' : '') + (banner.classList.contains('flip') ? ' flip' : '');
+  const tools = [
+    live && !busy && !Engine.reactMode
+      ? '<button type="button" data-rx title="Reazione o azione fuori turno (Scudo, attacco di opportunità…)">Reazione</button>'
+      : '',
+    live && !busy ? '<button type="button" data-cbnext>Prossimo turno</button>' : '',
+    live ? '' : UI.initiativeMasterButtons(view),
+    '<button type="button" data-cbend>Chiudi scontro</button>'
+  ].join('');
+  const extra = open
+    ? `<div class="cbx" id="cbx"><small>${sub}</small><ol class="cbo" aria-label="Ordine d’iniziativa">${combatOrderHtml(view)}</ol><div class="row">${tools}</div></div>`
+    : '';
+  banner.className = 'cbar' + (open ? ' open' : '') + (Engine.reactMode ? ' rx' : '') + (banner.classList.contains('flip') ? ' flip' : '');
   if (!banner.onanimationend) banner.onanimationend = () => banner.classList.remove('flip');
-  const upcoming = [];
-  for (let turnKey2 = 1; turnKey2 < combat.order.length && upcoming.length < 3; turnKey2++) {
-    const nextFighter = combat.order[(combat.turnIdx + turnKey2) % combat.order.length],
-      upcomingPg = Engine.pgOfCombatant(nextFighter);
-    if (!(upcomingPg && upcomingPg.mF >= 3)) upcoming.push(nextFighter.name);
-  }
-  banner.innerHTML = `<div><b>Round ${combat.round} · Turno di ${escapeHtml(active.name)}</b><small>${sub}</small>${upcoming.length ? `<small class="nx">Poi: ${upcoming.map(escapeHtml).join(' · ')}</small>` : ''}</div><div class="row">${!auto && active.isPg && Core.game.cur === active.pgIdx && !Engine.reactMode && !busy ? `<button class="${combat.acted ? 'pri lit' : ''}" data-endturn${idle ? '' : ' disabled'}>Termina turno</button>` : ''}${auto && idle && !Engine.reactMode ? `<button class="pri" data-kick>Fai agire ${escapeHtml(active.name)}</button>` : ''}${busy ? '' : `<button data-rx title="Reazione o azione fuori turno (Scudo, attacco di opportunità…)">${Engine.reactMode ? 'Annulla reazione' : 'Reazione'}</button>`}</div>`;
-  const turnKey = combat.round + ':' + combat.turnIdx;
+  /* i comandi d'iniziativa passano da UI.keepDice: il dado fisico in digitazione non si perde */
+  UI.keepDice(banner, () => (banner.innerHTML = `<div class="cbr"><span class="cbi" aria-hidden="true">⚔️</span><span class="cbt" title="${escapeHtml(sub.replace(/<[^>]+>/g, ''))}">${title}</span><button type="button" class="cbm" data-vsmap aria-label="Apri la mappa tattica" title="Mappa tattica e iniziativa"><span aria-hidden="true">🗺️</span><span class="cbl">Mappa</span></button>${main}<button type="button" class="cbv" data-cbx aria-expanded="${open}" aria-label="${open ? 'Nascondi' : 'Mostra'} ordine d’iniziativa, Reazione e Chiudi scontro" title="Ordine d’iniziativa e comandi dello scontro"><span aria-hidden="true">▾</span></button></div>${extra}`));
+  const turnKey = live ? combat.round + ':' + combat.turnIdx : 'ini';
   if (banner.dataset.k && banner.dataset.k !== turnKey) {
     banner.classList.remove('flip');
     void banner.offsetWidth;
@@ -915,32 +953,6 @@ function regenerate() {
 }
 
 /* ================= scheda rapida e tiri liberi ================= */
-function combatHtml() {
-  const combat = Core.game.combat,
-    view = UI.initiativeView();
-  if (Core.game.remote || !combat.active || (!combat.order.length && !view.pending)) return '';
-  const cur = combat.order[combat.turnIdx];
-  const rows = combat.order
-    .map((combatant, i) => {
-      const character = combatant.isPg ? Core.game.pl[combatant.pgIdx] : null,
-        on = !view.pending && i === combat.turnIdx,
-        note = character
-          ? `PF ${character.pf}/${character.pfmax}${character.pft ? ' +' + character.pft : ''}${character.mF >= 3 ? ' · morto' : character.cond.length ? ' · ' + character.cond.join(', ') : ''}`
-          : Engine.foeNote(combatant);
-      return `<li class="${on ? 'on' : ''}${character && (character.pf === 0 || character.mF >= 3) ? ' dn' : ''}"${on ? ' aria-current="true"' : ''}><b class="cin">${combatant.init}</b><span class="cn">${escapeHtml(combatant.name)}</span><button class="cd" data-cbdel="${i}" aria-label="Rimuovi ${escapeHtml(combatant.name)} dallo scontro">×</button>${note ? `<small>${escapeHtml(note)}</small>` : ''}</li>`;
-    })
-    .concat(
-      Engine.initiativeWaiting().map(
-        pg => `<li class="wait"><b class="cin">–</b><span class="cn">${escapeHtml(Core.pgName(pg))}</span>${UI.initiativeControls(pg)}</li>`
-      )
-    )
-    .join('');
-  const head = view.pending ? 'Scontro · Iniziativa<span>in attesa</span>' : `Scontro · Round ${combat.round}<span>${escapeHtml(cur.name)}</span>`;
-  const buttons = view.pending
-    ? `${UI.initiativeMasterButtons(view)}<div class="row"><button data-cbend>Chiudi scontro</button></div>`
-    : '<div class="row"><button class="pri" data-cbnext>Prossimo turno</button><button data-cbend>Chiudi scontro</button></div>';
-  return `<details class="cmb"${Engine.combatPanelOpen || view.pending ? ' open' : ''}><summary>${head}</summary><ol>${rows}</ol>${buttons}</details>`;
-}
 function updateCombatBadge() {
   const cbbEl = $('#cbb'),
     combat = Core.game.combat;
@@ -1108,7 +1120,7 @@ Object.assign(UI, {
   flushGroupTurn,
   undoQueued,
   regenerate,
-  combatHtml,
+  combatOrderHtml,
   updateCombatBadge,
   renderTurnChips,
   renderTopBar,

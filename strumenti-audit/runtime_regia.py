@@ -403,9 +403,9 @@ async def initiative_flow(run, browser, bridge):
               await host.evaluate(f"""(() => {{ const c = {last('combat')};
                   return [0, 1].every(i => /Tira Iniziativa/.test(c.querySelector(`[data-iniroll="${{i}}"]`)?.textContent) && c.querySelector(`input[data-inidie="${{i}}"]`) && c.querySelector(`[data-iniok="${{i}}"]`))
                     && /Tira per i mancanti/.test(c.querySelector('[data-inimissing]')?.textContent) && /Avvia Round 1/.test(c.querySelector('[data-inistart]')?.textContent); }})()"""))
-    run.check('Master: gli stessi comandi nel tracker a destra e nello Schermo del Master',
-              await host.evaluate(count('#mini [data-iniroll]')) == 2 and await host.evaluate(count('#gini [data-iniroll]')) == 2,
-              [await host.evaluate(count('#mini [data-iniroll]')), await host.evaluate(count('#gini [data-iniroll]'))])
+    run.check('Master: gli stessi comandi nella barra dello scontro e nello Schermo del Master',
+              await host.evaluate(count('#cbn [data-iniroll]')) == 2 and await host.evaluate(count('#gini [data-iniroll]')) == 2,
+              [await host.evaluate(count('#cbn [data-iniroll]')), await host.evaluate(count('#gini [data-iniroll]'))])
     run.check('Giocatore: comandi solo per il proprio PG, nessun comando del Master',
               await until(play, count('#log [data-iniroll="1"]') + ' === 1 && ' + count('#trk [data-inidie="1"]') + ' === 1')
               and await play.evaluate(count('[data-iniroll="0"], [data-inidie="0"]')) == 0
@@ -478,8 +478,8 @@ async def initiative_flow(run, browser, bridge):
     await host.evaluate(f"{last('combat')}.querySelector('[data-inistart]').click()")
     run.check('«Avvia Round 1» parte anche senza tutti', await until(host, LIVE) and await host.evaluate("Cronache.Core.game.combat.order.length === 2"))
     before = await host.evaluate("Cronache.Core.game.combat.order[Cronache.Core.game.combat.turnIdx].name")
-    run.check('chi manca può ancora tirare dal tracker', await until(host, count('#mini [data-iniroll="0"]') + ' === 1'))
-    await host.evaluate("(() => { const i = document.querySelector('#mini [data-inidie=\"0\"]'); i.value = '20'; document.querySelector('#mini [data-iniok=\"0\"]').click(); })()")
+    run.check('chi manca può ancora tirare dalla barra dello scontro', await until(host, count('#cbn [data-iniroll="0"]') + ' === 1'))
+    await host.evaluate("(() => { const i = document.querySelector('#cbn [data-inidie=\"0\"]'); i.value = '20'; document.querySelector('#cbn [data-iniok=\"0\"]').click(); })()")
     run.check('il ritardatario entra senza cambiare il turno in corso',
               await until(host, "Cronache.Core.game.combat.order.length === 3")
               and await host.evaluate("Cronache.Core.game.combat.order[Cronache.Core.game.combat.turnIdx].name") == before)

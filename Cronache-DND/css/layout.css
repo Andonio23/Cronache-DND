@@ -574,9 +574,6 @@ label.ck > span {
     .aux .kb {
       display: none;
     }
-    #cbn small {
-      font-size: calc(var(--fs) - 2px);
-    }
 }
 .top h2,
 .edh h2,

@@ -3,9 +3,9 @@
    Azioni Rapide Contestuali: tre chip sotto l'ultimo messaggio del Narratore (o del Master)
    che con un tocco inviano un'azione, come se il giocatore l'avesse scritta.
    Da dove vengono, in ordine:
-   1. le «3 opzioni» appena proposte dall'IA (✦ Dammi 3 opzioni: UI.parseOptions);
+   1. le «3 opzioni» appena proposte dall'IA («✦ Opzioni» sull'ultimo messaggio del Narratore: UI.parseOptions);
    2. le tre azioni dell'archetipo, sulla scena d'apertura dell'Avventura Rapida;
-   3. in combattimento, nel proprio turno: attacco, riparo, fine turno;
+   3. in combattimento, nel proprio turno: attacco, riparo, Schivata («Fine turno» è nella barra dello scontro);
    4. parole della scena (porta, voci, passi, rune, ferito, locanda…) → azioni su misura;
    5. azioni di riserva (esplora, parla, preparati al peggio).
    Le chip compaiono solo quando si può davvero agire: nessun tiro in sospeso, nessuna risposta
@@ -18,7 +18,7 @@ const { Core, Data, Engine, Events, UI } = C;
 const { $, escapeHtml, normText } = Core;
 
 const FALLBACK = ['Esploro i dintorni con cautela', 'Parlo con il personaggio più vicino', 'Mi preparo al peggio'];
-const COMBAT = ['Attacco il nemico più vicino', 'Mi sposto al riparo e osservo', 'Fine turno'];
+const COMBAT = ['Attacco il nemico più vicino', 'Mi sposto al riparo e osservo', 'Mi difendo con l’azione Schivata'];
 /* [parole della scena (radici, testo normalizzato), azione proposta] */
 const CUES = [
   [/\b(?:port[ae]|portone|cancell[oi]|botol[ae]|uscio)\b/, 'Apro la porta con cautela'],
@@ -92,7 +92,7 @@ function renderQuickActions() {
           (item, i) =>
             `<button type="button" class="qac${item.ai ? ' ai' : ''}" data-qa="${i}" title="Invia subito questa azione">${escapeHtml(item.text)}</button>`
         )
-        .join('')}<button type="button" class="qac qmore solo-ia" data-qamore title="Chiedi all'IA tre azioni su misura per questa scena">✦ Altre idee</button>`
+        .join('')}`
     : '';
 }
 function runQuickAction(i) {
@@ -104,15 +104,62 @@ function runQuickAction(i) {
   renderQuickActions();
 }
 $('#qa').addEventListener('click', event => {
-  const elem = event.target.closest('[data-qa],[data-qamore]');
-  if (!elem) return;
-  if (elem.dataset.qamore !== undefined) $('#opt').click();
-  else runQuickAction(+elem.dataset.qa);
+  const elem = event.target.closest('[data-qa]');
+  if (elem) runQuickAction(+elem.dataset.qa);
+});
+
+/* ----- 🎲 Tiro rapido accanto alla casella di testo (Fase 5): d20, dadi liberi e attacchi/danni dell'eroe ----- */
+const diceBtn = $('#qdice'),
+  dicePop = $('#qdp');
+function diceHtml() {
+  const pg = Core.currentPg(),
+    mine = pg && (!Core.game.remote || Core.game.you === Core.game.cur) && pg.car,
+    weapons = mine ? Engine.weaponList(pg) : [];
+  const rows = weapons
+    .map((attack, i) => {
+      const info = Engine.attackInfo(pg, attack),
+        name = escapeHtml(attack.nome || 'Arma');
+      return `<div class="qdw"><span>${name}</span><button type="button" data-qroll="at:${i}" aria-label="Attacco con ${name}: d20 ${info.bon >= 0 ? '+' : ''}${info.bon}">Attacco ${info.bon >= 0 ? '+' : ''}${info.bon}</button><button type="button" data-qroll="dm:${i}" aria-label="Danni con ${name}: ${escapeHtml(info.dmg)}">Danni ${escapeHtml(info.dmg)}</button></div>`;
+    })
+    .join('');
+  return `<div class="qdh"><b>Tiro rapido</b><small>Il risultato finisce in cronaca e il Narratore lo vede.</small></div>
+ <div class="qdd" role="group" aria-label="Dadi">${[20, 4, 6, 8, 10, 12, 100].map(sides => `<button type="button" data-d="${sides}"${sides === 20 ? ' class="pri"' : ''}>d${sides}</button>`).join('')}</div>${rows ? `<div class="qdl" role="group" aria-label="Attacchi e danni di ${escapeHtml(Core.pgName(Core.game.cur))}">${rows}</div>` : ''}`;
+}
+function openDice() {
+  if (!Core.game.started) return;
+  dicePop.innerHTML = diceHtml();
+  dicePop.hidden = false;
+  diceBtn.setAttribute('aria-expanded', 'true');
+  dicePop.querySelector('button')?.focus({ preventScroll: true });
+}
+function closeDice(restore) {
+  if (dicePop.hidden) return;
+  dicePop.hidden = true;
+  diceBtn.setAttribute('aria-expanded', 'false');
+  if (restore) diceBtn.focus({ preventScroll: true });
+}
+diceBtn.addEventListener('click', () => (dicePop.hidden ? openDice() : closeDice(false)));
+/* un tiro chiude il pannello: il clic arriva prima ai gestori di [data-d] e [data-qroll] sul documento */
+dicePop.addEventListener('click', event => {
+  if (event.target.closest('button')) setTimeout(() => closeDice(false), 0);
+});
+document.addEventListener(
+  'pointerdown',
+  event => {
+    if (!dicePop.hidden && !event.target.closest('#qdp, #qdice')) closeDice(false);
+  },
+  true
+);
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !dicePop.hidden) closeDice(true);
+});
+Events.on('state', () => {
+  if (document.body.dataset.v !== 'play') closeDice(false);
 });
 
 /* turni, iniziativa e attese del Master cambiano senza ridisegnare il registro */
 Events.on('state', () => renderQuickActions());
 
 /* ----- esportazione nel namespace ----- */
-Object.assign(UI, { renderQuickActions, quickActionList: suggestions, runQuickAction });
+Object.assign(UI, { renderQuickActions, quickActionList: suggestions, runQuickAction, openDice, closeDice });
 })(window.Cronache);

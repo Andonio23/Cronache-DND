@@ -34,7 +34,7 @@ dyn = set()
 sigs.extend([
   ('div', None, {'toast', 'out'}, {'ok', 'err', 'info', 'warn'}), ('button', None, {'tx'}, set()), ('div', None, {'tacts'}, set()), ('button', None, {'pri'}, set()),
   ('button', 'go', set(), {'stop', 'pri'}), ('div', None, {'m', 'nw', 'live'}, {'aside', 'dm'}),
-  ('div', 'cbn', set(), {'rx', 'flip'}), ('span', None, {'fl'}, {'d', 'h'}), ('div', 'edstat', {'edstat'}, {'bad', 'ok'}),
+  ('div', 'cbn', {'cbar'}, {'open', 'rx', 'flip'}), ('span', None, {'fl'}, {'d', 'h'}), ('div', 'edstat', {'edstat'}, {'bad', 'ok'}),
 ])
 ADD = [({'toast'}, None, {'out'}), (set(), 'body', None), ({'hp'}, None, {'hit'}), ({'hp'}, None, {'heal'}), ({'hpr'}, None, {'hit'}), ({'hpr'}, None, {'heal'}),
        ({'kp'}, None, {'hit'}), ({'kp'}, None, {'heal'}), ({'die'}, None, {'tumble', 'land', 'drop', 'crit', 'fumble'}), ({'rl'}, None, {'pl'}), ({'m'}, None, {'nw'}),

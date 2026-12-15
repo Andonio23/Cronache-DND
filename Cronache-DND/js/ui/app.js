@@ -1022,13 +1022,13 @@ $('#cbb').onclick = () => {
   $$('[data-t]').forEach(elem => elem.setAttribute('aria-selected', elem.dataset.t === 'a'));
   Drawer.open('sb', $('#cbb'));
 };
-document.addEventListener(
-  'toggle',
-  event => {
-    if (event.target.classList?.contains('cmb')) Engine.combatPanelOpen = event.target.open;
-  },
-  true
-);
+/* ▾ della barra dello scontro: mostra o nasconde ordine d'iniziativa, Reazione e Chiudi scontro */
+document.addEventListener('click', event => {
+  if (!event.target.closest?.('#cbn [data-cbx]')) return;
+  Engine.combatPanelOpen = !Engine.combatPanelOpen;
+  UI.renderCombatBanner();
+  $('#cbn [data-cbx]')?.focus({ preventScroll: true });
+});
 const growInput = () => {
   const inEl = $('#in');
   inEl.style.height = 'auto';
@@ -1562,10 +1562,9 @@ function applyVista() {
     entering = body.dataset.vista !== mode;
   if (entering) body.dataset.vista = mode;
   $$('[data-vmode]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.vmode === mode)));
-  /* scontro in Vista Storia: banner per raggiungere mappa e iniziativa, e scheda «Mappa» visibile */
+  /* scontro in Vista Storia: la scheda «Mappa» resta visibile (la barra dello scontro #cbn porta alla mappa) */
   const combat = mode === 'storia' && Core.game.started && Core.game.combat.active;
   body.classList.toggle('vsmap', !!combat);
-  $('#vsb').hidden = !combat;
   /* entrando in Vista Storia da una scheda che sparisce (Dadi, Quaderno, Master) si torna alla scheda dell'eroe */
   if (mode === 'storia' && entering) {
     const tab = $('.tabs [data-t][aria-selected="true"]');

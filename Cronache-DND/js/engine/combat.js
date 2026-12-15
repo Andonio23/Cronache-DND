@@ -675,7 +675,7 @@ function endCombat() {
     UI.renderQuickSheet();
   }
 }
-let combatPanelOpen = true;
+let combatPanelOpen = false;
 const addCard = card => {
   if (card.k === 'ini') return openInitiative(); /* l'iniziativa non è una carta: è la fase interattiva */
   if (Core.game.pend.length < 12) {
