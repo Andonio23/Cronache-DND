@@ -1437,6 +1437,11 @@ $('#kfile').onchange = async event => {
     toggleBtn = $('#vtg'),
     pauseBtn = $('#vpp'),
     skipBtn = $('#vsk');
+  /* 1 → «1.0x», 1.15 → «1.15x», 1.2 → «1.2x» */
+  const rateLabel = rate => {
+    const fixed = (+rate || 1).toFixed(2).replace(/0$/, '');
+    return fixed + 'x';
+  };
   const presetOptions = gender =>
     voice.PRESETS.filter(presetDef => presetDef.g === gender)
       .map(attack => `<option value="${attack.id}">${escapeHtml(attack.nome)}</option>`)
@@ -1481,6 +1486,16 @@ $('#kfile').onchange = async event => {
       if (+elem.value !== state.vol) elem.value = state.vol;
     });
     $$('[data-vo=volv]').forEach(elem => (elem.textContent = state.vol + '%'));
+    /* velocità del Narratore (Menu ≡ → Regia IA & Voce/Musica) */
+    const rateText = rateLabel(state.rate);
+    $$('[data-vo=rate]').forEach(elem => {
+      if (Math.abs(+elem.value - state.rate) > 0.001) elem.value = state.rate;
+      elem.setAttribute('aria-valuetext', rateText);
+    });
+    $$('#vrv').forEach(elem => (elem.textContent = rateText));
+    $$('[data-vrate]').forEach(elem =>
+      elem.setAttribute('aria-pressed', String(Math.abs(+elem.dataset.vrate - state.rate) < 0.001))
+    );
     $$('[data-vo=elkey]').forEach(elem => {
       if (document.activeElement !== elem && elem.value !== state.elKey) elem.value = state.elKey;
     });
@@ -1526,6 +1541,11 @@ $('#kfile').onchange = async event => {
       voice.speakText(elem3.textContent, elem);
       return;
     }
+    const rateBtn = event.target.closest('[data-vrate]');
+    if (rateBtn) {
+      voice.setRate(rateBtn.dataset.vrate);
+      return;
+    }
     if (event.target.closest('[data-vo=test]')) voice.speakText(voice.SAMPLE);
   });
   document.addEventListener('change', event => {
@@ -1540,6 +1560,7 @@ $('#kfile').onchange = async event => {
       dataset = target.dataset && target.dataset.vo;
     if (!dataset) return;
     if (dataset === 'vol') voice.setVol(target.value);
+    else if (dataset === 'rate') voice.setRate(target.value);
     else if (dataset === 'elkey') voice.setElKey(target.value);
     else if (dataset === 'elvoice') voice.setElVoice(target.value);
   });

@@ -21,7 +21,21 @@ const { clampInt, clampStr, store } = Core;
 const VoceBardo = (() => {
   const STORAGE_KEY = 'cr_voce';
   const { PRESETS, ENGINES, GEM_MODELS, EL_MODEL, EL_DEFAULT_VOICES, MERGE_MAX, MIN_LEN, SAMPLE, CHUNK_MIN, CHUNK_MAX, PREV_MAX } = Data.TTS;
-  const prefs = { on: true, preset: 'epico', engine: 'auto', vol: 90, elKey: '', elVoice: '' };
+  /* velocità del Narratore: da 0.7x a 1.6x a passi di 0.05 (vale per tutte le letture, Riascolta e Prova voce compresi) */
+  const RATE_MIN = 0.7,
+    RATE_MAX = 1.6,
+    RATE_PRESETS = [
+      [0.85, 'Lenta'],
+      [1, 'Normale'],
+      [1.2, 'Vivace'],
+      [1.4, 'Rapida']
+    ];
+  const cleanRate = value => {
+    const num = Number(value);
+    if (!Number.isFinite(num)) return 1;
+    return Math.round(Math.min(RATE_MAX, Math.max(RATE_MIN, num)) * 20) / 20;
+  };
+  const prefs = { on: true, preset: 'epico', engine: 'auto', vol: 90, elKey: '', elVoice: '', rate: 1 };
   try {
     const j = JSON.parse(store.get(STORAGE_KEY));
     if (j && typeof j === 'object') {
@@ -31,6 +45,7 @@ const VoceBardo = (() => {
       prefs.vol = clampInt(j.vol, 90, 0, 100);
       prefs.elKey = clampStr(j.elKey, 200).trim();
       prefs.elVoice = clampStr(j.elVoice, 60).trim();
+      if (j.rate !== undefined) prefs.rate = cleanRate(j.rate);
     }
   } catch (err) {}
   const save = () => store.set(STORAGE_KEY, JSON.stringify(prefs));
@@ -778,6 +793,7 @@ const VoceBardo = (() => {
       const context = voiceContext(),
         source = context.createBufferSource();
       source.buffer = buf;
+      source.playbackRate.value = prefs.rate;
       source.connect(voiceGain);
       srcNode = source;
       source.onended = () => {
@@ -814,7 +830,7 @@ const VoceBardo = (() => {
         utterance.lang = voiceObj.lang;
       } else utterance.lang = 'it-IT';
       const known = voiceObj && (presetInfo.g === 'm' ? MALE_RE.test(voiceObj.name) : FEMALE_RE.test(voiceObj.name));
-      utterance.rate = 0.95;
+      utterance.rate = prefs.rate;
       utterance.pitch = known ? 1 : presetInfo.g === 'm' ? 0.75 : 1.1;
       utterance.volume = prefs.vol / 100;
       used = 'Voce del browser' + (voiceObj ? ' · ' + voiceObj.name.replace(/^Microsoft\s+/, '') : '');
@@ -1111,6 +1127,17 @@ const VoceBardo = (() => {
     save();
     notify();
   }
+  function setRate(value) {
+    prefs.rate = cleanRate(value);
+    /* la frase già in riproduzione da un motore neurale accelera subito; quella del browser dalla prossima */
+    if (srcNode) {
+      try {
+        srcNode.playbackRate.value = prefs.rate;
+      } catch (err) {}
+    }
+    save();
+    notify();
+  }
   function setElKey(key) {
     prefs.elKey = clampStr(key, 200).trim();
     engineCooldown.eleven = 0;
@@ -1168,6 +1195,10 @@ const VoceBardo = (() => {
     setPreset,
     setEngine,
     setVol,
+    setRate,
+    RATE_MIN,
+    RATE_MAX,
+    RATE_PRESETS,
     setElKey,
     setElVoice,
     forgetKeys,
@@ -1178,6 +1209,7 @@ const VoceBardo = (() => {
         preset: prefs.preset,
         engine: prefs.engine,
         vol: prefs.vol,
+        rate: prefs.rate,
         elKey: prefs.elKey,
         elVoice: prefs.elVoice,
         paused,

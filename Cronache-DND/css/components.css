@@ -3560,6 +3560,69 @@ body[data-remote="display"] .hbx {
 .msec #mvb {
   justify-self: start;
 }
+/* ================= Fase 6 · velocità del Narratore (Menu ≡ → Regia IA & Voce/Musica) ================= */
+.vrate {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px 3px 10px 3px;
+  background: color-mix(in srgb, var(--panel2) 70%, transparent);
+}
+.vrh {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.vrh small {
+  font-family: var(--cin);
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+.vrv {
+  font: 600 calc(var(--fs) + 3px) var(--sans);
+  color: var(--gold2);
+  font-variant-numeric: tabular-nums;
+  min-width: 4.5ch;
+  text-align: right;
+}
+.vrate input[type="range"] {
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+}
+.vrp {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.vrp button {
+  display: grid;
+  place-items: center;
+  gap: 0;
+  min-height: 44px;
+  min-width: 0;
+  padding: 4px 2px;
+  line-height: 1.15;
+  font-size: calc(var(--fs) - 2px);
+  color: var(--mute);
+}
+.vrp button b {
+  font: 600 calc(var(--fs) - 1px) var(--sans);
+  color: var(--ink);
+}
+.vrp button[aria-pressed="true"] {
+  border-color: var(--acc);
+  background: color-mix(in srgb, var(--acc) 16%, var(--panel2));
+  color: var(--gold2);
+}
+.vrp button[aria-pressed="true"] b {
+  color: var(--acc);
+}
+.vrate .vrt {
+  min-height: 44px;
+}
 .msec .vseg {
   display: flex;
 }
