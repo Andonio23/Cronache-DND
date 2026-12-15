@@ -56,12 +56,13 @@ function renderNotebookSafe() {
 let lastHpView = null;
 function renderQuickSheet() {
   UI.updateCombatBadge();
+  UI.renderTopBar();
   UI.updateGroupUi();
   const character = Core.currentPg(),
     miniEl = $('#mini');
   if (!character || !miniEl) return;
   if (Core.game.remote && Core.game.you < 0) {
-    miniEl.innerHTML = '<small>Scegli il tuo personaggio dalla lobby (pulsante 🕯 in alto).</small>';
+    miniEl.innerHTML = '<small>Scegli il tuo personaggio dalla lobby (menu ≡ in alto, «Lobby &amp; Schermo Tavolo»).</small>';
     return;
   }
   const hpKey = Core.game.id + ':' + Core.game.cur,

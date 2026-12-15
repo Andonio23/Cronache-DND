@@ -1,9 +1,9 @@
 /* =====================================================================================
    CRONACHE — js/ui/tour.js
    Tour Guidato Interattivo in 3 passi: la Cronaca e le Azioni Rapide, la scheda dell'eroe che
-   tira con un tocco, il selettore Vista Storia / Tavolo Completo. Parte da solo una volta sola,
+   tira con un tocco, il selettore Vista Storia / Tavolo Completo (nel Menu ≡ sotto i 1024px). Parte da solo una volta sola,
    alla prima partita creata su questo dispositivo (Avventura Rapida o nuova campagna; chiave
-   localStorage «cronache_tour»), si chiude con «Salta» o Esc e si riapre dal pulsante «?».
+   localStorage «cronache_tour»), si chiude con «Salta» o Esc e si riapre da «Tour guidato» nel Menu ≡ (#tourb).
    Non è modale: l'anello evidenzia il punto spiegato, il resto della pagina resta utilizzabile.
    ===================================================================================== */
 (function (C) {
@@ -29,9 +29,9 @@ const STEPS = [
     text: 'Tocca un modificatore, un tiro salvezza, un’abilità o un attacco della scheda per tirare il dado con un solo tocco. Un 20 naturale si accende d’oro, un 1 di cremisi.'
   },
   {
-    target: () => '.top .vseg',
+    target: () => (visibleEl('.top .vseg') ? '.top .vseg' : '#cmenu'),
     title: 'Storia o Tavolo Completo',
-    text: 'In Vista Storia vedi solo ciò che serve per giocare. Passa a Tavolo Completo per mappa, dadi, quaderno e strumenti del Master. Il pulsante «?» riapre questa guida.'
+    text: 'In Vista Storia vedi solo ciò che serve per giocare. Passa a Tavolo Completo per mappa, dadi, quaderno e strumenti del Master. Nel menu ≡ trovi la vista, la musica, la voce, le impostazioni e «Tour guidato» per riaprire questa guida.'
   }
 ];
 let step = -1;
@@ -95,7 +95,7 @@ function endTour() {
   step = -1;
   $('#tour').hidden = true;
   store.set(TOUR_KEY, '1');
-  const back = $('#tourb');
+  const back = $('#cmenu'); /* «?» è nel Menu ≡, che si chiude quando parte il tour */
   if (back && back.getClientRects().length) back.focus({ preventScroll: true });
 }
 const tourSeen = () => store.get(TOUR_KEY) === '1';

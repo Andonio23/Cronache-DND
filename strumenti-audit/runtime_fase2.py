@@ -216,6 +216,8 @@ async def human_run(pw, campaign_file, run):
     await page.click('#gpinset')
     pin = await ev(page, f'{MASTER}.pin')
     run.check('PIN impostato e salvato come impronta (non in chiaro)', pin and pin != '2468', pin)
+    await page.click('#cmenu')
+    await page.wait_for_timeout(350)
     await page.click('#mvb')
     await page.wait_for_timeout(300)
     run.check('Vista Giocatori: body data-mv="players"', await ev(page, 'document.body.dataset.mv') == 'players')
@@ -232,6 +234,8 @@ async def human_run(pw, campaign_file, run):
     run.check('Vista Giocatori: trama del Master nascosta nel Quaderno', not await ev(page, "(d => !!d && getComputedStyle(d).display !== 'none')(document.querySelector('#qpan details.solo-master'))"))
     await shot(page, 'f2-04-vista-giocatori')
     # ritorno con PIN
+    await page.click('#cmenu')
+    await page.wait_for_timeout(350)
     await page.click('#mvb')
     await page.wait_for_timeout(200)
     run.check('ritorno alla Vista Master: chiede il PIN', await ev(page, "document.querySelector('#mpind').open"))
@@ -321,6 +325,8 @@ async def director_run(pw, campaign_file, run):
     log = await ev(page, "document.querySelector('#log').innerText")
     run.check('«Leggi ai giocatori» pubblica solo la parte da leggere', 'fruscio tra i cespugli' in log and 'Carne fresca' not in log and 'Furtività del goblin' not in log, log[-300:])
     # ritorno al Narratore IA dalle Impostazioni
+    await page.click('#cmenu')
+    await page.wait_for_timeout(350)
     await page.click('#setb')
     await page.wait_for_timeout(300)
     await page.select_option('#setregia', 'ai_full')

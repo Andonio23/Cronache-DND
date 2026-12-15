@@ -108,10 +108,14 @@ main {
   min-height: 0;
 }
 .top {
+  /* Fase 5: intestazione unica su una riga (≤ 56px): ≡ · eroe attivo con PF e CA · stanza e vista */
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 12px;
-  padding: calc(10px * var(--d)) 20px;
+  gap: 10px;
+  height: var(--top-h);
+  flex: none;
+  padding: 0 16px 0 10px;
   border-bottom: 1px solid var(--line);
 }
 .top h2 {
@@ -127,7 +131,6 @@ main {
   color: var(--mute);
   font-size: calc(var(--fs) - 1px);
 }
-#sbt,
 #sbx {
   display: none;
 }
@@ -494,13 +497,9 @@ label.ck > span {
       container: chat / inline-size;
     }
 }
-/* chat media (Fase 4): per far stare il selettore della vista su una riga, musica, voce, Mappa e Vista Master
-   mostrano solo l'icona (restano title e aria-label) e il selettore usa le etichette brevi */
-@container chat (max-width: 1240px) {
-    .top {
-      gap: 8px;
-    }
-    .top :is(.bw, .vw, #mapb, #mvb) .bl,
+/* chat media: il selettore della vista usa le etichette brevi e la Mappa mostra solo l'icona (restano title e aria-label) */
+@container chat (max-width: 920px) {
+    .top #mapb .bl,
     .top .vseg button .vlong {
       display: none;
     }
@@ -508,13 +507,22 @@ label.ck > span {
       display: inline;
     }
 }
-/* chat stretta: la barra superiore va a capo invece di traboccare */
-@container chat (max-width: 920px) {
+/* chat stretta (barra laterale allargata): la vista resta con le sole icone, l'intestazione non va mai a capo */
+@container chat (max-width: 600px) {
     .top {
-      flex-wrap: wrap;
+      gap: 6px;
+      padding: 0 8px 0 4px;
     }
-    .top h2 {
-      flex: 1 1 120px;
+    .top .vseg button .vshort {
+      display: none;
+    }
+    .top .vseg button {
+      padding-inline: 10px;
+    }
+}
+@container chat (max-width: 400px) {
+    .top .hbx > span > span {
+      display: none;
     }
 }
 @media (max-width: 860px) {
@@ -530,7 +538,6 @@ label.ck > span {
     #play {
       grid-template-columns: 1fr;
     }
-    #sbt,
     #sbx {
       display: block;
     }
@@ -540,10 +547,6 @@ label.ck > span {
     }
     #st {
       display: none;
-    }
-    .top {
-      padding: 8px 12px;
-      gap: 8px;
     }
     aside {
       position: fixed;
@@ -573,22 +576,6 @@ label.ck > span {
     }
     #cbn small {
       font-size: calc(var(--fs) - 2px);
-    }
-    .top {
-      flex-wrap: wrap;
-    }
-    .top h2 {
-      flex: 1 1 calc(100% - 64px);
-    }
-    .top #cmenu {
-      flex: 0 0 auto;
-    }
-    .top button:not(#cmenu) {
-      flex: 1 1 0;
-      white-space: nowrap;
-      padding: 7px 6px;
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
 }
 .top h2,
@@ -639,33 +626,8 @@ aside {
   background: var(--bg);
 }
 @media (max-width: 560px) {
-    .top .bw button#bpl {
-      flex: 0 0 auto;
-    }
-    .top .bw button#bardo {
-      flex: 0 0 auto;
-    }
     .top h2 {
       font-size: 16px !important;
-    }
-}
-@media (max-width: 420px) {
-    .bw .bl {
-      display: none;
-    }
-}
-@media (max-width: 560px) {
-    .top .vw button {
-      flex: 0 0 auto;
-    }
-    .vw:not(.act) #vpp,
-    .vw:not(.act) #vsk {
-      display: none;
-    }
-}
-@media (max-width: 420px) {
-    .vw .bl {
-      display: none;
     }
 }
 /* ================= Fase 4 · Vista Storia (body[data-vista="storia"], js/ui/app.js) ================= */
@@ -723,5 +685,23 @@ body[data-vista="storia"] #log {
     body.kbd aside,
     body.kbd #scrim {
       bottom: 0;
+    }
+}
+/* ================= Fase 5 · intestazione a una riga e Menu ≡ ================= */
+/* sotto i 1024px i comandi doppi lasciano l'intestazione: Mappa e Scheda sono nella barra a schede o nella
+   barra laterale, vista, musica, voce, regole, impostazioni e lobby nel Menu ≡ */
+@media (max-width: 1023px) {
+    .top .vseg,
+    .top #mapb {
+      display: none !important;
+    }
+    .top {
+      gap: 8px;
+      padding: 0 10px 0 6px;
+    }
+}
+@media (min-width: 1024px) {
+    .mmenu .mvseg {
+      display: none !important;
     }
 }

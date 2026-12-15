@@ -322,6 +322,7 @@ const Drawer = (() => {
       campsEl = $('#camps');
     if (campsEl) campsEl.inert = openDrawer !== 'cl';
     if (elem) elem.inert = mobile.matches && openDrawer !== 'sb';
+    $('#cmenu')?.setAttribute('aria-expanded', String(openDrawer === 'cl'));
   }
   function open(kind, from) {
     if (openDrawer && openDrawer !== kind) close(false);
@@ -1081,12 +1082,33 @@ $('#qpan').addEventListener('focusout', () =>
     if (UI.notebookDirty && !$('#qpan').contains(document.activeElement)) UI.renderNotebook();
   }, 0)
 );
-$('#sbt').onclick = () => Drawer.toggle('sb', $('#sbt'));
+/* i badge PF/CA dell'intestazione aprono la scheda dell'eroe: nel cassetto sotto gli 860 px, nella barra laterale sopra */
+$('#sbt').onclick = () => {
+  const sheetTab = $('.tabs [data-t="a"]'),
+    onSheet = sheetTab?.getAttribute('aria-selected') === 'true';
+  if (Drawer.current === 'sb' && onSheet) {
+    Drawer.close();
+    return;
+  }
+  if (!onSheet) sheetTab?.click();
+  if (matchMedia('(max-width: 860px)').matches) Drawer.open('sb', $('#sbt'));
+};
 $('#sbx').onclick = $('#cclose').onclick = $('#scrim').onclick = () => Drawer.close();
 $('#cmenu').onclick = () => {
+  if (Drawer.current === 'cl') {
+    Drawer.close();
+    return;
+  }
   renderCampaignList();
   Drawer.open('cl', $('#cmenu'));
 };
+/* Menu Strumenti (Fase 5): le voci che aprono altro chiudono il menu; Esporta e Backup usano i pulsanti delle Impostazioni */
+$('#camps').addEventListener('click', event => {
+  const elem = event.target.closest('[data-mx], [data-mclose]');
+  if (!elem || elem.disabled) return;
+  if (elem.dataset.mx) $('#' + elem.dataset.mx)?.click();
+  if (elem.matches('[data-mclose]') && Drawer.current === 'cl') Drawer.close(false);
+});
 Drawer.sync();
 $('#back').onclick = () => navigate('home');
 $('#cont').onclick = () => navigate('play');
@@ -1564,6 +1586,9 @@ document.addEventListener('click', event => {
   if (narrowScreen.matches) Drawer.open('sb', elem);
 });
 Events.on('state', applyVista);
+Events.on('state', () => {
+  if (document.body.dataset.v === 'play') UI.renderTopBar();
+});
 Events.on('lobby', applyVista);
 applyVista();
 

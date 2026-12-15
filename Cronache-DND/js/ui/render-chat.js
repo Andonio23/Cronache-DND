@@ -393,6 +393,21 @@ const entryHtml = entry =>
     : entry.r === 'pg'
       ? `<div class="m pg">${entry.n ? `<b class="who">${escapeHtml(entry.n)}</b>` : ''}${entry.qs ? '<small class="qtag">Domanda · il turno continua</small>' : ''}${miniMarkdown(entry.t)}</div>`
       : UI.systemHtml(entry.t);
+/* «✦ Opzioni» e «↻ Rigenera» (Fase 5): un solo gruppo #mctl, nell'angolo dell'ultimo messaggio del Narratore;
+   senza messaggi del Narratore resta nella barra (.aux). Prima di riscrivere la cronaca torna nella barra, così
+   gli id #opt e #rg esistono sempre */
+const msgControls = $('#mctl');
+function parkMessageControls() {
+  const bar = $('.aux');
+  if (msgControls && bar && msgControls.parentElement !== bar) bar.insertBefore(msgControls, bar.querySelector('.kb'));
+}
+function placeMessageControls() {
+  if (!msgControls) return;
+  const all = $('#log').querySelectorAll('.m.dm:not(.live):not(.typ) > .rlw'),
+    host = all[all.length - 1];
+  if (!host) return parkMessageControls();
+  if (msgControls.parentElement !== host) host.appendChild(msgControls);
+}
 function addEntry(entry) {
   Core.game.log.push(entry);
   if (document.body.dataset.v !== 'play') return;
@@ -400,13 +415,16 @@ function addEntry(entry) {
   $('.typ')?.remove();
   logEl.insertAdjacentHTML('beforeend', entryHtml(entry));
   logEl.lastElementChild?.classList.add('nw');
+  placeMessageControls();
   if (busy) logEl.insertAdjacentHTML('beforeend', TYPING_BUBBLE);
   logEl.scrollTop = logEl.scrollHeight;
   UI.renderQuickActions();
 }
 function drawLog() {
   const logEl = $('#log');
+  parkMessageControls();
   UI.keepDice(logEl, () => (logEl.innerHTML = Core.game.log.map(entryHtml).join('') + (busy ? TYPING_BUBBLE : '')));
+  placeMessageControls();
   logEl.scrollTop = logEl.scrollHeight;
   UI.renderQuickActions();
 }
@@ -947,7 +965,35 @@ function renderTurnChips() {
           .join('') +
         '<span class="seg" role="group" aria-label="Modalità di risposta"><button data-gm="now" aria-pressed="false">Risposta immediata</button><button data-gm="group" aria-pressed="false">Turno di gruppo</button></span>';
   updateGroupUi();
-  $('#ttl').textContent = Core.game.pl.map((_, i) => Core.pgName(i)).join(', ') || 'Campagna';
+  renderTopBar();
+}
+/* intestazione a una riga (Fase 5): nome del PG attivo e badge live di PF e CA, che aprono la scheda */
+function renderTopBar() {
+  const game = Core.game,
+    title = $('#ttl'),
+    pg = game.started ? Core.currentPg() : null;
+  if (!title) return;
+  title.textContent = pg ? Core.pgName(game.cur) : 'Campagna';
+  title.title = game.pl.map((_, i) => Core.pgName(i)).join(', ');
+  const hp = $('#hpf'),
+    ac = $('#hca'),
+    box = $('#hbpf'),
+    button = $('#sbt');
+  if (!hp || !ac || !box || !button) return;
+  if (!pg || !pg.car || !(game.remote ? game.you === game.cur : true)) {
+    hp.textContent = ac.textContent = '–';
+    box.className = 'hbpf';
+    button.setAttribute('aria-label', "Apri la scheda dell'eroe");
+    return;
+  }
+  const armor = Engine.armorClass(pg),
+    name = Core.pgName(game.cur);
+  hp.textContent = `${pg.pf}/${pg.pfmax}${pg.pft ? ' +' + pg.pft : ''}`;
+  ac.textContent = String(armor);
+  box.className = 'hbpf' + (pg.pf === 0 ? ' dn' : pg.pfmax > 0 && pg.pf <= pg.pfmax / 4 ? ' low' : '');
+  const label = `Scheda di ${name}: PF ${pg.pf} su ${pg.pfmax}, CA ${armor}`;
+  button.setAttribute('aria-label', label);
+  button.title = label;
 }
 function renderFreeRollOptions() {
   const character = Core.currentPg();
@@ -1048,6 +1094,7 @@ Object.assign(UI, {
   entryHtml,
   addEntry,
   drawLog,
+  placeMessageControls,
   setBusy,
   reply,
   queuedActions,
@@ -1064,6 +1111,7 @@ Object.assign(UI, {
   combatHtml,
   updateCombatBadge,
   renderTurnChips,
+  renderTopBar,
   renderFreeRollOptions,
   freeRoll
 });

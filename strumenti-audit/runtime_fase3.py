@@ -233,7 +233,7 @@ async def lobby_checks(run, browser, bridge):
     tv_ctx = await new_context(browser, run, bridge, 'tavolo')
     host = await new_page(host_ctx, run)
     run.check('Lobby raggiungibile dalla schermata iniziale e in partita',
-              await host.evaluate("!!document.querySelector('#home #lobbyb') && !!document.querySelector('.top #lobbyt')"))
+              await host.evaluate("!!document.querySelector('#home #lobbyb') && !!document.querySelector('#camps #lobbyt')"))
     await click(host, '#lobbyb')
     run.check('senza campagna aperta non si può ospitare', await host.evaluate("document.querySelector('#lobbyd').open && document.querySelector('#lbhostb').disabled"))
     await click(host, '#lbx')
@@ -526,7 +526,7 @@ async def sync_checks(run, browser, bridge):
               await play.evaluate("!Cronache.UI.isMasterView() && !document.querySelector('#mpind').open"))
     await click(play, '[data-t="m"]')
     hidden = ['#mvb', '[data-t="g"]', '[data-t="q"]', '#gpan', '[data-mtool="disegna"]', '[data-mtool="pedina"]', '[data-mtool="nebbia"]',
-              '.madd', '#mpgs', '.mopt', '#mtoks input', '#mtoks select', '#mtoks [data-mtdel]', '#opt', '#rg', '#who', '#cmenu']
+              '.madd', '#mpgs', '.mopt', '#mtoks input', '#mtoks select', '#mtoks [data-mtdel]', '#opt', '#rg', '#who', '#clist', '#cnew']
     shown = [sel for sel in hidden if await play.evaluate(f"[...document.querySelectorAll({json.dumps(sel)})].some(e => e.getClientRects().length)")]
     run.check('Giocatore: nascosti Schermo del Master, Gobbo, Suggeritore, editor mappa e comandi di regia', not shown, shown)
     await click(play, '[data-t="a"]')

@@ -66,9 +66,19 @@ const displayHtml = lobby => `<p class="lbcode">${lobby.roomCode}</p>
 function render() {
   const lobby = Core.lobby;
   document.body.dataset.net = lobby.role;
-  const label = $('#lobbyt .bl');
-  /* nell'intestazione solo l'icona; con una stanza attiva, anche il suo codice */
-  if (label) label.textContent = lobby.role === 'solo' ? '' : ' ' + lobby.roomCode.replace('CRONACHE-', '');
+  const label = $('#lobbyt .bl'),
+    room = $('#room'),
+    code = lobby.role === 'solo' ? '' : lobby.roomCode.replace('CRONACHE-', '');
+  /* la voce del menu mostra il codice della stanza; nell'intestazione l'indicatore compare solo da connessi */
+  if (label) label.textContent = code ? ' · ' + code : '';
+  if (room) {
+    room.hidden = !code;
+    room.querySelector('.bl').textContent = code;
+    const roleName = lobby.role === 'host' ? 'Master' : lobby.role === 'client' ? 'Giocatore' : 'Schermo Tavolo';
+    room.setAttribute('aria-label', code ? `Stanza ${code} (${roleName}): apri la lobby` : 'Stanza multigiocatore');
+    room.title = room.getAttribute('aria-label');
+    room.classList.toggle('on', ['aperta', 'connesso'].includes(lobby.status));
+  }
   if (!dialog.open) return;
   const solo = lobby.role === 'solo';
   $('#lbjoin').hidden = !solo;
@@ -122,6 +132,7 @@ function copyLink(kind) {
 
 $('#lobbyb').addEventListener('click', () => openLobby());
 $('#lobbyt').addEventListener('click', () => openLobby());
+$('#room').addEventListener('click', () => openLobby());
 $('#lbx').addEventListener('click', closeLobby);
 $('#lbhostb').addEventListener('click', async () => {
   try {

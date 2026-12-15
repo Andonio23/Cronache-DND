@@ -332,8 +332,9 @@ async def mobile(pw, campaign_file):
     await page.wait_for_timeout(400)
     st = await page.evaluate(f"({{ sb: document.body.classList.contains('sb'), badge: !document.querySelector('#mapbd').hidden, tema: {MAP}.tema }})")
     run.check('mobile: chiusa a mano → badge, nessuna riapertura', not st['sb'] and st['badge'] and st['tema'] == 'dungeon', str(st))
-    await page.click('#mapb'); await page.wait_for_timeout(400)
-    run.check('mobile: pulsante Mappa apre il cassetto', await page.evaluate("document.body.classList.contains('sb') && document.querySelector('#mapbd').hidden"))
+    await page.click('#sbt'); await page.wait_for_timeout(400)
+    await page.click('.tabs [data-t="m"]'); await page.wait_for_timeout(400)
+    run.check('mobile: i badge PF/CA aprono il cassetto e la scheda Mappa toglie il badge', await page.evaluate("document.body.classList.contains('sb') && document.querySelector('#mapbd').hidden"))
     await shot(page, '09-mobile-dungeon')
     await browser.close()
     return run

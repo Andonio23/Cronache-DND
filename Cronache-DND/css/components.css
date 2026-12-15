@@ -2720,7 +2720,7 @@ body[data-rg]:not([data-rg="ai_full"]) .solo-ia {
 }
 
 /* ----- dispositivi remoti: niente strumenti del Master né comandi di regia ----- */
-body[data-remote] :is(#mvb, #cmenu, #cbb, #opt, #rg, #flush, #qs, #who, #mempty .mnf, #mnew, #gpan, #qpan),
+body[data-remote] :is(#mvb, #cnew, #back, #clist, .mmenu .mlab, #cbb, #opt, #rg, #mctl, #flush, #qs, #who, #mempty .mnf, #mnew, #gpan, #qpan),
 body[data-remote] .tabs :is([data-t='g'], [data-t='q']),
 body[data-remote] [data-mtool='disegna'],
 body[data-remote] [data-mtool='pedina'],
@@ -2744,7 +2744,7 @@ body[data-remote] #mempty::after {
 }
 
 /* ----- Schermo Tavolo: mappa in grande, iniziativa e cronaca di lato, nessun comando ----- */
-body[data-remote='display'] .top > :not(#ttl, #st, #lobbyt),
+body[data-remote='display'] .top > :not(#ttl, #st, #room),
 body[data-remote='display'] :is(#req, #err, .bar, #asplit, .tabs, #sbt, #scrim),
 body[data-remote='display'] aside .pan:not(#mpan),
 body[data-remote='display'] #mpan :is(.mtb, #mtoks, h3, .mleg, #mstat),
@@ -3149,23 +3149,20 @@ body[data-remote='display'] :is(#log, .trk, .party) {
 .top .vseg .vshort {
   display: none;
 }
-.top .vseg button {
+.vseg button {
   display: inline-flex;
   gap: 6px;
   align-items: center;
-  min-height: 34px;
+  min-height: 36px;
 }
-/* in Vista Storia la barra superiore lascia spazio al titolo: musica e voce solo con l'icona */
-body[data-vista="storia"] .top :is(.bw, .vw) .bl {
-  display: none;
-}
-#tourb {
-  flex: none;
-  width: 34px;
-  height: 34px;
-  padding: 0;
+#tourb .tq {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--acc);
   border-radius: 50%;
-  font: 700 16px var(--cin);
+  font: 700 13px var(--cin);
   color: var(--acc);
 }
 .vsb {
@@ -3479,17 +3476,6 @@ body[data-vista="storia"] .top :is(.bw, .vw) .bl {
     color: #fbe3de;
     box-shadow: 0 0 10px #8c342b;
   }
-  /* barra superiore compatta: icone con aria-label, selettore della vista con le etichette brevi */
-  .top :is(.bw, .vw, #mapb, #mvb, #lobbyt, #setb) .bl,
-  .top .vseg button .vlong {
-    display: none;
-  }
-  .top .vseg button .vshort {
-    display: inline;
-  }
-  .top .vseg {
-    flex: 1 1 auto;
-  }
   /* target touch minimi 44×44px (i cerchietti degli slot incantesimo restano piccoli: sono una griglia di stato) */
   #play button:not(.dot),
   #play select,
@@ -3523,5 +3509,240 @@ body[data-vista="storia"] .top :is(.bw, .vw) .bl {
   }
   .vsb {
     margin: 8px 12px 0;
+  }
+}
+/* ================= Fase 5 · intestazione a una riga: ≡, eroe attivo con PF e CA, stanza, vista ================= */
+.top #cmenu {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  font: 400 26px/1 var(--sans);
+  color: var(--gold2);
+}
+.top #cmenu:hover:not(:disabled),
+.top #cmenu[aria-expanded="true"] {
+  border-color: #5a4723;
+  background: #1d1910;
+}
+.top h2 {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.top #st {
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.top > button {
+  flex: none;
+}
+.hbx {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: auto;
+  min-height: 36px;
+  padding: 3px 5px;
+  border: 1px solid #3a3322;
+  border-radius: 99px;
+  background: linear-gradient(180deg, #1a1712, #100e0b);
+  font: 600 calc(var(--fs) - 1px) var(--sans);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.hbx > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: #0c0f12;
+  box-shadow: inset 0 0 0 1px #d9a4411f;
+}
+.hbx > span > span {
+  font-size: 0.86em;
+}
+.hbx b {
+  font-weight: 600;
+  color: var(--ink);
+}
+.hbx .hbpf.low b {
+  color: #f0b3a8;
+}
+.hbx .hbpf.dn {
+  background: #2a1310;
+  box-shadow: inset 0 0 0 1px var(--crim);
+}
+.hbx:hover:not(:disabled) {
+  border-color: var(--acc);
+}
+body[data-remote="display"] .hbx {
+  display: none;
+}
+/* lo stato dello scontro vive nella cronaca: il badge resta solo come testo per i lettori di schermo */
+.top #cbb {
+  display: none !important;
+}
+.room {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 12px;
+  border-color: #5a4723;
+  border-radius: 99px;
+  color: var(--gold2);
+  font: 600 calc(var(--fs) - 1px) var(--sans);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.room::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mute);
+}
+.room.on::after {
+  background: var(--ok);
+  box-shadow: 0 0 8px var(--ok);
+}
+@media (max-width: 560px) {
+  .room .bl {
+    display: none;
+  }
+  .room {
+    padding: 4px 10px;
+  }
+  .hbx > span {
+    padding: 2px 6px;
+  }
+}
+/* ================= Fase 5 · Menu ≡ (cassetto #camps): voci per sezione ================= */
+#camps.mmenu {
+  width: min(360px, 92vw);
+  gap: 10px;
+  padding: 10px 12px 18px;
+}
+.mmenu .ch {
+  font: 600 20px var(--cin);
+  letter-spacing: 0.06em;
+  color: var(--gold2);
+  padding: 2px 0 6px;
+  border-bottom: 1px solid transparent;
+  border-image: linear-gradient(90deg, #d9a44166, transparent) 1;
+}
+.mmenu .ch button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.msec {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #2d2a22;
+  border-radius: 12px 4px 12px 4px;
+  background: linear-gradient(180deg, #171b20, #11151a);
+}
+.msec h4 {
+  margin: 0;
+  font: 600 calc(var(--fs) - 2px) var(--cin);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--acc);
+}
+.msec > button,
+.msec .row > button {
+  min-height: 44px;
+  text-align: left;
+}
+.msec .row > button {
+  flex: 1 1 140px;
+}
+.msec .mlab {
+  margin-top: 2px;
+}
+.mlist2 {
+  display: grid;
+  gap: 6px;
+  max-height: 34vh;
+  overflow: auto;
+}
+.msec .bw,
+.msec .vw {
+  display: flex;
+}
+.msec .bw #bardo,
+.msec .vw #vtg {
+  flex: 1;
+  min-height: 44px;
+}
+.msec .bw #bpl,
+.msec .vw #vpp,
+.msec .vw #vsk {
+  min-width: 44px;
+  min-height: 44px;
+}
+.msec #mvb {
+  justify-self: start;
+}
+.msec .vseg {
+  display: flex;
+}
+.msec .vseg button {
+  flex: 1;
+  justify-content: center;
+  min-height: 44px;
+}
+.msec .vseg .vshort {
+  display: none;
+}
+#lobbyt .bl {
+  color: var(--gold2);
+}
+/* ================= Fase 5 · comandi del Narratore nell'ultimo messaggio ================= */
+.rlw {
+  align-items: center;
+  gap: 8px;
+}
+.mctl {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.rlw .mctl {
+  margin-left: auto;
+}
+.mctl .lnk {
+  padding: calc(3px * var(--d)) 11px;
+  border: 1px solid #3a3322;
+  border-radius: 99px;
+  background: transparent;
+  color: var(--mute);
+  font: 500 calc(var(--fs) - 2px) var(--sans);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.mctl .lnk:hover:not(:disabled),
+.mctl .lnk:focus-visible {
+  color: var(--acc);
+  border-color: var(--acc);
+}
+.mctl .lnk:disabled {
+  opacity: 0.45;
+}
+/* la riga sotto la casella di testo sparisce quando non ha nulla da mostrare */
+.aux:not(:has(> :not([hidden]):not(.kb))) {
+  min-height: 0;
+}
+@media (max-width: 560px) {
+  .aux:not(:has(> :not([hidden]):not(.kb))) {
+    display: none;
   }
 }

@@ -372,6 +372,8 @@ async def local_run(pw, campaign_file, run):
                   'previous_text' not in run.el[0] and all(run.el[i].get('previous_text') == texts[i - 1][-600:] for i in range(1, len(texts))),
                   [list(b.keys()) for b in run.el])
     # impostazioni: endpoint modificabile ed elenco modelli
+    await page.click('#cmenu')
+    await page.wait_for_timeout(350)
     await page.click('#setb')
     await page.wait_for_timeout(300)
     idx = await page.evaluate("Cronache.Core.providers.findIndex(p => p.custom)")
