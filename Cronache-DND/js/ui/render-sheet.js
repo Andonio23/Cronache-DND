@@ -54,6 +54,23 @@ function renderNotebookSafe() {
   renderNotebook();
 }
 let lastHpView = null;
+/* ritratto della scheda: l'avatar dell'archetipo (Avventura Rapida o stessa classe), altrimenti le iniziali in cornice */
+function portraitHtml(character) {
+  const list = Data.ARCHETYPES || [],
+    arch =
+      list.find(item => item.id === Core.game.cfg.rapida && item.pg.nome === character.nome) ||
+      list.find(item => item.pg.classe === character.classe);
+  if (arch) return `<span class="hpt" aria-hidden="true">${arch.avatar}</span>`;
+  const initials = escapeHtml(
+    String(character.nome || '?')
+      .split(/\s+/)
+      .map(word => word[0] || '')
+      .join('')
+      .slice(0, 2)
+      .toUpperCase()
+  );
+  return `<span class="hpt" aria-hidden="true"><svg class="arav" viewBox="0 0 64 64" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="32" cy="32" r="29" opacity=".55"/><circle cx="32" cy="32" r="25.5" opacity=".9"/></g><text x="32" y="39" text-anchor="middle" fill="currentColor" font-size="19" font-family="Cinzel, Georgia, serif">${initials}</text></svg></span>`;
+}
 function renderQuickSheet() {
   UI.updateCombatBadge();
   UI.renderTopBar();
@@ -83,11 +100,15 @@ function renderQuickSheet() {
     )
     .join('');
   const typed = UI.diceMemo(miniEl);
-  miniEl.innerHTML = `<div class="mh"><div><span class="mn">${escapeHtml(Core.pgName(Core.game.cur))}</span><small>${escapeHtml(pgSubtitle(character))}${character.isp ? ' · ispirazione' : ''}</small></div><div class="mhb"><button type="button" data-cmpopen title="Compendio rapido: incantesimi, condizioni e azioni">📖 Compendio</button><button data-mini="ed">Scheda completa</button></div></div>${AI.missingFields(character).length ? `<button class="lnk" data-mini="ed">⚠ Scheda incompleta: ${AI.missingFields(character).length} voci da completare</button>` : ''}
- <div class="kp"><div><small>CA</small><b>${Engine.armorClass(character)}</b></div><div><small>Iniz.</small><button type="button" class="qr" data-qroll="ini" aria-label="Tira l'iniziativa: d20 ${signed(initiativeTotal(character))}"><b>${signed(initiativeTotal(character))}</b></button></div><div><small>Vel.</small><b>${escapeHtml(character.velocita || '—')}</b></div><div><small>Comp.</small><b>${signed(profBonus(character))}</b></div></div>
- <div class="row hpr"><label><small>PF</small><input type="number" min="0" max="${character.pfmax}" data-hp="pf" value="${character.pf}"></label><label><small>PF max</small><input value="${character.pfmax}" disabled></label><label><small>Temporanei</small><input type="number" min="0" max="999" data-hp="pft" value="${character.pft}"></label></div>
+  const ratio = character.pfmax ? clampNum((character.pf / character.pfmax) * 100, 0, 0, 100) : 0,
+    hpState = character.pf === 0 ? ' dn' : ratio <= 25 ? ' low' : '',
+    weapons = Engine.weaponList(character);
+  /* Fase 5: tre card tattili. 1. Identità & Vita · 2. Parametri & Caratteristiche (abilità dentro il box della
+     caratteristica) · 3. Azioni, Armi & Incantesimi; poi l'inventario. Ogni tiro resta un [data-qroll]. */
+  miniEl.innerHTML = `<section class="hc hcid" aria-label="Identità e punti ferita"><div class="mh">${portraitHtml(character)}<div class="mhn"><span class="mn">${escapeHtml(Core.pgName(Core.game.cur))}</span><small>${escapeHtml(pgSubtitle(character))}${character.isp ? ' · ispirazione' : ''}</small></div><div class="mhb"><button type="button" data-cmpopen title="Compendio rapido: incantesimi, condizioni e azioni">📖 Compendio</button><button data-mini="ed">Scheda completa</button></div></div>${AI.missingFields(character).length ? `<button class="lnk" data-mini="ed">⚠ Scheda incompleta: ${AI.missingFields(character).length} voci da completare</button>` : ''}
+ <div class="hpv${hpState}"><div class="hpn"><small>Punti ferita</small><b>${character.pf}</b><span>/ ${character.pfmax}</span>${character.pft ? `<em>+${character.pft} temporanei</em>` : ''}</div><div class="hp" role="meter" aria-label="Punti ferita" aria-valuemin="0" aria-valuemax="${character.pfmax}" aria-valuenow="${character.pf}"><i id="hpb" style="width:${ratio}%"></i></div></div>
  <div class="hq" role="group" aria-label="Punti ferita rapidi"><button class="dmg" data-hpd="-5">−5</button><button class="dmg" data-hpd="-1">−1</button><button class="heal" data-hpd="1">+1</button><button class="heal" data-hpd="5">+5</button></div>
- <div class="hp"><i id="hpb" style="width:${clampNum((character.pf / character.pfmax) * 100, 0, 0, 100)}%"></i></div>
+ <div class="row hpr"><label><small>PF attuali</small><input type="number" min="0" max="${character.pfmax}" data-hp="pf" value="${character.pf}"></label><label><small>Temporanei</small><input type="number" min="0" max="999" data-hp="pft" value="${character.pft}"></label></div>
  ${UI.restHtml(character)}
  ${character.pf === 0 ? `<small style="color:var(--bad)">A 0 PF · contro la morte: ${character.mS} successi, ${character.mF} fallimenti</small>` : ''}
  ${
@@ -97,18 +118,22 @@ function renderQuickSheet() {
          .map(condition => `<span>${escapeHtml(condition)}</span>`)
          .join('')}</div>`
      : ''
- }
- <small class="qrh">🎲 Tocca un modificatore, un tiro salvezza, un'abilità o un attacco per tirare il dado.</small>
- <div class="g6">${ABILITIES.map(ability => `<div class="gb"><small>${ability}</small><b>${character.car[ability]}</b><button type="button" class="qr" data-qroll="ab:${ability}" aria-label="Prova di ${ABILITY_NAMES[ability]}: d20 ${signed(Engine.abilityCheckTotal(character, ability))}"><i>${signed(abilityMod(character.car[ability]))}</i></button><button type="button" class="qr qts" data-qroll="ts:${ability}" aria-label="Tiro salvezza su ${ABILITY_NAMES[ability]}: d20 ${signed(saveTotal(character, ability))}">TS ${signed(saveTotal(character, ability))}${character.ts[ability] ? ' ●' : ''}</button></div>`).join('')}</div>
- <h3>Attacchi</h3><div class="mlist">${Engine.weaponList(character)
+ }</section>
+ <section class="hc hcpar" aria-labelledby="hch2"><h3 id="hch2" class="hch">Parametri &amp; Caratteristiche</h3>
+ <div class="kp"><div><small>CA</small><b>${Engine.armorClass(character)}</b></div><div><small>Iniz.</small><button type="button" class="qr" data-qroll="ini" aria-label="Tira l'iniziativa: d20 ${signed(initiativeTotal(character))}"><b>${signed(initiativeTotal(character))}</b></button></div><div><small>Vel.</small><b>${escapeHtml(character.velocita || '—')}</b></div><div><small>Comp.</small><b>${signed(profBonus(character))}</b></div></div>
+ <small class="qrh">🎲 Un tocco su modificatore, tiro salvezza o abilità tira il d20 e lo scrive in cronaca.</small>
+ <div class="g6">${ABILITIES.map(ability => `<div class="gb"><div class="gbh"><small>${ability}</small><b>${character.car[ability]}</b></div><button type="button" class="qr qab" data-qroll="ab:${ability}" aria-label="Prova di ${ABILITY_NAMES[ability]}: d20 ${signed(Engine.abilityCheckTotal(character, ability))}"><i>${signed(abilityMod(character.car[ability]))}</i></button><button type="button" class="qr qts" data-qroll="ts:${ability}" aria-label="Tiro salvezza su ${ABILITY_NAMES[ability]}: d20 ${signed(saveTotal(character, ability))}">TS ${signed(saveTotal(character, ability))}${character.ts[ability] ? ' ●' : ''}</button>${SKILLS.filter(skill => skill[2] === ability).map(skill => `<button type="button" class="qr qrow" data-qroll="sk:${skill[0]}" aria-label="Prova di ${skill[1]}: d20 ${signed(skillTotal(character, skill[0]))}"><span>${skill[1]}${character.ab[skill[0]] ? (character.ab[skill[0]] === 2 ? ' ●●' : ' ●') : ''}</span><b>${signed(skillTotal(character, skill[0]))}</b></button>`).join('')}</div>`).join('')}</div>
+ <div class="mlist"><div><span>Percezione passiva</span><b>${10 + skillTotal(character, 'percezione')}</b></div></div></section>
+ <section class="hc hcact" aria-labelledby="hch3"><h3 id="hch3" class="hch">Azioni, Armi &amp; Incantesimi</h3>
+ <div class="hwl">${weapons
    .map((attack, i) => {
-     const info = Engine.attackInfo(character, attack);
-     return `<div><span>${escapeHtml(attack.nome || 'Senza nome')}</span><span class="qra"><button type="button" class="qr" data-qroll="at:${i}" aria-label="Attacco con ${escapeHtml(attack.nome || 'arma')}: d20 ${signed(info.bon)}"><b>${signed(info.bon)}</b></button><button type="button" class="qr" data-qroll="dm:${i}" aria-label="Danni con ${escapeHtml(attack.nome || 'arma')}: ${escapeHtml(info.dmg)}"><b>${escapeHtml(info.dmg)}</b></button></span></div>`;
+     const info = Engine.attackInfo(character, attack),
+       name = escapeHtml(attack.nome || 'Senza nome');
+     return `<div class="hw"><span class="hwn">${name}</span><button type="button" class="qr hwa" data-qroll="at:${i}" aria-label="Attacco con ${escapeHtml(attack.nome || 'arma')}: d20 ${signed(info.bon)}"><small>Attacco</small><b>${signed(info.bon)}</b></button><button type="button" class="qr hwd" data-qroll="dm:${i}" aria-label="Danni con ${escapeHtml(attack.nome || 'arma')}: ${escapeHtml(info.dmg)}"><small>Danni</small><b>${escapeHtml(info.dmg)}</b></button></div>`;
    })
-   .join('')}</div>
- ${UI.inventoryHtml(character, 'mini')}
- ${text || Engine.spellAbility(character) ? `<h3>Incantesimi</h3>${UI.spellButtonsHtml(character)}<div class="mlist">${Engine.spellAbility(character) ? `<div><span>CD / attacco</span><b>${Engine.spellSaveDC(character)} / ${signed(Engine.spellAttackBonus(character))}</b></div>` : ''}${text}</div>${text ? '<small>Tocca un cerchio pieno per spendere uno slot, uno vuoto per ripristinarlo.</small>' : ''}` : ''}
- <h3>Abilità</h3><div class="mlist">${SKILLS.map(skill => `<button type="button" class="qr qrow" data-qroll="sk:${skill[0]}" aria-label="Prova di ${skill[1]}: d20 ${signed(skillTotal(character, skill[0]))}"><span>${skill[1]}${character.ab[skill[0]] ? (character.ab[skill[0]] === 2 ? ' ●●' : ' ●') : ''}</span><b>${signed(skillTotal(character, skill[0]))}</b></button>`).join('')}<div><span>Percezione passiva</span><b>${10 + skillTotal(character, 'percezione')}</b></div></div>`;
+   .join('') || '<small>Nessuna arma: aggiungila dalla scheda completa.</small>'}</div>
+ ${text || Engine.spellAbility(character) ? `<h3>Incantesimi</h3>${UI.spellButtonsHtml(character)}<div class="mlist">${Engine.spellAbility(character) ? `<div><span>CD / attacco</span><b>${Engine.spellSaveDC(character)} / ${signed(Engine.spellAttackBonus(character))}</b></div>` : ''}${text}</div>${text ? '<small>Tocca un cerchio pieno per spendere uno slot, uno vuoto per ripristinarlo.</small>' : ''}` : ''}</section>
+ <section class="hc hcinv">${UI.inventoryHtml(character, 'mini')}</section>`;
   typed();
   if (prev != null && prev !== hpValue) hpEffect(miniEl, hpValue - prev);
 }

@@ -96,9 +96,10 @@ prima di passare al checkpoint successivo.
 - **Vista Storia / Tavolo Completo** (`js/ui/app.js`, `body[data-vista]`, chiave `localStorage` `cronache_vista`):
   senza scelta, Storia per i Giocatori remoti e le campagne rapide, Completa per gli altri (lo Schermo Tavolo è sempre
   Completa). In Storia si nasconde con il CSS (`css/layout.css`), non si toglie dal DOM: i test cliccano anche elementi
-  nascosti. Uno scontro mostra `#vsb` («Apri Mappa & Iniziativa») e la scheda Mappa (`body.vsmap`).
+  nascosti. Uno scontro mostra la scheda Mappa (`body.vsmap`); la mappa si apre da «🗺️ Mappa» della barra `#cbn` (§9).
 - **Azioni Rapide** (`js/ui/quick-actions.js`, `#qa` nella `.bar`): opzioni dell'IA (`UI.parseOptions`), azioni
-  dell'archetipo, turno di combattimento, parole della scena, riserva; solo quando si può agire. L'invio passa sempre
+  dell'archetipo, turno di combattimento (senza «Fine turno», che sta in `#cbn`), parole della scena, riserva; solo
+  quando si può agire. Nessuna chip «Altre idee»: le opzioni si chiedono con «✦ Opzioni» (`#opt`). L'invio passa sempre
   da `UI.sendAction` (da un dispositivo remoto diventa `CHAT_ACTION`). Le chip non usano le classi `.m`, `.cd`, `.qa`.
 - **Scheda a un clic** (`js/ui/render-sheet.js`): ogni `[data-qroll]` chiama `UI.freeRoll({pg, ref, adv})`; i `ref`
   sono quelli di `#frk` (`sk:`, `ab:`, `ts:`, `ini`, `at:`, `dm:`).
@@ -106,10 +107,39 @@ prima di passare al checkpoint successivo.
   `d20 (tiro libero): n`; `UI.systemHtml` aggiunge `.nat.n20` / `.nat.n1` e marca i PF con `b.pf.dn` / `b.pf.up`.
   Un nuovo formato di tiro del d20 nel registro va aggiunto lì e provato in `runtime_fase4.py`.
 - **Tour Guidato** (`js/ui/tour.js`, chiave `cronache_tour`): non modale, parte da solo solo dopo `quickStart` o
-  `campaignCreated` (mai per importazioni o partite ricevute dal Master), si riapre da `#tourb`.
+  `campaignCreated` (mai per importazioni o partite ricevute dal Master), si riapre da `#tourb` (nel Menu ≡).
 - **Smartphone ≤ 768px** (`js/ui/mobile-nav.js`, `#mtab`): Storia chiude il cassetto, Eroe e Mappa lo aprono sulla
   scheda giusta (`UI.Drawer`). Il cassetto e il velo finiscono sopra la barra (`--mtab-h`); con la tastiera virtuale
   `body.kbd` la ritira. Ogni comando in partita ha un target di almeno 44×44px (eccetto i cerchietti degli slot).
-  La barra superiore deve restare su una riga a larghezza predefinita su desktop (`runtime_aside.py`): sopra i
-  920px di chat le etichette lunghe si accorciano (container query in `css/layout.css`), non si va a capo.
+  La barra superiore resta sempre su una riga (§9); con la chat stretta si accorciano le etichette (container query
+  in `css/layout.css`), non si va mai a capo.
 - La suite è `strumenti-audit/runtime_fase4.py` (`FASE4_ONLY=home,rapida,vista,azioni,scheda,tour,mobile`).
+
+## 9. Fase 5: Redesign immersivo mobile-first & desktop
+- **Zero doppioni**: ogni azione ha un solo posto. Prima di aggiungere un pulsante, controlla che non esista già
+  nell'intestazione, nel Menu ≡, nella barra a schede, nella barra dello scontro o nella scheda.
+- **Intestazione unica** (`.top`, altezza `--top-h` = 52px, mai più di 64px, `flex-wrap: nowrap`): `#cmenu` (≡) ·
+  `#ttl` (PG attivo) · `#sbt` (badge live `#hpf` ❤️ PF e `#hca` 🛡️ CA, aprono la scheda; `UI.renderTopBar` in
+  `js/ui/render-chat.js`) · `#st` · `#room` (indicatore della stanza, solo da connessi) · `.vseg` (`#vstory`/`#vfull`,
+  solo da 1024px). `#mapb` e `#cbb` restano nel DOM solo come stato e badge: sono nascosti dal CSS.
+- **Menu ≡** = cassetto `#camps.mmenu` (`body.cl`, `UI.Drawer`), 5 sezioni `.msec`: Partita & Taverna (vista sotto i
+  1024px `.mvseg`, `#cnew`, `#back`, `#clist`), Multigiocatore & Schermo Tavolo (`#lobbyt`), Regia IA & Voce/Musica
+  (`#mvb`, `.bw`, `#vw`), Regole & Tour (`[data-cmpopen]`, `#tourb`), Impostazioni & Esporta (`#setb`,
+  `[data-mx="exp"|"bak"]`). Le voci con `data-mclose` chiudono il menu. Nei test: `#cmenu` prima di cliccarle.
+- **Cronaca**: almeno il 70% dell'altezza su telefono (390×844) e il 60% durante uno scontro. «✦ Opzioni» e «↻ Rigenera»
+  (`#mctl` con `#opt` e `#rg`) vivono nell'angolo dell'ultimo `.m.dm` (`UI.placeMessageControls`; prima di riscrivere
+  `#log` tornano nella `.aux`, così gli id esistono sempre).
+- **Barra dello scontro** `#cbn.cbar` sopra `#log` (unica: niente `#vsb`, niente `details.cmb` nella scheda): riga
+  `.cbr` da ~44px con round/turno, «🗺️ Mappa» (`[data-vsmap]`), comando principale (`[data-endturn]`, `[data-kick]`
+  o «Annulla reazione») e ▾ (`[data-cbx]`, stato `Engine.combatPanelOpen`); l'area `.cbx` ha ordine d'iniziativa
+  (con i comandi di `js/ui/combat-ui.js` per chi deve ancora tirare: si apre da sola), Reazione, Prossimo turno,
+  Chiudi scontro. Il ridisegno passa da `UI.keepDice`.
+- **Composer**: `#in`, `#qdice` (🎲 apre `#qdp`: `[data-d]` e `[data-qroll="at:|dm:"]`, cioè gli stessi gestori della
+  scheda e dei Dadi) e `#go`. Le chip non escono mai dallo schermo né tagliano il testo (su telefono griglia a colonne).
+- **Scheda «Eroe»** (`#mini`): card `.hc` Identità & Vita (`.hpt` ritratto, `.hpv` barra PF con `#hpb`, `.hq`,
+  `.hpr`, riposi), Parametri & Caratteristiche (`.kp` con la CA come primo `b`, `.g6 .gb` con modificatore, TS e
+  abilità della caratteristica), Azioni, Armi & Incantesimi (`.hw` con `[data-qroll="at:i"]`/`dm:i`), inventario.
+  Ogni comando ≥ 44×44px.
+- **Mappa su telefono**: `#minit` in cima a `#mmain` (`UI.renderInitiativeStrip`, solo ≤ 768px) con i turni e
+  «Fine turno».
+- La suite è `strumenti-audit/runtime_fase5.py` (`FASE5_ONLY=mobile,desktop`).

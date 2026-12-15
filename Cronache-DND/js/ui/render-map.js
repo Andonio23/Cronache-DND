@@ -1127,6 +1127,7 @@ function renderMap() {
     listDirty = false;
     list.innerHTML = tokenRows(map);
   }
+  renderInitiativeStrip();
   fitBoxHeight(map);
   if (EDIT_TOOLS.includes(tool) && (!masterView() || (tool === 'nebbia' && !UI.regiaFog()))) tool = 'move';
   $$('[data-mtool]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.mtool === tool)));
@@ -1135,6 +1136,51 @@ function renderMap() {
   $('#mfogn').textContent = map.fog ? `${Engine.mapFogCount(map)} quadretti coperti su ${map.w * map.h}` : 'Nessuna area coperta';
   if (!drag) setStatus(defaultStatus());
   scheduleDraw();
+}
+/* Fase 5 · barra d'iniziativa orizzontale in cima alla mappa (il CSS la mostra sui telefoni): turni in fila,
+   quello in corso evidenziato, e «Fine turno» quando tocca al personaggio di questo dispositivo */
+function initiativeStripHtml() {
+  const game = Core.game;
+  let rows, live, round;
+  if (game.remote) {
+    const tracker = game.tracker;
+    if (!tracker || !tracker.active) return '';
+    live = !tracker.pending;
+    round = tracker.round;
+    rows = tracker.list.map(item => ({ name: item.name, init: item.init, on: item.on, down: item.down }));
+  } else {
+    const combat = game.combat;
+    if (!game.started || !combat.active || (!combat.order.length && !combat.initiativePending)) return '';
+    live = Engine.combatLive();
+    round = combat.round;
+    rows = combat.order
+      .map((combatant, i) => ({
+        name: combatant.name,
+        init: combatant.init,
+        on: live && i === combat.turnIdx,
+        down: combatant.isPg && (game.pl[combatant.pgIdx]?.pf === 0 || game.pl[combatant.pgIdx]?.mF >= 3)
+      }))
+      .concat(Engine.initiativeWaiting().map(pg => ({ name: Core.pgName(pg), init: null })));
+  }
+  const active = !game.remote && live ? Engine.currentCombatant() : null,
+    idle = !UI.busy && !Engine.rolling && !game.pend.length,
+    mine = active && !Engine.isAutoTurn(active) && active.isPg && game.cur === active.pgIdx && !Engine.reactMode && !UI.busy;
+  return `<b class="mib">${live ? 'R' + round : 'Iniziativa'}</b><ol class="mio">${rows
+    .map(
+      row =>
+        `<li class="${row.on ? 'on' : ''}${row.down ? ' dn' : ''}"${row.on ? ' aria-current="true"' : ''}><i>${row.init ?? '–'}</i>${escapeHtml(row.name)}</li>`
+    )
+    .join('')}</ol>${mine ? `<button type="button" class="pri" data-endturn${idle ? '' : ' disabled'}>Fine turno</button>` : ''}`;
+}
+function renderInitiativeStrip() {
+  const box = $('#minit');
+  if (!box) return;
+  const html = initiativeStripHtml();
+  box.hidden = !html;
+  if (box.dataset.h === html) return;
+  box.dataset.h = html;
+  box.innerHTML = html;
+  box.querySelector('li.on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 /* altezza del riquadro proporzionata alla mappa (nella vista espansa decide il CSS) */
 function fitBoxHeight(map) {
@@ -1548,6 +1594,7 @@ function onKey(event) {
     if (expanded && !mobileQuery.matches) setExpanded(false);
   });
   Events.on('state', () => {
+    renderInitiativeStrip();
     updateTopButton();
     if (document.body.dataset.v !== 'play' && expanded) setExpanded(false);
     if (panelVisible() && !drag && !pinch) renderMap();
@@ -1561,6 +1608,7 @@ function onKey(event) {
 /* ----- esportazione nel namespace ----- */
 Object.assign(UI, {
   renderMap,
+  renderInitiativeStrip,
   drawMap,
   mapNotify,
   mapOpen,

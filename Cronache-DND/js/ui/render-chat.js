@@ -649,6 +649,7 @@ function combatOrderHtml(view) {
     .join('');
 }
 function renderCombatBanner() {
+  UI.renderInitiativeStrip(); /* la barra d'iniziativa della mappa (telefono) segue gli stessi turni */
   const banner = $('#cbn');
   if (!banner) return;
   const combat = Core.game.combat;
