@@ -533,6 +533,7 @@ function buildPanel() {
   built = true;
   panel.innerHTML = `<div class="ghd"><h3>Schermo del Master</h3><small id="gmode"></small></div>
  <div id="gwait" class="gwait" role="status" hidden>⏳ I giocatori attendono la tua narrazione.</div>
+ <section class="gsec" id="gsscr" hidden><h3>📜 Copione Attivo</h3><div id="scrg" class="scrbox"></div></section>
  <section class="gsec" id="gsnar"><h3>Narrazione del Master</h3>
   <textarea id="gnar" rows="4" maxlength="8000" placeholder="Racconta a parole tue: «un goblin vi assale», «Borin: prova di acrobazia». Valgono anche i tag [PROVA …]." aria-label="Narrazione del Master"></textarea>
   <div class="row"><button type="button" id="gpub" class="pri">Pubblica come Narratore</button></div>
@@ -591,6 +592,8 @@ function renderMasterPanel() {
   renderInit();
   renderChat();
   renderGobbo();
+  /* riquadro «Copione Attivo» (Fase 8, js/ui/script-panel.js, caricato dopo questo file) */
+  if ('renderScriptPanel' in UI) UI.renderScriptPanel();
 }
 
 /* ================= eventi ================= */

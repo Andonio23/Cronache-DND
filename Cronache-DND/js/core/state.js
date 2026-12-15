@@ -516,6 +516,102 @@ function cleanClocks(raw) {
     .filter(clock => clock.name && !seen.has(normText(clock.name)) && seen.add(normText(clock.name)))
     .slice(0, caps.CLOCKS_MAX);
 }
+/* copione a scene (Fase 8, data/campaigns.js e js/ai/script.js): una Campagna Pronta o un copione incollato dal
+   Master, con la scena corrente e quelle concluse. Privato del Master (note segrete, scene future): mai in
+   js/net/sync.js. Un modulo è dato non fidato (salvataggi importati, copioni personali): si ripulisce campo per campo */
+const scriptLine = (value, max) => clampStr(value, max).replace(/\s+/g, ' ').trim();
+const scriptBlock = (value, max) =>
+  clampStr(value, max)
+    .replace(/\r\n?/g, '\n')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+const scriptId = (value, max = 24) => scriptLine(value, max * 2).replace(/[^A-Za-z0-9_-]/g, '').slice(0, max);
+function cleanScriptEncounter(raw) {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.foes)) return null;
+  const caps = Data.SCRIPT_LIMITS,
+    foes = raw.foes
+      .filter(foe => foe && typeof foe === 'object')
+      .map(foe => {
+        const name = scriptLine(foe.name, 40),
+          known = Data.BESTIARY.find(creature => normText(creature.nome) === normText(foe.key || foe.name));
+        return { name, key: known ? known.nome : '', n: clampInt(foe.n, 1, 1, 8) };
+      })
+      .filter(foe => foe.name)
+      .slice(0, caps.FOES_MAX);
+  if (!foes.length) return null;
+  return { map: Engine.mapTheme(raw.map), mapName: scriptLine(raw.mapName, 60), foes };
+}
+function cleanScriptModule(raw) {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.scenes)) return null;
+  const caps = Data.SCRIPT_LIMITS,
+    attitudes = Data.DEEP_DIRECTION.ATTITUDES,
+    ids = new Set();
+  const scenes = raw.scenes
+    .filter(scene => scene && typeof scene === 'object')
+    .slice(0, caps.SCENES_MAX)
+    .map((scene, i) => {
+      let id = scriptId(scene.id) || 's' + (i + 1);
+      while (ids.has(id)) id = (id + '_').slice(-24);
+      ids.add(id);
+      return {
+        id,
+        title: scriptLine(scene.title, caps.TITLE_MAX) || `Scena ${i + 1}`,
+        readAloud: scriptBlock(scene.readAloud, caps.READ_MAX),
+        dmNotes: scriptBlock(scene.dmNotes, caps.NOTES_MAX),
+        npcs: (Array.isArray(scene.npcs) ? scene.npcs : [])
+          .filter(npc => npc && typeof npc === 'object')
+          .map(npc => ({
+            name: scriptLine(npc.name, 60),
+            voice: scriptLine(npc.voice, 160),
+            attitude: attitudes.includes(npc.attitude) ? npc.attitude : '',
+            knows: scriptLine(npc.knows, 400)
+          }))
+          .filter(npc => npc.name)
+          .slice(0, caps.NPCS_MAX),
+        advanceCondition: scriptLine(scene.advanceCondition, 400),
+        nextSceneId: scriptId(scene.nextSceneId),
+        encounter: cleanScriptEncounter(scene.encounter),
+        quickActions: (Array.isArray(scene.quickActions) ? scene.quickActions : [])
+          .filter(action => typeof action === 'string')
+          .map(action => scriptLine(action, 120))
+          .filter(Boolean)
+          .slice(0, caps.ACTIONS_MAX)
+      };
+    })
+    .filter(scene => scene.readAloud || scene.dmNotes);
+  if (!scenes.length) return null;
+  /* la scena successiva deve esistere: altrimenti si prosegue in ordine */
+  for (const scene of scenes) if (scene.nextSceneId && !scenes.some(other => other.id === scene.nextSceneId && other !== scene)) scene.nextSceneId = '';
+  return {
+    id: scriptId(raw.id, 40) || 'copione',
+    custom: raw.custom === true,
+    title: scriptLine(raw.title, caps.TITLE_MAX) || 'Copione senza titolo',
+    subtitle: scriptLine(raw.subtitle, 160),
+    levelRange: scriptLine(raw.levelRange, 20),
+    tone: scriptLine(raw.tone, 60),
+    toneId: Data.NARRATIVE_TONES.some(tone => tone[0] === raw.toneId) ? raw.toneId : '',
+    category: scriptLine(raw.category, 60),
+    synopsis: scriptBlock(raw.synopsis, caps.SYNOPSIS_MAX),
+    scenes
+  };
+}
+/* avanzamento nel copione: serve anche all'istantanea di «Rigenera» (snap.mem.sc) */
+function cleanScriptProgress(raw, scenes) {
+  const ids = scenes.map(scene => scene.id);
+  raw = raw && typeof raw === 'object' ? raw : {};
+  return {
+    currentSceneIndex: clampInt(raw.currentSceneIndex, 0, 0, Math.max(0, scenes.length - 1)),
+    completedScenes: [...new Set((Array.isArray(raw.completedScenes) ? raw.completedScenes : []).filter(id => ids.includes(id)))],
+    ended: raw.ended === true
+  };
+}
+function cleanScriptCampaign(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const module = cleanScriptModule(raw.module);
+  if (!module) return null;
+  return { module, ...cleanScriptProgress(raw, module.scenes), strictScript: raw.strictScript !== false };
+}
 const newSession = () => ({
   id: '',
   pl: [],
@@ -542,6 +638,7 @@ const newSession = () => ({
   secretPlot: newSecretPlot() /* scheda segreta della campagna (js/ai/director.js) */,
   clocks: [] /* Orologi di Tensione { name, current, max } */,
   regiaPlan: '' /* ultimo piano <regia> del Narratore IA, solo per il Master */,
+  scriptCampaign: null /* copione a scene (js/ai/script.js), solo per il Master */,
   regia: 'ai_full' /* modalità di regia (Data.REGIA_MODES) */,
   master: newMaster() /* strumenti del Master umano */
 });
@@ -632,6 +729,7 @@ function cleanCampaign(j) {
   campaign.secretPlot = cleanSecretPlot(j.secretPlot);
   campaign.clocks = cleanClocks(j.clocks);
   campaign.regiaPlan = clampStr(j.regiaPlan, Data.DEEP_DIRECTION.PLAN_MAX);
+  campaign.scriptCampaign = cleanScriptCampaign(j.scriptCampaign);
   campaign.regia = cleanRegia(j.regia);
   campaign.master = cleanMaster(j.master);
   campaign.started = campaign.log.length > 0;
@@ -663,7 +761,8 @@ function cleanCampaign(j) {
                   ...(j.snap.mem.ltm ? { ltm: AI.cleanMemory(j.snap.mem.ltm) } : {}),
                   ...(j.snap.mem.sm ? { sm: cleanStoryMemory(j.snap.mem.sm) } : {}),
                   ...(j.snap.mem.sp ? { sp: cleanSecretPlot(j.snap.mem.sp) } : {}),
-                  ...(Array.isArray(j.snap.mem.ck) ? { ck: cleanClocks(j.snap.mem.ck) } : {})
+                  ...(Array.isArray(j.snap.mem.ck) ? { ck: cleanClocks(j.snap.mem.ck) } : {}),
+                  ...(j.snap.mem.sc && campaign.scriptCampaign ? { sc: cleanScriptProgress(j.snap.mem.sc, campaign.scriptCampaign.module.scenes) } : {})
                 }
               : null
         }
@@ -679,7 +778,8 @@ function cleanCampaign(j) {
 const campaignMeta = campaign => ({
   id: campaign.id,
   t: campaign.pl.map((attack, i) => attack.nome || 'Giocatore ' + (i + 1)).join(', '),
-  s: [campaign.cfg.tipo, campaign.cfg.cat].filter(Boolean).join(' · '),
+  /* con un copione (Fase 8) l'elenco mostra il titolo dell'avventura */
+  s: campaign.scriptCampaign ? '📜 ' + campaign.scriptCampaign.module.title : [campaign.cfg.tipo, campaign.cfg.cat].filter(Boolean).join(' · '),
   n: campaign.log.length,
   ts: Date.now()
 });
@@ -902,6 +1002,9 @@ Object.assign(Core, {
   cleanSecretPlot,
   secretPlotReady,
   cleanClocks,
+  cleanScriptModule,
+  cleanScriptProgress,
+  cleanScriptCampaign,
   newSession,
   REGIA_IDS,
   cleanRegia,

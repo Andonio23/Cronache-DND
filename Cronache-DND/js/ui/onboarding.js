@@ -1,11 +1,14 @@
 /* =====================================================================================
    CRONACHE — js/ui/onboarding.js
-   Schermata iniziale «Taverna»: i tre percorsi (Avventura Rapida, Crea Eroe o Continua,
-   Multigiocatore & Schermo Tavolo), la galleria degli 8 Archetipi pronti (data/archetypes.js)
+   Schermata iniziale «Taverna»: i quattro percorsi (Avventura Rapida, Crea Eroe o Continua,
+   Multigiocatore & Schermo Tavolo, Campagne Pronte & Copioni), la galleria degli 8 Archetipi pronti (data/archetypes.js)
    e l'avvio in un clic di una partita con l'archetipo scelto: il personaggio entra nei tuoi
    personaggi, la campagna nasce con la regia «Narratore IA» e si apre con l'incipit offline
    dell'archetipo, senza attendere l'IA (che, se c'è un provider, scrive la trama segreta in
    background).
+   Campagne Pronte & Copioni (Fase 8): le 4 campagne multi-scena di data/campaigns.js o un copione incollato dal
+   Master (AI.parseScriptText), con un eroe scelto tra gli Archetipi e i propri personaggi; la partita nasce con
+   game.scriptCampaign e si apre con l'introduzione della Scena 1 (anche offline, senza attendere l'IA).
    Caricato prima di js/ui/app.js: a caricamento usa solo Data, Core ed Engine; navigate,
    renderHome, hasProvider e gli altri servizi della home li legge da UI quando servono.
    ===================================================================================== */
@@ -29,6 +32,7 @@ function showPath(path, focus) {
     if (on && focus) tab.focus();
   });
   $$('#home [data-pp]').forEach(panel => (panel.hidden = panel.dataset.pp !== path));
+  if (path === 's') heroOptions();
 }
 $$('.paths [data-path]').forEach(tab => (tab.onclick = () => showPath(tab.dataset.path)));
 $('.paths').addEventListener('keydown', event => {
@@ -186,6 +190,184 @@ function writeSecretPlot(arch) {
     .catch(() => {});
 }
 
+/* ================= Campagne Pronte & Copioni (Fase 8) ================= */
+const CAMPAIGNS = Data.CAMPAIGNS;
+let scriptSelected = CAMPAIGNS[0].id;
+const campaignById = id => CAMPAIGNS.find(module => module.id === id) || null;
+/* eroe: uno degli 8 Archetipi («a:id») o uno dei tuoi personaggi («r:id») */
+function heroOptions() {
+  const select = $('#schero'),
+    current = select.value || 'a:' + selected;
+  const mine = Core.roster.filter(character => character.nome);
+  select.innerHTML =
+    `<optgroup label="Archetipi pronti (livello 1)">${ARCH.map(arch => `<option value="a:${arch.id}">${escapeHtml(arch.titolo)} — ${escapeHtml(arch.pg.nome)}</option>`).join('')}</optgroup>` +
+    (mine.length
+      ? `<optgroup label="I tuoi personaggi">${mine
+          .map(character => `<option value="r:${escapeHtml(character.id)}">${escapeHtml(character.nome)}${Engine.classLabel(character) ? ' — ' + escapeHtml(Engine.classLabel(character)) + ' ' + character.livello : ''}</option>`)
+          .join('')}</optgroup>`
+      : '');
+  select.value = [...select.options].some(option => option.value === current) ? current : 'a:' + selected;
+}
+function heroCopy(value) {
+  const [kind, id] = String(value || '').split(':');
+  if (kind === 'r') {
+    const found = Core.roster.find(character => character.id === id);
+    if (found) {
+      const copy = clone(found);
+      copy.id = '';
+      copy.src = found.id;
+      copy.ownerPeerId = copy.ownerName = '';
+      return Core.cleanCharacter(copy);
+    }
+  }
+  return rosterCopy(archById(id) || archById(selected) || ARCH[0]);
+}
+const sceneCount = module => `${module.scenes.length} scene`;
+function renderScripts() {
+  $('#scg').innerHTML = CAMPAIGNS.map(
+    module =>
+      `<button type="button" class="scc" role="radio" data-sc="${module.id}" aria-checked="${module.id === scriptSelected}" tabindex="${module.id === scriptSelected ? 0 : -1}"><b class="sct">${escapeHtml(module.title)}</b><small class="scs">${escapeHtml(module.subtitle)}</small><span class="scy">${escapeHtml(module.synopsis)}</span><span class="scm"><span>Livelli ${escapeHtml(module.levelRange)}</span><span>${escapeHtml(module.tone)}</span><span>${sceneCount(module)}</span></span></button>`
+  ).join('');
+  renderScriptPreview();
+}
+function renderScriptPreview() {
+  const module = campaignById(scriptSelected);
+  if (!module) return;
+  const fights = module.scenes.filter(scene => scene.encounter).length,
+    noKey = !('hasProvider' in UI) || !UI.hasProvider();
+  $('#scp').innerHTML = `<small class="apr">${escapeHtml(module.category)} · livelli ${escapeHtml(module.levelRange)}</small>
+ <h2>${escapeHtml(module.title)}</h2>
+ <p class="apt">${escapeHtml(module.subtitle)}</p>
+ <p class="scsyn">${escapeHtml(module.synopsis)}</p>
+ <div class="kp"><div><small>Scene</small><b>${module.scenes.length}</b></div><div><small>Livelli</small><b>${escapeHtml(module.levelRange)}</b></div><div><small>Scontri</small><b>${fights}</b></div><div><small>Tono</small><b class="aps">${escapeHtml(module.tone)}</b></div></div>
+ <small class="apl"><b>Si comincia con:</b> ${escapeHtml(module.scenes[0].title)}</small>
+ <button type="button" class="pri apgo" id="scgo" data-scgo="${module.id}">📜 Inizia dalla Scena 1</button>
+ <small class="apk">${noKey ? 'Senza una chiave IA il copione si legge offline: introduzioni e azioni di ogni scena, e si avanza con «Succ. ▶» nel Menu ≡ → Copione Attivo.' : 'Il Narratore IA segue il copione scena dopo scena e avanza da solo quando la scena è risolta.'} Note segrete e scene future restano solo su questo dispositivo.</small>`;
+}
+function selectScript(id, focus) {
+  if (!campaignById(id)) return;
+  scriptSelected = id;
+  $$('#scg [data-sc]').forEach(card => {
+    const on = card.dataset.sc === id;
+    card.setAttribute('aria-checked', String(on));
+    card.tabIndex = on ? 0 : -1;
+    if (on && focus) card.focus();
+  });
+  renderScriptPreview();
+}
+$('#scg').addEventListener('click', event => {
+  const card = event.target.closest('[data-sc]');
+  if (!card) return;
+  selectScript(card.dataset.sc);
+  if (narrow.matches) $('#scp').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+});
+$('#scg').addEventListener('keydown', event => {
+  const cards = $$('#scg [data-sc]'),
+    i = cards.findIndex(card => card.dataset.sc === scriptSelected),
+    step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+  if (step) {
+    event.preventDefault();
+    selectScript(cards[(i + step + cards.length) % cards.length].dataset.sc, true);
+  } else if (event.key === 'Enter') {
+    event.preventDefault();
+    startScript(campaignById(scriptSelected));
+  }
+});
+$('#scp').addEventListener('click', event => {
+  const button = event.target.closest('[data-scgo]');
+  if (button) startScript(campaignById(button.dataset.scgo));
+});
+/* «Campagne Pronte» / «Incolla il tuo Copione» */
+function showScriptView(view) {
+  $$('#pps [data-scv]').forEach(tab => {
+    const on = tab.dataset.scv === view;
+    tab.setAttribute('aria-selected', String(on));
+    tab.setAttribute('aria-pressed', String(on));
+    tab.tabIndex = on ? 0 : -1;
+  });
+  $('#scl').hidden = view !== 'lib';
+  $('#scpaste').hidden = view !== 'paste';
+  if (view === 'paste') previewPaste();
+}
+$$('#pps [data-scv]').forEach(tab => (tab.onclick = () => showScriptView(tab.dataset.scv)));
+function previewPaste() {
+  const text = $('#sctext').value,
+    box = $('#scprev');
+  if (!text.trim()) {
+    box.className = 'scprev';
+    box.textContent = 'Incolla o scrivi qui la tua avventura: verrà divisa in scene automaticamente.';
+    return null;
+  }
+  const module = AI.parseScriptText($('#sctitle').value, text);
+  if (!module) {
+    box.className = 'scprev errt';
+    box.textContent = `Il copione è troppo corto: servono almeno ${Data.SCRIPT_LIMITS.CUSTOM_TEXT_MIN} caratteri.`;
+    return null;
+  }
+  box.className = 'scprev';
+  box.innerHTML = `<b>Diviso in ${module.scenes.length} ${module.scenes.length === 1 ? 'scena' : 'scene'}:</b> ${module.scenes.map((scene, i) => `<span class="scps">${i + 1}. ${escapeHtml(scene.title)}${scene.dmNotes ? ' 🔒' : ''}${scene.encounter ? ' ⚔' : ''}</span>`).join('')}`;
+  return module;
+}
+let pasteTimer = 0;
+['#sctext', '#sctitle'].forEach(selector =>
+  $(selector).addEventListener('input', () => {
+    clearTimeout(pasteTimer);
+    pasteTimer = setTimeout(previewPaste, 200);
+  })
+);
+$('#scsample').onclick = () => {
+  $('#sctitle').value = $('#sctitle').value || 'Il sigillo di Pratofondo';
+  $('#sctext').value = Data.SCRIPT_SAMPLE;
+  previewPaste();
+  $('#sctext').focus();
+};
+$('#scimp').onclick = () => {
+  const module = previewPaste();
+  if (module) startScript(module);
+  else $('#sctext').focus();
+};
+/* avvio: nuova campagna con il copione, regia «Narratore IA», introduzione della prima scena in cronaca */
+function startScript(module) {
+  if (!module || starting || UI.busy || Engine.rolling || AI.aiWork) return false;
+  UI.showError('');
+  if (Core.campaignIndex.length >= 30) {
+    UI.showError('Hai raggiunto il limite di 30 campagne: eliminane una dalla lista «Crea Eroe o Continua».');
+    showPath('c');
+    return false;
+  }
+  const script = AI.newScriptCampaign(module);
+  if (!script) return false;
+  starting = true;
+  try {
+    Core.save();
+    const pg = heroCopy($('#schero').value);
+    Core.game = Core.newSession();
+    Core.game.id = newId();
+    Core.game.pl = [pg];
+    Core.game.cfg = { cat: (module.category || 'Copione personale').slice(0, 60), tipo: 'Campagna breve' };
+    if (script.module.toneId) Core.game.cfg.tono = script.module.toneId;
+    Core.game.regia = 'ai_full';
+    Core.game.started = true;
+    Core.game.scriptCampaign = script;
+    UI.navigate('play');
+    AI.narrateSceneIntro();
+    Core.game.snap = { li: 0, v: Core.game.pl.map(Core.volatileState), ch: 0, end: Core.game.log.length };
+    Core.save();
+    UI.renderQuickSheet();
+    UI.renderCampaignList();
+    UI.renderScriptPanel();
+    Events.emit('scriptStart', { id: script.module.id, custom: script.module.custom });
+    if (!UI.hasProvider())
+      UI.Toast.show('Senza chiave il copione si gioca offline: avanza con «Succ. ▶» nel Menu ≡ → Copione Attivo. Con una chiave gratuita il Narratore IA lo segue scena dopo scena.', {
+        timeout: 12000,
+        actions: [{ label: 'Apri Impostazioni', primary: true, run: () => UI.openSettings() }, { label: 'Più tardi' }]
+      });
+  } finally {
+    starting = false;
+  }
+  return true;
+}
+
 /* ================= multigiocatore dalla home ================= */
 $('#hhost').onclick = () => {
   if (!Core.game.started) {
@@ -204,6 +386,9 @@ $('#htv').onclick = () => {
 };
 
 renderGallery();
+renderScripts();
+showScriptView('lib');
+heroOptions();
 /* la nota sotto «Entra nell'Avventura» cambia quando si aggiunge o si toglie una chiave */
 let keyShown = null;
 Events.on('state', () => {
@@ -212,9 +397,10 @@ Events.on('state', () => {
   if (key !== keyShown) {
     keyShown = key;
     renderPreview();
+    renderScriptPreview();
   }
 });
 
 /* ----- esportazione nel namespace ----- */
-Object.assign(UI, { showPath, renderGallery, selectArch, quickStart });
+Object.assign(UI, { showPath, renderGallery, selectArch, quickStart, renderScripts, selectScript, showScriptView, startScript });
 })(window.Cronache);

@@ -56,6 +56,7 @@ function clearProviderState(name) {
 const REGIA_OPEN_RE = /<\s*regia\b[^>]*>/i,
   REGIA_CLOSE_RE = /<\s*\/\s*regia\s*>/i,
   REGIA_BLOCK_RE = /<\s*regia\b[^>]*>([\s\S]*?)<\s*\/\s*regia\s*>/gi,
+  SCENE_TAG_RE = /\*{0,2}\[\s*AVANZA[ _-]?SCENA\s*\]\*{0,2}/gi,
   PARTIAL_TAG_RE = /<\s*\/?\s*(?:r(?:e(?:g(?:i(?:a)?)?)?)?|t(?:h(?:i(?:n(?:k)?)?)?)?)?\s*$/i;
 function splitDirection(text, open) {
   text = String(text ?? '');
@@ -77,6 +78,11 @@ function splitDirection(text, open) {
     text = text.slice(0, start);
   }
   text = text.replace(REGIA_CLOSE_RE, '').replace(/```[a-z]*\s*```/gi, '');
+  /* il tag del copione (Fase 8, js/ai/script.js) scritto per sbaglio nel testo pubblico finisce nel piano */
+  text = text.replace(SCENE_TAG_RE, () => {
+    plan.push('[AVANZA_SCENA]');
+    return '';
+  });
   if (open) text = text.replace(PARTIAL_TAG_RE, '');
   return {
     text: open ? text.replace(/^\s+/, '') : text.replace(/^\s+/, '').replace(/\n{3,}/g, '\n\n'),

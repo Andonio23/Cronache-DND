@@ -86,9 +86,10 @@ forzata). Ogni nuova funzione va coperta da un test headless aggiunto al Punto 4
 prima di passare al checkpoint successivo.
 
 ## 8. Fase 4: UX/UI per ogni giocatore
-- **Home «Taverna»** (`js/ui/onboarding.js`): tre percorsi a schede (`.paths [data-path]` → pannelli `[data-pp]`):
+- **Home «Taverna»** (`js/ui/onboarding.js`): quattro percorsi a schede (`.paths [data-path]` → pannelli `[data-pp]`):
   Avventura Rapida (galleria `#archg` + anteprima `#archp`, `UI.quickStart`), Crea Eroe o Continua (`#n1`, `#npg`,
-  `#npgai`, `.imp`, `#hcamps`, `#hpgs`), Multigiocatore (`#hhost`, `#lobbyb`, `#htv`). Gli id esistenti restano: i test li usano.
+  `#npgai`, `.imp`, `#hcamps`, `#hpgs`), Multigiocatore (`#hhost`, `#lobbyb`, `#htv`), Campagne Pronte & Copioni
+  (`#pts` → `#pps`, §12). Gli id esistenti restano: i test li usano.
 - **Archetipi** in `data/archetypes.js` (`Data.ARCHETYPES`): schede di livello 1 che passano da `Core.cleanCharacter`
   senza campi mancanti (`AI.missingFields` vuoto), avatar SVG in linea, `incipit` offline e 3 `azioni`. Una campagna
   rapida ha `game.cfg.rapida` (id dell'archetipo, validato in `cleanCampaign`); la trama segreta la scrive l'IA in
@@ -202,4 +203,43 @@ prima di passare al checkpoint successivo.
   Campi `[data-sp]` (`#spant`, `#spgoal`, `#spact`, `#spclues`, `#sptwist`), orologi `#rgclk` con `[data-clk]` / `[data-clkdel]`,
   aggiunta `#clkn` + `#clkm` + `#clkadd`, ultimo piano `#rgplan`. Ogni comando ≥ 44×44px.
 - La suite è `strumenti-audit/runtime_fase7.py` (`FASE7_ONLY=pensiero,isolamento,prompt`); lo scenario `isolamento` riusa
+  `table`, `everything` e `wire` di `runtime_fase3.py`.
+
+## 12. Fase 8: Campagne Pronte Multi-Scena & Narratore Fedele al Copione
+- **Libreria** `data/campaigns.js` (`Data.CAMPAIGNS`, caricato dopo `data/archetypes.js`): 4 moduli originali
+  (Roccaferro 5 scene, Castel Nebbia 5, Cripta Sommersa 4, Leone d'Oro 4) con `id`, `title`, `subtitle`, `levelRange`,
+  `tone` / `toneId`, `category`, `synopsis` (pubblica) e `scenes` [{ `id`, `title`, `readAloud`, `dmNotes`, `npcs`
+  [{ name, voice, attitude, knows }], `advanceCondition`, `nextSceneId` ('' = ultima), `encounter` (null o { map, mapName,
+  foes [{ name, key, n }] } con `key` = nome del bestiario SRD) e 3 `quickActions` }]. Ogni modulo deve passare intatto da
+  `Core.cleanScriptModule`; i nemici nuovi vanno prima aggiunti a `data/bestiary.js` (SRD 5.1, attribuzione in testa).
+  `Data.SCRIPT_RULES` sono le regole ferree del prompt, `Data.SCRIPT_LIMITS` i limiti.
+- **Taverna** (percorso `#pts` / `#pps`): schede `[data-scv="lib"|"paste"]`, eroe `#schero` (`a:<archetipo>` o
+  `r:<personaggio>`), card `#scg [data-sc]`, anteprima `#scp` con `#scgo` («📜 Inizia dalla Scena 1»); copione personale
+  `#sctitle` + `#sctext`, anteprima `#scprev`, `#scsample`, `#scimp`. Avvio con `UI.startScript(module)`: regia `ai_full`,
+  `cfg.tono` dal modulo e introduzione della Scena 1 subito in cronaca (nessuna attesa dell'IA, vale anche senza chiave).
+- **Stato** `game.scriptCampaign` `{ module, currentSceneIndex, completedScenes, ended, strictScript }`
+  (`Core.cleanScriptCampaign`, `Core.cleanScriptProgress`): il modulo è dato non fidato e si ripulisce campo per campo.
+  È **privato del Master**: mai in `js/net/sync.js`; `applyState` lo elimina dalla partita remota (non esiste nemmeno
+  vuoto). L'istantanea di «Rigenera» porta l'avanzamento in `snap.mem.sc`.
+- **Motore** `js/ai/script.js` (dopo `js/ai/director.js`): `AI.scriptActive`, `currentScene`, `nextScene`,
+  `narrateSceneIntro` (pubblica `**titolo**` + `readAloud`, senza emoji in testa per il capolettera), `gotoScene`,
+  `advanceScene`, `previousScene`, `scriptPromptBlock`, `parseScriptText`, `startSceneEncounter` (mappa dell'ambiente +
+  `Engine.applyNarration`, quindi fase d'iniziativa come al §6). Evento `script`.
+- **Prompt**: con un copione `AI.systemPromptStatic` aggiunge in fondo `AI.scriptPromptBlock()` (regole, sinossi,
+  riassunto delle scene concluse e tutti i dettagli della **sola** scena corrente: le scene future non partono mai verso il
+  modello); `AI.directionStateBlock` non chiede di inventare la scheda segreta.
+- **Avanzamento**: il Narratore scrive `[AVANZA_SCENA]` nel blocco `<regia>`; `AI.splitDirection` sposta nel piano anche il
+  tag scritto per sbaglio nel testo, quindi non arriva mai a cronaca, registro, streaming, voce o dispositivi. In `reply`
+  (`js/ui/render-chat.js`) l'introduzione della scena successiva si accoda alla **stessa** risposta (una voce di registro:
+  «Rigenera» annulla anche il cambio di scena); all'ultima scena il copione si chiude (`ended`, riga di registro).
+- **Riquadro «Copione Attivo»** (`js/ui/script-panel.js`, `UI.renderScriptPanel`): lo stesso componente in `details#scrd`
+  → `#scrm` (Menu ≡ → Regia IA & Voce/Musica) e in `#gsscr` → `#scrg` (Schermo del Master, visibile solo con un Master
+  umano); comandi solo con `[data-scr="prev"|"intro"|"next"|"fight"]` (nessun id dentro, per non duplicarli). Nascosto con
+  `body[data-remote]`, nella Vista Giocatori (`.solo-master`) e vuoto se `game.remote`. Ogni comando ≥ 44×44px.
+- **Azioni Rapide**: con un copione le 3 `quickActions` della scena corrente vengono prima delle parole della scena, tolte
+  quelle già inviate dopo l'ultima introduzione (solo sul Master: i dispositivi non hanno il copione).
+- **Copione personale** (`AI.parseScriptText`): scene da righe «Scena N: …», «Capitolo …», «# …» o «1. …» (senza titoli,
+  un paragrafo per scena, al massimo 12); righe `Segreto:`, `PNG: nome | voce: … | atteggiamento: … | sa: …`,
+  `Scontro: 3 Goblin @ grotta`, `Avanza:`, `Azioni: a; b; c`; il testo prima della prima scena è la sinossi.
+- La suite è `strumenti-audit/runtime_fase8.py` (`FASE8_ONLY=taverna,avanza,copione,isolamento`); `isolamento` riusa
   `table`, `everything` e `wire` di `runtime_fase3.py`.

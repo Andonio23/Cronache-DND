@@ -1,7 +1,8 @@
 /* =====================================================================================
    CRONACHE — data/bestiary.js
    Bestiario essenziale per gli scontri avviati dalla narrazione del Master: statistiche base di
-   creature comuni, quanto basta per pedina, iniziativa e primo attacco.
+   creature comuni, quanto basta per pedina, iniziativa e primo attacco; serve anche agli scontri preconfigurati
+   delle Campagne Pronte (data/campaigns.js).
    Include materiale tratto dal System Reference Document 5.1 di Wizards of the Coast LLC,
    distribuito con licenza Creative Commons Attribution 4.0 (CC-BY-4.0):
    https://creativecommons.org/licenses/by/4.0/legalcode
@@ -30,7 +31,14 @@ const BESTIARY = [
   ['Ragno gigante', ['ragni giganti'], 14, 26, 3, 'Morso', 5, '1d8+3', 2],
   ['Ogre', ['ogre', 'ogri'], 11, 59, -1, 'Clava pesante', 6, '2d8+4', 2],
   ['Orsogufo', ['orsigufi', 'orsogufi'], 13, 59, 1, 'Artigli', 7, '2d8+5', 2],
-  ['Troll', ['troll'], 15, 84, 1, 'Artigli', 7, '2d6+4', 2]
+  ['Troll', ['troll'], 15, 84, 1, 'Artigli', 7, '2d6+4', 2],
+  /* creature degli scontri delle Campagne Pronte (data/campaigns.js) */
+  ['Armatura animata', ['armature animate'], 18, 33, 0, 'Schianto', 4, '1d6+2', 1],
+  ['Pipistrello gigante', ['pipistrelli giganti'], 13, 22, 3, 'Morso', 5, '1d6+3', 2],
+  ['Melma grigia', ['melme grigie'], 8, 22, -2, 'Pseudopodo', 3, '1d6+1', 1],
+  ['Progenie vampirica', ['progenie vampiriche'], 15, 82, 3, 'Artigli', 6, '2d4+3', 1],
+  ['Teppista', ['teppisti'], 11, 32, 0, 'Mazza', 4, '1d6+2', 1],
+  ['Spia', ['spie'], 12, 27, 2, 'Spada corta', 4, '1d6+2', 1]
 ].map(([nome, plurali, ca, pf, des, attacco, bonus, danni, dim]) => ({ nome, plurali, ca, pf, des, attacco, bonus, danni, dim }));
 /* per un nome sconosciuto: un avversario di basso livello */
 const GENERIC_FOE = { nome: 'Nemico', plurali: [], ca: 12, pf: 15, des: 1, attacco: 'Attacco', bonus: 3, danni: '1d8+1', dim: 1 };

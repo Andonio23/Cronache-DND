@@ -255,7 +255,9 @@ function directionStateBlock(session = Core.game) {
           .map(npc => `- ${npc.n}${npc.r ? ' (' + npc.r + ')' : ''}: ${[npc.v && 'voce ' + npc.v, npc.d && 'vuole ' + npc.d, npc.a && 'atteggiamento ' + npc.a].filter(Boolean).join('; ')}`)
           .join('\n')
     );
-  if (!Core.secretPlotReady(plot))
+  /* con un copione (Fase 8) la trama è già scritta: niente richiesta di inventarne una */
+  if (AI.scriptActive(session)) lines.push(`ATTO ATTUALE: ${plot.currentAct} di 3. La trama è quella del COPIONE: non scrivere righe TRAMA: o INDIZI: nella regia.`);
+  else if (!Core.secretPlotReady(plot))
     lines.push(
       'SCHEDA SEGRETA VUOTA: in questa risposta aggiungi nella regia le righe TRAMA: antagonista | obiettivo | colpo di scena e INDIZI: indizio 1; indizio 2; indizio 3' +
         (session.secret ? ', coerenti con la TRAMA SEGRETA già scritta.' : '.')

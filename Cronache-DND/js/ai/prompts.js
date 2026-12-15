@@ -183,7 +183,9 @@ function systemPromptStatic() {
       ? `\n\nCAMPAGNA: categoria ${cfg.cat || 'a scelta del Narratore'}; formato ${cfg.tipo || 'libero'}${typeDesc ? ' (' + typeDesc + ')' : ''}.`
       : '') +
     `\n\nTRAMA SEGRETA (non rivelarla): ${Core.game.secret || 'nessuna'}` +
-    (AI.secretPlotBlock() ? '\n\n' + AI.secretPlotBlock() : '')
+    (AI.secretPlotBlock() ? '\n\n' + AI.secretPlotBlock() : '') +
+    /* Narratore Fedele al Copione (js/ai/script.js): regole ferree e la sola scena corrente, in fondo perché prevalga */
+    (AI.scriptActive() ? '\n\n' + AI.scriptPromptBlock() : '')
   );
 }
 function systemPromptDynamic() {

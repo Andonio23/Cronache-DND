@@ -2,7 +2,7 @@
    CRONACHE — js/net/sync.js
    Partita condivisa. Il Master è l'unica fonte di verità:
    - verso Giocatori e Schermo Tavolo parte una copia COSTRUITA campo per campo (mai la
-     partita ripulita "per sottrazione"): niente note, trama, quaderno, strumenti del Master,
+     partita ripulita "per sottrazione"): niente note, trama, copione a scene, quaderno, strumenti del Master,
      impostazioni o chiavi; la Nebbia di Guerra toglie davvero caselle, elementi e pedine; dei
      mostri passa solo un'etichetta sullo stato di salute;
    - dai Giocatori arrivano richieste (CHAT_ACTION, DICE_ROLL, SKILL_CHECK_ROLL, INITIATIVE_ROLL,
@@ -453,8 +453,9 @@ function applyState(msg) {
     baseline = null;
     pendingLog = [];
     Core.game = Object.assign(Core.newSession(), { remote: true, started: true, you: -1, tracker: cleanTracker(null), logBase: 0 });
-    /* la regia segreta (Fase 7, js/ai/director.js) non esiste sui dispositivi: nemmeno vuota */
-    ['secretPlot', 'clocks', 'regiaPlan'].forEach(key => delete Core.game[key]);
+    /* la regia segreta (Fase 7, js/ai/director.js) e il copione a scene (Fase 8, js/ai/script.js) non esistono sui
+       dispositivi: nemmeno vuoti */
+    ['secretPlot', 'clocks', 'regiaPlan', 'scriptCampaign'].forEach(key => delete Core.game[key]);
     first = true;
   }
   const game = Core.game;

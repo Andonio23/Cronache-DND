@@ -410,7 +410,7 @@ function placeMessageControls() {
 }
 function addEntry(entry) {
   /* il piano <regia> non entra mai nel registro pubblico, qualunque sia la fonte del testo (Fase 7) */
-  if (entry.r === 'dm' && /<\s*\/?\s*regia\b/i.test(entry.t)) entry.t = AI.stripDirection(entry.t);
+  if (entry.r === 'dm' && /<\s*\/?\s*regia\b|\[\s*AVANZA[ _-]?SCENA/i.test(entry.t)) entry.t = AI.stripDirection(entry.t).trim();
   Core.game.log.push(entry);
   /* memoria episodica: ogni messaggio del Narratore (IA, Master umano o offline) aggiorna PNG, luoghi e missioni */
   if (entry.r === 'dm' && !entry.aside && !Core.game.remote) AI.updateStoryMemory(entry.t);
@@ -538,6 +538,11 @@ async function reply(extra, auto, isQuestion) {
         skip = violations.why;
       }
     }
+    /* copione (Fase 8): [AVANZA_SCENA] nel piano porta alla scena successiva, la cui introduzione si aggiunge a
+       questa stessa risposta (una sola voce di registro: «Rigenera» annulla anche il cambio di scena) */
+    const sceneStep = !aside && !isQuestion && Core.game === session && AI.scriptActive() && AI.wantsAdvance(plan),
+      upcoming = sceneStep ? AI.nextScene() : null;
+    if (upcoming) text = text.replace(/\s+$/, '') + '\n\n' + AI.sceneIntroText(upcoming);
     Media.VoceBardo.flushStream(text);
     genController = null;
     live && live.done();
@@ -571,12 +576,14 @@ async function reply(extra, auto, isQuestion) {
           ltm: clone(Core.game.ltm),
           sm: clone(Core.game.storyMemory),
           sp: clone(Core.game.secretPlot),
-          ck: clone(Core.game.clocks)
+          ck: clone(Core.game.clocks),
+          ...(AI.scriptActive() ? { sc: AI.scriptProgress() } : {})
         },
         mp: Core.game.map ? clone(Core.game.map) : null
       };
       addEntry({ r: 'dm', t: text });
       if (plan) AI.applyDirection(plan);
+      if (sceneStep) AI.advanceScene();
       if (skip) logSystem('Ignorato dal programma (fuori turno): ' + skip.join(' '));
       const need = await Engine.processNarratorTags(text);
       Core.game.snap.end = Core.game.log.length;
@@ -981,6 +988,7 @@ function regenerate() {
       if (mem.sm) Core.game.storyMemory = Core.cleanStoryMemory(mem.sm);
       if (mem.sp) Core.game.secretPlot = Core.cleanSecretPlot(mem.sp);
       if (mem.ck) Core.game.clocks = Core.cleanClocks(mem.ck);
+      if (mem.sc && AI.scriptActive()) Object.assign(Core.game.scriptCampaign, Core.cleanScriptProgress(mem.sc, Core.game.scriptCampaign.module.scenes));
     }
   }
   const text = Core.game.snap && Core.game.snap.li === lastIdx ? Core.game.snap.ax : '';

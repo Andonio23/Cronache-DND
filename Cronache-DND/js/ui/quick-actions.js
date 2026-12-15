@@ -4,7 +4,8 @@
    che con un tocco inviano un'azione, come se il giocatore l'avesse scritta.
    Da dove vengono, in ordine:
    1. le «3 opzioni» appena proposte dall'IA («✦ Opzioni» sull'ultimo messaggio del Narratore: UI.parseOptions);
-   2. le tre azioni dell'archetipo, sulla scena d'apertura dell'Avventura Rapida;
+   2. le tre azioni dell'archetipo, sulla scena d'apertura dell'Avventura Rapida; con un copione attivo (Fase 8,
+      js/ai/script.js) le tre azioni della scena corrente, tolte quelle già inviate dopo la sua introduzione;
    3. in combattimento, nel proprio turno: attacco, riparo, Schivata («Fine turno» è nella barra dello scontro);
    4. parole della scena (porta, voci, passi, rune, ferito, locanda…) → azioni su misura;
    5. azioni di riserva (esplora, parla, preparati al peggio).
@@ -14,7 +15,7 @@
    ===================================================================================== */
 (function (C) {
 'use strict';
-const { Core, Data, Engine, Events, UI } = C;
+const { AI, Core, Data, Engine, Events, UI } = C;
 const { $, escapeHtml, normText } = Core;
 
 const FALLBACK = ['Esploro i dintorni con cautela', 'Parlo con il personaggio più vicino', 'Mi preparo al peggio'];
@@ -68,6 +69,16 @@ function suggestions() {
   /* 2. scena d'apertura dell'Avventura Rapida */
   const arch = Data.ARCHETYPES.find(item => item.id === Core.game.cfg.rapida);
   if (arch && entry.t === arch.incipit) return arch.azioni.map(text => ({ text }));
+  /* 2b. copione: azioni della scena corrente (solo sul dispositivo del Master: i dispositivi non hanno il copione) */
+  const scripted = AI.currentScene();
+  let sceneActions = [];
+  if (scripted && scripted.quickActions.length) {
+    const log = Core.game.log;
+    let start = log.length - 1;
+    while (start >= 0 && !(log[start].r === 'dm' && AI.containsIntro(log[start].t, scripted))) start--;
+    const sent = new Set(start >= 0 ? log.slice(start).filter(item => item.r === 'pg').map(item => normText(item.t)) : []);
+    sceneActions = scripted.quickActions.filter(text => !sent.has(normText(text)));
+  }
   /* 4-5. parole della scena, poi riserva */
   /* i tag non contano; l'apertura di una battuta («…») diventa la parola segnaposto qqbattuta */
   const scene = normText(entry.t.replace(/\[[^\]\n]{1,250}\]/g, ' ').replace(/[«“]/g, ' qqbattuta ')),
@@ -75,7 +86,7 @@ function suggestions() {
       .filter(cue => cue.at >= 0)
       .sort((left, right) => left.at - right.at)
       .map(cue => cue.text);
-  const list = [...new Set([...found, ...FALLBACK])].slice(0, 3);
+  const list = [...new Set([...sceneActions, ...found, ...FALLBACK])].slice(0, 3);
   return list.map(text => ({ text }));
 }
 function renderQuickActions() {

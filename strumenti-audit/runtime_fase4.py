@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Simulazione headless della Fase 4 (restyling UX/UI) via file:// (Chromium, nessuna rete reale, casualità fissata).
-Verifica: Home «Taverna» con i tre percorsi (Avventura Rapida, Crea Eroe o Continua, Multigiocatore & Schermo
+Verifica: Home «Taverna» con i percorsi (Avventura Rapida, Crea Eroe o Continua, Multigiocatore & Schermo
 Tavolo) e la galleria degli 8 Archetipi pronti (schede complete di livello 1, avatar SVG in linea); flusso
 «Avventura Rapida» da un archetipo fino alla partita in meno di 3 clic, con incipit offline, personaggio nei
 tuoi personaggi e trama segreta scritta in background dall'IA; senza chiavi l'avvio funziona lo stesso.
@@ -93,9 +93,9 @@ async def home_run(pw, run):
         cards: document.querySelectorAll('#archg [data-arch]').length,
         svgs: [...document.querySelectorAll('#archg [data-arch] svg')].filter(s => s.getBBox().width > 0).length,
         tech: ['#n1', '#npg', '#npgai', '#lobbyb', '#hcamps', '#hpgs'].filter(s => { const e = document.querySelector(s); return e && e.getClientRects().length > 0; }) })""")
-    run.check('home: tre percorsi (Avventura Rapida, Crea Eroe o Continua, Multigiocatore & Schermo Tavolo)',
-              st['v'] == 'home' and len(st['paths']) == 3 and 'Avventura Rapida' in st['paths'][0] and 'Continua' in st['paths'][1]
-              and 'Schermo Tavolo' in st['paths'][2], st)
+    run.check('home: quattro percorsi (Avventura Rapida, Crea Eroe o Continua, Multigiocatore & Schermo Tavolo, Campagne Pronte & Copioni della Fase 8)',
+              st['v'] == 'home' and len(st['paths']) == 4 and 'Avventura Rapida' in st['paths'][0] and 'Continua' in st['paths'][1]
+              and 'Schermo Tavolo' in st['paths'][2] and 'Campagne Pronte' in st['paths'][3], st)
     run.check('Avventura Rapida aperta di default, pulsanti tecnici non in primo piano',
               st['sel'] == 'q' and st['open'] == ['q'] and st['tech'] == [], st)
     run.check('galleria con 8 archetipi e avatar SVG in linea visibili', st['cards'] == 8 and st['svgs'] == 8, st)
