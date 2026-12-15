@@ -143,3 +143,29 @@ prima di passare al checkpoint successivo.
 - **Mappa su telefono**: `#minit` in cima a `#mmain` (`UI.renderInitiativeStrip`, solo ≤ 768px) con i turni e
   «Fine turno».
 - La suite è `strumenti-audit/runtime_fase5.py` (`FASE5_ONLY=mobile,desktop`).
+
+## 10. Fase 6: voce, aspetto e regia IA
+- **Velocità del Narratore** (`js/media/voice.js`, `VoceBardo.setRate`, `st.rate`, salvata in `cr_voce`): da 0.7 a 1.6
+  a passi di 0.05. Vale per ogni lettura (`utterance.rate` del browser, `playbackRate` dei motori neurali), quindi anche
+  per «Riascolta» e «Prova voce». I comandi stanno in `#vrate` (Menu ≡ → Regia IA & Voce/Musica): `#vrs` (`data-vo="rate"`),
+  `#vrv`, i preset `[data-vrate]` e `#vrtest` (`data-vo="test"`, interrompe la lettura in corso).
+- **Aspetto & Colori** (`js/ui/theme-customizer.js`, `UI.Theme`, chiave `localStorage` `cronache_tema`): si carica nel
+  `<head>` subito dopo `js/core/namespace.js`, così il tema è già sull'`<html>` prima del primo disegno. Temi `taverna`
+  (nessuna sostituzione: sono i valori di `css/theme.css`), `gothic`, `forest`, `arcane`, `parchment_day` (chiaro) e
+  `custom`; trame `html[data-tex]` (`nessuna`, `grana`, `pietra`, `nebbia`) fatte solo di gradienti CSS. Pannello `#thd`
+  / `#thp` nel Menu ≡ → Impostazioni & Esporta.
+- **Colori nei CSS**: niente nuovi esadecimali fissi per superfici, bordi o testi. Si usano le variabili del tema
+  (`--bg`, `--panel`, `--panel2`, `--line`, `--ink`, `--mute`, `--acc`, `--gold2`, `--gold3`, `--bad`, `--ok`) e i
+  `color-mix()` fra di esse; gli estremi «più scuro» / «più chiaro» sono `--shade` / `--light` (mai `black` / `white`
+  nei mix), che i temi chiari invertono. Eccezioni: i bagliori dei dadi (NAT 20/1) e le anteprime dei temi (`.ths`).
+- **Regia IA** (`js/ai/story-memory.js`): Tono e Lunghezza sono `game.cfg.tono` / `game.cfg.lung` (validati in
+  `cleanCampaign`, letti con `AI.narrativeStyle()`), scelti in `#rgst` (Menu ≡). `AI.styleRules()` entra nel system prompt
+  statico; lo stato fisico e l'arma pronta del PG in `pgDynamicState`.
+- **Memoria episodica** `game.storyMemory` `{ summary, npcs, locations, activeQuests, turn }` (`Core.cleanStoryMemory`):
+  si aggiorna in `UI.addEntry` a ogni messaggio del Narratore (estrazione locale `AI.extractStory`: nel dubbio niente, mai
+  il nome di un PG) e dall'archivista (`AI.mergeStoryFromWorld`); entra nello STATO ATTUALE con `AI.storyMemoryBlock()`
+  e nell'istantanea di «Rigenera» (`snap.mem.sm`). È privata del Master: mai in `js/net/sync.js`.
+- **Narratore offline**: senza provider, in regia `ai_full`, un'azione riceve `AI.offlineNarration` (frasi di
+  `Data.OFFLINE_NARRATION` secondo tono, lunghezza, classe, tipo di azione ed esito dell'ultimo tiro; nessun tag). «✦ Opzioni»
+  e le continuazioni automatiche restano compito dell'IA.
+- La suite è `strumenti-audit/runtime_fase6.py` (`FASE6_ONLY=voce,tema,regia`).

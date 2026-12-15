@@ -410,6 +410,8 @@ function placeMessageControls() {
 }
 function addEntry(entry) {
   Core.game.log.push(entry);
+  /* memoria episodica: ogni messaggio del Narratore (IA, Master umano o offline) aggiorna PNG, luoghi e missioni */
+  if (entry.r === 'dm' && !entry.aside && !Core.game.remote) AI.updateStoryMemory(entry.t);
   if (document.body.dataset.v !== 'play') return;
   const logEl = $('#log');
   $('.typ')?.remove();
@@ -448,10 +450,40 @@ function setBusy(value) {
     logEl.scrollTop = logEl.scrollHeight;
   }
 }
+/* senza chiavi API il Narratore risponde offline (js/ai/story-memory.js): tono, classe, esito dei tiri e memoria */
+let offlineHinted = false;
+async function offlineReply() {
+  const session = Core.game;
+  setBusy(true);
+  UI.showError('');
+  await Core.wait(380);
+  if (Core.game !== session) {
+    setBusy(false);
+    return;
+  }
+  const lastAction = [...session.log].reverse().find(entry => entry.r === 'pg'),
+    text = AI.offlineNarration(lastAction ? lastAction.t : '', session);
+  addEntry({ r: 'dm', t: text });
+  Core.save();
+  setBusy(false);
+  Media.VoceBardo.speakAuto(text);
+  renderRequests();
+  UI.renderQuickSheet();
+  /* un solo avviso: quello dell'Avventura Rapida (js/ui/onboarding.js) dice già la stessa cosa */
+  if (!offlineHinted && !/offline/.test($('#toasts').textContent)) {
+    offlineHinted = true;
+    UI.Toast.show(
+      'Narratore offline: risposte brevi e atmosferiche. Aggiungi una chiave gratuita in Impostazioni per la narrazione completa dell\'IA.',
+      { timeout: 9000, actions: [{ label: 'Apri Impostazioni', primary: true, run: () => UI.openSettings() }, { label: 'Più tardi' }] }
+    );
+  }
+}
 async function reply(extra, auto, isQuestion) {
   if (busy || Core.game.remote) return;
   /* con un Master umano la narrazione dell'IA è spenta: decide js/ui/master-panel.js */
   if (UI.regiaMode() !== 'ai_full') return UI.masterReply(extra, auto, isQuestion);
+  /* le richieste a parte («✦ Opzioni») e le continuazioni automatiche restano compito dell'IA */
+  if (!UI.hasProvider() && !extra && !auto) return offlineReply();
   const session = Core.game,
     aside = !!extra && !auto;
   let again = false,
@@ -529,7 +561,8 @@ async function reply(extra, auto, isQuestion) {
           notes: Core.game.notes,
           wsync: Core.game.wsync,
           sum: Core.game.sum,
-          ltm: clone(Core.game.ltm)
+          ltm: clone(Core.game.ltm),
+          sm: clone(Core.game.storyMemory)
         },
         mp: Core.game.map ? clone(Core.game.map) : null
       };
@@ -935,6 +968,7 @@ function regenerate() {
       Core.game.wsync = Math.min(mem.wsync, lastIdx);
       Core.game.sum = Math.min(mem.sum, lastIdx);
       if (mem.ltm) Core.game.ltm = AI.cleanMemory(mem.ltm);
+      if (mem.sm) Core.game.storyMemory = Core.cleanStoryMemory(mem.sm);
     }
   }
   const text = Core.game.snap && Core.game.snap.li === lastIdx ? Core.game.snap.ax : '';

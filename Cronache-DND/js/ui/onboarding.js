@@ -65,7 +65,7 @@ function renderPreview() {
  <div class="kp"><div><small>CA</small><b>${Engine.armorClass(pg)}</b></div><div><small>PF</small><b>${pg.pfmax}</b></div><div><small>Iniz.</small><b>${signed(Engine.initiativeTotal(pg))}</b></div><div><small>Ruolo</small><b class="aps">${escapeHtml(arch.ruolo)}</b></div></div>
  <small class="apl"><b>Armi:</b> ${escapeHtml(pg.att.map(attack => attack.nome).join(', '))}${spells ? `<br><b>Magia:</b> ${escapeHtml(spells)}` : ''}</small>
  <button type="button" class="pri apgo" id="qgo" data-qgo="${arch.id}">Entra nell'Avventura</button>
- <small class="apk">${noKey ? 'Senza una chiave IA leggerai l’incipit e potrai aggiungere la chiave gratuita in Impostazioni quando vuoi far rispondere il Narratore.' : 'Il Narratore IA è pronto: la scena parte subito.'} L’eroe viene salvato anche tra i tuoi personaggi.</small>`;
+ <small class="apk">${noKey ? 'Senza una chiave IA il Narratore risponde offline, in breve; aggiungi la chiave gratuita in Impostazioni per la narrazione completa.' : 'Il Narratore IA è pronto: la scena parte subito.'} L’eroe viene salvato anche tra i tuoi personaggi.</small>`;
 }
 function selectArch(id, focus) {
   if (!archById(id)) return;
@@ -156,7 +156,7 @@ function quickStart(id) {
     Events.emit('quickStart', { arch: arch.id });
     if (UI.hasProvider()) writeSecretPlot(arch);
     else
-      UI.Toast.show('Il Narratore IA risponde quando aggiungi una chiave gratuita (Gemini, Groq, OpenRouter o Mistral).', {
+      UI.Toast.show('Senza chiave il Narratore risponde offline, in breve. Aggiungi una chiave gratuita (Gemini, Groq, OpenRouter o Mistral) per la narrazione completa dell’IA.', {
         timeout: 12000,
         actions: [{ label: 'Apri Impostazioni', primary: true, run: () => UI.openSettings() }, { label: 'Più tardi' }]
       });

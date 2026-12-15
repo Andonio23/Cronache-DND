@@ -148,7 +148,199 @@ Battute pronte, una per riga, nel formato Nome: «battuta».
 ### CONSIGLI AL MASTER
 Due o tre suggerimenti brevi: segreti da tenere, possibili sviluppi, regole da ricordare.`;
 
+/* ================= Fase 6 · regia IA evoluta (js/ai/story-memory.js) ================= */
+/* tono del Narratore: [id, etichetta, istruzione per il system prompt] (game.cfg.tono) */
+const NARRATIVE_TONES = [
+  [
+    'epico',
+    'Epico Classico',
+    'fantasy classico ed eroico: meraviglia, coraggio e immagini solenni, ritmo ampio ma senza retorica vuota; i nemici sono temibili e le vittorie si conquistano.'
+  ],
+  [
+    'cupo',
+    'Cupo / Gothic',
+    "gotico e opprimente: decadenza, luce scarsa, paura sottile e presagi; l'orrore si suggerisce più che mostrarlo e ogni speranza ha un prezzo."
+  ],
+  [
+    'ironico',
+    'Ironico da Taverna',
+    'leggero e ironico, da taverna: umorismo asciutto, PNG pittoreschi e battute brevi, senza spezzare la tensione quando la posta in gioco è alta.'
+  ],
+  [
+    'investigativo',
+    'Investigativo',
+    "da indagine: indizi concreti e verificabili, dettagli che contano, testimoni che mentono o tacciono; premia l'osservazione e non rivelare la soluzione."
+  ]
+];
+/* lunghezza delle risposte: [id, etichetta, istruzione] (game.cfg.lung) */
+const NARRATIVE_LENGTHS = [
+  ['rapida', 'Rapida (1 paragrafo)', 'un solo paragrafo breve, circa 50-90 parole.'],
+  ['bilanciata', 'Bilanciata (2-3 paragrafi)', '2-3 paragrafi brevi, circa 120-180 parole.'],
+  [
+    'cinematografica',
+    'Cinematografica (dettagliata)',
+    '3-5 paragrafi dettagliati, circa 220-320 parole, con inquadrature, suoni e movimento come in una scena di film.'
+  ]
+];
+/* limiti della memoria episodica (game.storyMemory) */
+const STORY_MEMORY = {
+  NPCS_MAX: 24,
+  PLACES_MAX: 16,
+  QUESTS_MAX: 10,
+  BEATS: 4,
+  CHRONICLE_TAIL: 420,
+  SUMMARY_MAX: 900,
+  BLOCK_MAX: 1600
+};
+/* Narratore offline: frasi per tono, reazioni per tipo di azione ed esito, sapore di classe */
+const OFFLINE_NARRATION = {
+  /* il testo dell'azione è normalizzato (minuscole, senza accenti) */
+  INTENTS: [
+    ['attacco', /\b(attacc|colpisc|fendent|affond|tiro con l'arco|scocco|scaglio|carico|mena|spada|ascia|mazza|pugnal|uccid)/],
+    ['magia', /\b(lancio|incantesim|incanto|magia|evoco|invoco|prego|preghiera|benedi)/],
+    ['parola', /\b(chiedo|parlo|dico|domando|saluto|convinc|persuad|minacc|contratt|rispondo|racconto|spiego)|[«"]/],
+    ['furtivo', /\b(furtiv|nascond|sgattaiol|in silenzio|origli|di soppiatto|scassin|borseggi)/],
+    ['esame', /\b(esamin|cerco|osserv|guardo|ispezion|indag|fruga|frugo|controll|studio|leggo|ascolto|annus)/],
+    ['riposo', /\b(riposo|dormo|mangio|bevo|mi siedo|accampo|medico|curo)/],
+    ['movimento', /\b(vado|entro|seguo|corro|salgo|scendo|mi avvicin|esco|apro|attravers|avanz|torno|raggiung|scappo|fuggo)/]
+  ],
+  CLASS_FLAVOR: {
+    Barbaro: 'con la furia che ti formicola sotto la pelle',
+    Bardo: 'con una battuta già pronta sulle labbra',
+    Chierico: 'stringendo il simbolo sacro',
+    Druido: 'ascoltando il respiro della natura intorno a te',
+    Guerriero: 'con la calma di chi ha passato la vita in prima linea',
+    Ladro: 'con passo leggero e occhi che non perdono nulla',
+    Mago: 'mentre la tua mente addestrata cataloga ogni anomalia',
+    Monaco: 'con il respiro lento e il corpo pronto',
+    Paladino: 'con il giuramento che ti arde nel petto',
+    Ranger: 'leggendo il terreno come una pagina aperta',
+    Stregone: 'mentre la magia nel tuo sangue freme',
+    Warlock: 'mentre il patto ti sussurra ai margini della mente',
+    _: 'con i sensi all’erta'
+  },
+  OPEN: {
+    epico: [
+      'Il vento porta odore di ferro e di pioggia lontana, e per un istante il mondo sembra trattenere il respiro.',
+      'Una luce dorata filtra tra le nubi e accende ogni dettaglio: la pietra consumata, la polvere sospesa, il tuo respiro che si condensa.',
+      'Il richiamo lontano di un corno si spegne tra le colline, e il silenzio che lascia ha il peso di una promessa.',
+      'Le torce crepitano e allungano le ombre sui muri, come se gli antichi eroi di queste terre si fossero fermati a guardare.',
+      'Sotto i tuoi stivali la terra pare ricordare ogni battaglia combattuta qui; l’aria vibra di qualcosa di antico.'
+    ],
+    cupo: [
+      'Una goccia cade da qualche parte nel buio, poi un’altra, con il ritmo paziente di un orologio che conta all’indietro.',
+      'L’odore di cera fredda e terra umida ti si attacca alla gola; la luce, qui, sembra aver paura di arrivare.',
+      'Il legno geme sotto un peso che non vedi, e oltre il cerchio della lanterna qualcosa sembra smettere di respirare.',
+      'La nebbia si muove contro il vento. Nessun uccello canta, e il freddo ha il sapore metallico del sangue vecchio.',
+      'Sui muri, macchie scure disegnano forme che preferiresti non riconoscere; da lontano arriva un rintocco stonato.'
+    ],
+    ironico: [
+      'Da qualche parte un gallo canta con almeno tre ore di ritardo, e nessuno ha il coraggio di dirglielo.',
+      'L’aria sa di birra versata, cipolle e decisioni discutibili: in pratica, profumo d’avventura.',
+      'Un gatto spelacchiato ti fissa con l’aria di chi ha visto eroi migliori, peggiori e soprattutto più puliti.',
+      'Il vento scompiglia i capelli a tutti tranne che a te, per ragioni che il destino si guarda bene dallo spiegare.',
+      'Un ubriaco intona una ballata sulle tue gesta: sbaglia nome, luogo e quasi tutto il resto, ma con grande trasporto.'
+    ],
+    investigativo: [
+      'Tre cose, una dopo l’altra: un’impronta parziale nel fango, un odore di olio da lampada, una porta chiusa con troppa cura.',
+      'I dettagli parlano, se li si ascolta: un graffio recente, la polvere spostata da poco, un silenzio che qualcuno ha preparato.',
+      'C’è qualcosa che non torna. Lo senti prima di vederlo, come una nota stonata in una melodia conosciuta.',
+      'La scena è troppo ordinata per essere innocente: ogni oggetto sembra al suo posto, tranne uno.',
+      'Un rumore di passi si interrompe a metà; chiunque fosse, sapeva di essere osservato.'
+    ]
+  },
+  NAT: {
+    nat20: ['È uno di quei momenti che i bardi canteranno per anni.', 'Per un battito, il destino stesso sembra fare il tifo per te.'],
+    nat1: ['Il destino, oggi, ha un pessimo senso dell’umorismo.', 'Qualcosa va storto nel peggiore dei modi possibili.']
+  },
+  REACT: {
+    attacco: {
+      ok: [
+        'Il tuo colpo trova un varco {fl}: l’avversario arretra barcollando e la sua guardia, per un istante, vacilla.',
+        'L’acciaio morde la carne {fl}; il nemico soffoca un grido e ti guarda con occhi diversi.'
+      ],
+      ko: [
+        'Il colpo fende l’aria a un soffio dal bersaglio, e l’avversario ne approfitta per riprendere posizione.',
+        'Il nemico devia all’ultimo istante; il contraccolpo ti vibra lungo il braccio come un avvertimento.'
+      ],
+      neutro: [
+        'Il tuo gesto non passa inosservato: l’avversario serra la guardia {fl} e cerca un’apertura nella tua.',
+        'Lo scontro si fa vicino; ogni respiro dell’avversario, ora, ti arriva distinto {fl}.'
+      ]
+    },
+    magia: {
+      ok: ['L’energia risponde al tuo richiamo {fl}: l’aria si increspa e per un battito tutto si piega alla tua volontà.'],
+      ko: ['La magia sfrigola e si disperde come fumo; resta solo un odore di ozono e un formicolio alle dita.'],
+      neutro: ['Le parole antiche ti salgono alle labbra {fl}, e qualcosa, nell’aria, si mette in ascolto.']
+    },
+    parola: {
+      ok: ['Le tue parole fanno breccia: lo sguardo di chi ti ascolta si ammorbidisce, e sembra pronto a dirti di più.'],
+      ko: ['Chi ti ascolta si irrigidisce; un’ombra di sospetto gli passa sul viso prima che distolga lo sguardo.'],
+      neutro: ['Chi ti ascolta resta un momento in silenzio, soppesando ogni parola {fl}, poi si schiarisce la voce per rispondere.']
+    },
+    furtivo: {
+      ok: ['Ti muovi come un’ombra tra le ombre {fl}; nessuno si volta, nessuno sospetta.'],
+      ko: ['Un’asse cigola sotto il tuo peso. Da qualche parte, una voce si interrompe di colpo.'],
+      neutro: ['Trattieni il respiro e scivoli avanti {fl}, contando i passi e i battiti del cuore.']
+    },
+    esame: {
+      ok: ['Il tuo sguardo coglie ciò che altri avrebbero ignorato {fl}: un dettaglio fuori posto, piccolo ma eloquente.'],
+      ko: ['Per quanto cerchi, i dettagli ti sfuggono come sabbia tra le dita; eppure la sensazione che manchi qualcosa resta.'],
+      neutro: ['Scruti la scena {fl}: la luce, le ombre, i segni lasciati da chi è passato prima di te.']
+    },
+    riposo: {
+      ok: ['Il tempo scorre lento; il corpo si scioglie e i pensieri tornano in ordine, uno dopo l’altro.'],
+      ko: ['Il riposo arriva a fatica, interrotto da rumori che forse hai solo immaginato.'],
+      neutro: ['Ti concedi una pausa {fl}; intorno a te, il mondo continua a muoversi senza fretta.']
+    },
+    movimento: {
+      ok: ['Avanzi sicuro {fl}; il luogo si apre davanti a te e rivela un passaggio che prima non avevi notato.'],
+      ko: ['Il terreno ti tradisce per un attimo e perdi il ritmo; quando ti rialzi, qualcosa è cambiato intorno a te.'],
+      neutro: ['Avanzi {fl}; a ogni passo il luogo cambia, e nuovi dettagli emergono dalla penombra.']
+    },
+    generico: {
+      ok: ['La tua scelta dà subito frutto {fl}: il mondo sembra rispondere, e un nuovo spiraglio si apre.'],
+      ko: ['Le cose non vanno come speravi; il prezzo dell’errore non è ancora chiaro, ma si avvicina.'],
+      neutro: ['Il mondo reagisce alla tua scelta {fl}, e la scena prende una piega nuova.']
+    }
+  },
+  HURT: [
+    'Le ferite pulsano a ogni movimento, ricordandoti quanto poco margine ti resta.',
+    'Il sangue ti martella nelle tempie; ogni respiro brucia un po’ di più.'
+  ],
+  QUEST: 'Il pensiero di {q} non ti lascia: ogni indizio, qui, potrebbe avvicinarti alla meta.',
+  PLACE: 'Qui, a {p}, ogni pietra sembra avere una storia da raccontare.',
+  DETAIL: {
+    epico: ['In alto, uno stendardo sbiadito si agita nel vento, e per un istante ti pare di udire il clangore di eserciti lontani.'],
+    cupo: ['Un filo d’aria gelida ti sfiora la nuca, come una mano che non c’è; la fiamma più vicina si piega e quasi si spegne.'],
+    ironico: ['Poco lontano, due mercanti litigano sul prezzo di una capra con la serietà di due re che trattano la pace.'],
+    investigativo: ['Annoti mentalmente ogni particolare: la posizione delle ombre, l’ora probabile, chi poteva essere qui e chi giura di non esserci stato.']
+  },
+  CLOSE: {
+    epico: [
+      'Il cammino si apre davanti a te, e l’eco di qualcosa di grande attende solo la tua prossima mossa. Che cosa fai?',
+      'Lontano, un bagliore promette pericolo e gloria in egual misura. Come rispondi al richiamo?'
+    ],
+    cupo: [
+      'Poi, nel silenzio, qualcosa bussa tre volte. Lentamente. Che cosa fai?',
+      'L’ombra davanti a te sembra più vicina di un attimo fa. Resti, o ti allontani?'
+    ],
+    ironico: [
+      'Il destino ti guarda, sospira, e aspetta con pazienza la tua prossima trovata. Allora?',
+      'Da qualche parte qualcuno sta già scommettendo su di te; resta da vedere in quale direzione. Che cosa fai?'
+    ],
+    investigativo: [
+      'Manca un pezzo, e hai la sensazione che qualcuno speri che tu non lo trovi. Da dove cominci?',
+      'Una domanda resta sospesa nell’aria: chi aveva interesse a nasconderlo? Quale pista segui?'
+    ]
+  }
+};
+
 Object.assign(C.Data, {
+  NARRATIVE_TONES,
+  NARRATIVE_LENGTHS,
+  STORY_MEMORY,
+  OFFLINE_NARRATION,
   CATEGORIES,
   CAMPAIGN_TYPES,
   NARRATOR_RULES,

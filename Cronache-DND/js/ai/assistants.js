@@ -154,6 +154,8 @@ async function updateMemory(force) {
       return !pcNames.some(pc => name === pc || name.startsWith(pc + ' '));
     });
     item.notes = Core.capNotes(text);
+    /* memoria episodica: luogo, PNG e missioni dell'archivista e la nuova cronaca (js/ai/story-memory.js) */
+    AI.mergeStoryFromWorld(item);
     item.wsync = Math.max(item.wsync, end);
     item.arcFail = 0;
     /* la finestra dei messaggi inviati al Narratore (item.sum) la gestisce la memoria a lungo termine (js/ai/memory.js) */

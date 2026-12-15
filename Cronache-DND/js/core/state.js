@@ -455,6 +455,26 @@ function cleanMaster(raw) {
     }));
   return master;
 }
+/* memoria episodica della storia (js/ai/story-memory.js): privata del Master, non entra in js/net/sync.js */
+const newStoryMemory = () => ({ summary: '', npcs: [], locations: [], activeQuests: [], turn: 0 });
+function cleanStoryMemory(raw) {
+  const memory = newStoryMemory(),
+    caps = Data.STORY_MEMORY;
+  if (!raw || typeof raw !== 'object') return memory;
+  const list = (value, max) => (Array.isArray(value) ? value.filter(item => item && typeof item === 'object').slice(-max) : []);
+  memory.summary = clampStr(raw.summary, caps.SUMMARY_MAX).trim();
+  memory.npcs = list(raw.npcs, caps.NPCS_MAX)
+    .map(npc => ({ n: clampStr(npc.n, 60).trim(), r: clampStr(npc.r, 40).trim(), t: clampInt(npc.t, 0, 0, 1e6) }))
+    .filter(npc => npc.n);
+  memory.locations = list(raw.locations, caps.PLACES_MAX)
+    .map(place => ({ n: clampStr(place.n, 80).trim(), k: clampStr(place.k, 30).trim(), t: clampInt(place.t, 0, 0, 1e6) }))
+    .filter(place => place.n);
+  memory.activeQuests = list(raw.activeQuests, caps.QUESTS_MAX)
+    .map(quest => ({ q: clampStr(quest.q, 120).trim(), t: clampInt(quest.t, 0, 0, 1e6) }))
+    .filter(quest => quest.q);
+  memory.turn = clampInt(raw.turn, 0, 0, 1e6);
+  return memory;
+}
 const newSession = () => ({
   id: '',
   pl: [],
@@ -477,6 +497,7 @@ const newSession = () => ({
   arcFail: 0,
   map: null /* mappa tattica (js/engine/map.js) */,
   ltm: { luoghi: [], scelte: [], blocchi: 0, msgs: 0 } /* memoria a lungo termine (js/ai/memory.js) */,
+  storyMemory: newStoryMemory() /* memoria episodica (js/ai/story-memory.js) */,
   regia: 'ai_full' /* modalità di regia (Data.REGIA_MODES) */,
   master: newMaster() /* strumenti del Master umano */
 });
@@ -548,6 +569,9 @@ function cleanCampaign(j) {
   campaign.cfg = { cat: clampStr(j.cfg?.cat, 60), tipo: Object.hasOwn(CAMPAIGN_TYPES, j.cfg?.tipo) ? j.cfg.tipo : '' };
   /* campagna nata dall'Avventura Rapida (js/ui/onboarding.js): id dell'archetipo, decide la vista predefinita */
   if (Data.ARCHETYPES.some(arch => arch.id === j.cfg?.rapida)) campaign.cfg.rapida = j.cfg.rapida;
+  /* tono e lunghezza del Narratore scelti nel Menu ≡ (js/ai/story-memory.js) */
+  if (Data.NARRATIVE_TONES.some(tone => tone[0] === j.cfg?.tono)) campaign.cfg.tono = j.cfg.tono;
+  if (Data.NARRATIVE_LENGTHS.some(length => length[0] === j.cfg?.lung)) campaign.cfg.lung = j.cfg.lung;
   campaign.notes = capNotes(clampStr(j.notes, 12000));
   campaign.secret = clampStr(j.secret, 8000);
   campaign.sum = clampInt(j.sum, 0, 0, campaign.log.length);
@@ -560,6 +584,7 @@ function cleanCampaign(j) {
   campaign.combat = cleanCombat(oldIni ? { ...(j.combat || {}), active: true, initiativePending: true } : j.combat, count);
   campaign.map = Engine.cleanMap(j.map);
   campaign.ltm = AI.cleanMemory(j.ltm);
+  campaign.storyMemory = cleanStoryMemory(j.storyMemory);
   campaign.regia = cleanRegia(j.regia);
   campaign.master = cleanMaster(j.master);
   campaign.started = campaign.log.length > 0;
@@ -588,7 +613,8 @@ function cleanCampaign(j) {
                   notes: capNotes(clampStr(j.snap.mem.notes, 12000)),
                   wsync: clampInt(j.snap.mem.wsync, 0, 0, 1e6),
                   sum: clampInt(j.snap.mem.sum, 0, 0, 1e6),
-                  ...(j.snap.mem.ltm ? { ltm: AI.cleanMemory(j.snap.mem.ltm) } : {})
+                  ...(j.snap.mem.ltm ? { ltm: AI.cleanMemory(j.snap.mem.ltm) } : {}),
+                  ...(j.snap.mem.sm ? { sm: cleanStoryMemory(j.snap.mem.sm) } : {})
                 }
               : null
         }
@@ -821,6 +847,8 @@ Object.assign(Core, {
   cleanWorld,
   capNotes,
   newCombat,
+  newStoryMemory,
+  cleanStoryMemory,
   newSession,
   REGIA_IDS,
   cleanRegia,

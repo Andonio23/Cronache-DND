@@ -130,8 +130,21 @@ function pgStaticSheet(character, i) {
 }
 /* parte variabile: cambia quasi a ogni turno, quindi va in fondo */
 function pgDynamicState(character, i) {
+  const ratio = character.pfmax ? character.pf / character.pfmax : 1,
+    weapon = Engine.weaponList(character)[0];
   const parts = [
     `PF ${character.pf}/${character.pfmax}${character.pft ? ' + ' + character.pft + ' temporanei' : ''}`,
+    'stato fisico ' +
+      (character.pf <= 0
+        ? 'privo di sensi'
+        : ratio <= 0.25
+          ? 'gravemente ferito'
+          : ratio <= 0.5
+            ? 'ferito'
+            : ratio < 1
+              ? 'lievemente ferito'
+              : 'illeso'),
+    ...(weapon && weapon.nome ? ['arma pronta ' + weapon.nome] : []),
     `dadi vita rimasti ${character.livello - character.dvSpesi}/${character.livello}`
   ];
   const slotList = character.slot
@@ -156,6 +169,8 @@ function systemPromptStatic() {
     typeDesc = CAMPAIGN_TYPES[cfg.tipo];
   return (
     NARRATOR_RULES +
+    '\n\n' +
+    AI.styleRules() +
     (pgCount > 1
       ? `\n\nAl tavolo giocano ${pgCount} personaggi a turno dallo stesso dispositivo: i messaggi dei giocatori iniziano con il nome del personaggio. Dai spazio a tutti.`
       : '') +
@@ -174,6 +189,9 @@ function systemPromptDynamic() {
   /* memoria a lungo termine (js/ai/memory.js): luoghi visitati e scelte fatte dei messaggi ormai fuori finestra */
   const longTerm = AI.memorySummary();
   if (longTerm) lines.push(longTerm);
+  /* memoria episodica compatta (js/ai/story-memory.js): riassunto, luoghi, PNG, missioni attive, aperture recenti */
+  const episodic = AI.storyMemoryBlock();
+  if (episodic) lines.push(episodic);
   lines.push(`LUOGO: ${world.place || 'non registrato'}\nMOMENTO: ${world.time || 'non registrato'}`);
   const questList = world.quests.filter(fighter => fighter.title);
   lines.push(

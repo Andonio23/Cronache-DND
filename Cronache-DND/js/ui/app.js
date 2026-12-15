@@ -1566,6 +1566,28 @@ $('#kfile').onchange = async event => {
   });
 })();
 
+/* ================= tono e lunghezza del Narratore (Menu ≡ → Regia IA & Voce/Musica) ================= */
+(() => {
+  const fill = (selector, list) =>
+    ($(selector).innerHTML = list.map(item => `<option value="${item[0]}">${escapeHtml(item[1])}</option>`).join(''));
+  fill('#rtono', Data.NARRATIVE_TONES);
+  fill('#rlung', Data.NARRATIVE_LENGTHS);
+  const sync = () => {
+    const style = AI.narrativeStyle();
+    $('#rtono').value = style.tono;
+    $('#rlung').value = style.lung;
+  };
+  document.addEventListener('change', event => {
+    const key = event.target.dataset && event.target.dataset.nstyle;
+    if (!key) return;
+    AI.setNarrativeStyle(key, event.target.value);
+    sync();
+  });
+  $('#cmenu').addEventListener('click', sync);
+  Events.on('state', sync);
+  sync();
+})();
+
 /* ================= Vista Storia / Vista Tavolo Completo ================= */
 /* preferenza di questo dispositivo (localStorage); senza scelta: Vista Storia per i Giocatori remoti e per le
    campagne nate dall'Avventura Rapida, Tavolo Completo per tutti gli altri (Master con campagne tattiche) */

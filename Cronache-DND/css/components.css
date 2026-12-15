@@ -2624,7 +2624,7 @@ body[data-rg]:not([data-rg="ai_full"]) .solo-ia {
 }
 
 /* ----- dispositivi remoti: niente strumenti del Master né comandi di regia ----- */
-body[data-remote] :is(#mvb, #cnew, #back, #clist, .mmenu .mlab, #cbb, #opt, #rg, #mctl, #flush, #qs, #who, #mempty .mnf, #mnew, #gpan, #qpan),
+body[data-remote] :is(#mvb, #rgst, #cnew, #back, #clist, .mmenu .mlab, #cbb, #opt, #rg, #mctl, #flush, #qs, #who, #mempty .mnf, #mnew, #gpan, #qpan),
 body[data-remote] .tabs :is([data-t='g'], [data-t='q']),
 body[data-remote] [data-mtool='disegna'],
 body[data-remote] [data-mtool='pedina'],
@@ -3561,6 +3561,27 @@ body[data-remote="display"] .hbx {
 .msec #mvb {
   justify-self: start;
 }
+/* ================= Fase 6 · tono e lunghezza del Narratore (Menu ≡ → Regia IA & Voce/Musica) ================= */
+.rgst {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.rgst .f {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+}
+.rgst .f span {
+  font-size: calc(var(--fs) - 2px);
+  color: var(--mute);
+}
+.rgst select {
+  min-height: 44px;
+  width: 100%;
+  min-width: 0;
+}
 /* ================= Fase 6 · velocità del Narratore (Menu ≡ → Regia IA & Voce/Musica) ================= */
 .vrate {
   display: grid;
@@ -3657,6 +3678,9 @@ body[data-remote="display"] .hbx {
   display: grid;
   gap: 8px;
   padding: 0 10px 10px;
+}
+.thl {
+  margin-top: 2px;
 }
 .thg {
   display: grid;

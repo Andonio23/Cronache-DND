@@ -9,8 +9,12 @@ b) tema: pannello «Aspetto & Colori» nel Menu ≡ (6 temi atmosferici, 4 selet
    «Ripristina predefiniti»): variabili CSS del documento per ogni preset, varianti calcolate dai colori personalizzati,
    tema chiaro con color-scheme light, avviso di contrasto basso, persistenza in localStorage (cronache_tema) e tema già
    applicato quando nasce il <body> (nessun lampo del tema predefinito), comandi da 44px anche su telefono;
+c) regia: selettori Tono e Lunghezza nel Menu ≡ salvati nella campagna; system prompt con regole di stile (mai al posto del
+   PG, anti-ripetizione, dettagli sensoriali, gancio finale) e stato fisico/arma del PG; storyMemory (summary, npcs,
+   locations, activeQuests) aggiornata a ogni messaggio dall'estrazione locale e dall'archivista, iniettata nel contesto,
+   persistente e privata del Master; Narratore offline senza chiavi coerente con tono, lunghezza, classe e 20 naturale.
 uso: python -I runtime_fase6.py <index_progetto.html> <out.json> [cartella_screenshot]
-(FASE6_ONLY=voce,tema per un solo scenario)
+(FASE6_ONLY=voce,tema,regia per un solo scenario)
 """
 import json, os, sys, asyncio
 if os.path.isdir('/opt/pw-browsers'): os.environ.setdefault('PLAYWRIGHT_BROWSERS_PATH', '/opt/pw-browsers')
@@ -46,6 +50,10 @@ TTS = r"""(() => {
   Object.defineProperty(window, 'speechSynthesis', { configurable: true, get: () => fake });
 })();"""
 
+NO_KEYS = r"""(() => { try {
+  localStorage.setItem('cr_cfg', JSON.stringify([{ name: 'Groq', key: '', on: false }, { name: 'Google Gemini', key: '', on: false },
+    { name: 'OpenRouter', key: '', on: false }, { name: 'Mistral', key: '', on: false }]));
+} catch (e) {} })();"""
 N1 = 'La pioggia batte sulle tegole della locanda. Il vecchio oste Doran ti osserva in silenzio, poi indica la porta sul retro.'
 LONG = 'Questa è una lunga lettura di prova che deve essere interrotta. ' * 6
 
@@ -84,7 +92,7 @@ async def setup(pw, run, script, init_js=(), viewport=(1366, 900), touch=False):
             return
         body = req.post_data or ''
         low = body[:8000].lower()
-        if 'prepara la trama segreta' in low:
+        if 'prepara la trama segreta' in body.lower():
             text = 'Antagonista: il Custode. Primo atto: la statua.'
         elif 'archivista' in low or 'lungo termine' in low or '"response_format"' in body:
             text = json.dumps({'place': 'Locanda del Cinghiale', 'time': 'sera', 'quests': [{'title': 'Trovare il mago scomparso', 'status': 'attiva', 'note': ''}],
@@ -309,17 +317,138 @@ async def theme_run(pw, run):
     await page.tap('[data-theme-preset="forest"]')
     await page.wait_for_timeout(150)
     st = await ev(page, """(() => { const m = document.querySelector('#camps').getBoundingClientRect();
-        const ctl = [...document.querySelectorAll('#thd > summary, #thp button, #thp input, #thp select, #vrate button, #vrate input')];
+        const ctl = [...document.querySelectorAll('#thd > summary, #thp button, #thp input, #thp select, #vrate button, #vrate input, #rgst select')];
         return { small: ctl.filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.height < 43.5 || r.width < 43.5); }).map(e => e.id || e.dataset.themePreset || e.dataset.themeColor || e.dataset.vrate || e.tagName),
                  out: ctl.filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.right > m.right + 1 || r.left < m.left - 1); }).map(e => e.id || e.tagName),
                  sw: document.documentElement.scrollWidth, theme: document.documentElement.dataset.theme }; })()""")
-    run.check('telefono 390×844: i comandi di Aspetto & Colori e della velocità della voce hanno target da 44px e restano nel Menu ≡',
+    run.check('telefono 390×844: i comandi di Aspetto & Colori, della velocità della voce e di Tono/Lunghezza hanno target da 44px e restano nel Menu ≡',
               not st['small'] and not st['out'] and st['sw'] <= 390 and st['theme'] == 'forest', st)
     await shot(page, 'f6-tema-telefono')
     await browser.close()
 
 
-SCENARIOS = (('voce', voice_run), ('tema', theme_run))
+# ======================= c) Regia IA evoluta: tono, lunghezza, memoria episodica, Narratore offline =======================
+N_MEM = ('Il fabbro Doran ti accoglie sulla soglia della bottega, le mani nere di fuliggine. Ti chiede di ritrovare la spada rubata '
+         'nella cripta di Valdombra, prima che cali la notte.')
+N_PLAIN2 = 'Il fuoco della forgia crepita. Doran attende una tua risposta, braccia conserte.'
+STORY = "JSON.parse(JSON.stringify(Cronache.Core.game.storyMemory))"
+NEGATIVE = ['Nel bosco di notte senti un ululato lontano.', 'La statua del fondatore ha gli occhi incisi di rune.',
+            'Il mercante ti guarda senza dire nulla.', 'Mentre cammini, la Luna illumina il sentiero.', 'Elaith Lunargento si guarda intorno.']
+
+
+def prompt_of(body):
+    try:
+        data = json.loads(body)
+        return '\n'.join(m.get('content', '') if isinstance(m.get('content'), str) else json.dumps(m.get('content')) for m in data.get('messages', []))
+    except Exception:
+        return body
+
+
+async def regia_run(pw, run):
+    browser, ctx, page = await setup(pw, run, [N_MEM, N_PLAIN2])
+    await quick(page)
+    st = await ev(page, STORY)
+    run.check('memoria episodica già dall\'incipit: luogo «Rovescolle (villaggio)» estratto in locale',
+              any(p['n'] == 'Rovescolle' and p['k'] == 'villaggio' for p in st['locations']) and st['turn'] >= 1 and 'nebbia' in st['summary'].lower(), st)
+    await open_menu(page)
+    st = await ev(page, """(() => { const t = document.querySelector('#rtono'), l = document.querySelector('#rlung');
+        return { sec: t.closest('.msec').querySelector('h4').textContent, tono: [...t.options].map(o => o.textContent), lung: [...l.options].map(o => o.textContent),
+                 v: [t.value, l.value], small: [t, l].filter(e => e.getBoundingClientRect().height < 43.5).length }; })()""")
+    run.check('Menu ≡ → Regia IA & Voce/Musica: selettori Tono (4) e Lunghezza (3), predefiniti Epico Classico e Bilanciata',
+              st['sec'] == 'Regia IA & Voce/Musica' and st['tono'] == ['Epico Classico', 'Cupo / Gothic', 'Ironico da Taverna', 'Investigativo']
+              and st['lung'] == ['Rapida (1 paragrafo)', 'Bilanciata (2-3 paragrafi)', 'Cinematografica (dettagliata)'] and st['v'] == ['epico', 'bilanciata'] and not st['small'], st)
+    await page.select_option('#rtono', 'cupo')
+    await page.select_option('#rlung', 'cinematografica')
+    st = await ev(page, "({ tono: Cronache.Core.game.cfg.tono, lung: Cronache.Core.game.cfg.lung, style: Cronache.AI.narrativeStyle() })")
+    run.check('la scelta di Tono e Lunghezza si salva nella campagna (game.cfg)', st['tono'] == 'cupo' and st['lung'] == 'cinematografica', st)
+    await close_menu(page)
+    # prima risposta: system prompt con stile registico e stato fisico del personaggio
+    await page.fill('#in', 'Mi avvicino alla bottega del fabbro e lo saluto.')
+    await page.click('#go')
+    await page.wait_for_timeout(400)
+    await idle(page)
+    p1 = prompt_of(run.bodies[0]) if run.bodies else ''
+    need = ['REGIA E STILE', 'Tono «Cupo / Gothic»', 'Lunghezza «Cinematografica (dettagliata)»', 'Non far mai agire, parlare, pensare o decidere i personaggi giocanti',
+            'aperture ripetitive', 'dettagli sensoriali concreti', 'gancio interattivo', 'stato fisico illeso', 'arma pronta ']
+    run.check('system prompt: regole di stile (tono, lunghezza, mai al posto del PG, anti-ripetizione, dettagli sensoriali, gancio finale) e stato fisico/arma del PG',
+              all(n in p1 for n in need), [n for n in need if n not in p1])
+    st = await ev(page, STORY)
+    run.check('estrazione locale dalla risposta: PNG «Doran (fabbro)», luogo «Valdombra (cripta)», missione «Ritrovare la spada rubata…»',
+              any(n['n'] == 'Doran' and n['r'] == 'fabbro' for n in st['npcs']) and any(p['n'] == 'Valdombra' and p['k'] == 'cripta' for p in st['locations'])
+              and any(q['q'].startswith('Ritrovare la spada rubata') for q in st['activeQuests']) and 'Ultimi sviluppi' in st['summary'], st)
+    run.check('Rigenera può ripristinare la memoria: l\'istantanea del turno contiene storyMemory', await ev(page, "!!(Cronache.Core.game.snap && Cronache.Core.game.snap.mem && Cronache.Core.game.snap.mem.sm)"))
+    # seconda azione: la memoria entra nel contesto
+    await page.fill('#in', 'Accetto: chiedo a Doran dove si trova la cripta.')
+    await page.click('#go')
+    await page.wait_for_timeout(400)
+    await idle(page)
+    last = prompt_of(run.bodies[-1]) if run.bodies else ''
+    need = ['MEMORIA EPISODICA', 'Doran (fabbro)', 'Valdombra (cripta)', 'Missioni attive: ', 'Ritrovare la spada rubata', 'APERTURE RECENTI DA NON RIPETERE', '«Il fabbro Doran ti accoglie']
+    run.check('il contesto del Narratore riceve la memoria episodica compatta (PNG, luoghi, missioni) e le aperture recenti da non ripetere',
+              len(run.bodies) >= 2 and all(n in last for n in need), [n for n in need if n not in last])
+    # aggiornamento strutturato dall'IA (archivista)
+    await ev(page, 'Cronache.AI.updateMemory(true)')
+    await page.wait_for_timeout(1500)
+    st = await ev(page, STORY)
+    run.check('con un provider l\'archivista aggiorna la memoria in modo strutturato (luogo, PNG, missione attiva, cronaca nel riassunto)',
+              any(p['n'] == 'Locanda del Cinghiale' for p in st['locations']) and any(q['q'] == 'Trovare il mago scomparso' for q in st['activeQuests'])
+              and 'Gli eroi arrivano alla locanda' in st['summary'], st)
+    neg = await ev(page, f"{json.dumps(NEGATIVE)}.map(t => Cronache.AI.extractStory(t)).map(f => f.npcs.length + f.locations.length + f.quests.length)")
+    run.check('nel dubbio niente: frasi senza nomi propri riconoscibili e il nome del PG non entrano nella memoria', not any(neg), neg)
+    saved = await ev(page, STORY)
+    # persistenza
+    await page.reload(wait_until='load')
+    await page.wait_for_timeout(1200)
+    await ev(page, "document.querySelector('#cont') && !document.querySelector('#cont').hidden && document.querySelector('#cont').click()")
+    await page.wait_for_timeout(900)
+    st = await ev(page, f"({{ tono: Cronache.Core.game.cfg.tono, lung: Cronache.Core.game.cfg.lung, sm: {STORY}, sel: [document.querySelector('#rtono').value, document.querySelector('#rlung').value] }})")
+    run.check('dopo il ricaricamento restano Tono, Lunghezza (anche nei selettori) e storyMemory', st['tono'] == 'cupo' and st['lung'] == 'cinematografica'
+              and st['sel'] == ['cupo', 'cinematografica'] and st['sm'] == saved, {k: st[k] for k in ('tono', 'lung', 'sel')})
+    src = open(os.path.join(os.path.dirname(os.path.abspath(PROJ)), 'js', 'net', 'sync.js'), encoding='utf-8').read()
+    run.check('la memoria episodica resta privata del Master: non entra in js/net/sync.js', 'storyMemory' not in src)
+    await browser.close()
+
+    # ---------- Narratore offline (nessuna chiave API) ----------
+    run2 = Run('regia-offline')
+    browser, ctx, page = await setup(pw, run2, [], (NO_KEYS,))
+    await quick(page)
+    await open_menu(page)
+    await page.select_option('#rtono', 'ironico')
+    await page.select_option('#rlung', 'rapida')
+    await close_menu(page)
+    await page.fill('#in', 'Esamino con calma la statua del fondatore.')
+    await page.click('#go')
+    await page.wait_for_timeout(300)
+    await idle(page)
+    st = await ev(page, """(() => { const L = Cronache.Core.game.log, d = L.at(-1), O = Cronache.Data.OFFLINE_NARRATION;
+        return { r: d.r, t: d.t, open: O.OPEN.ironico.some(s => d.t.startsWith(s)), close: O.CLOSE.ironico.some(s => d.t.endsWith(s)),
+                 err: document.querySelector('#err').textContent, turn: Cronache.Core.game.storyMemory.turn }; })()""")
+    run2.check('senza chiavi il Narratore risponde offline nel tono scelto (Ironico da Taverna), in un solo paragrafo e con un gancio finale',
+               st['r'] == 'dm' and st['open'] and st['close'] and '\n' not in st['t'] and st['t'].endswith('?') and not st['err'] and run2.n == 0, st)
+    # 20 naturale e reazione legata alla classe (Guerriero) e all'azione (esame)
+    await ev(page, "Cronache.UI.logSystem('Prova di Indagare (tiro libero): d20 [20] + 2 = 22')")
+    await open_menu(page)
+    await page.select_option('#rtono', 'cupo')
+    await page.select_option('#rlung', 'cinematografica')
+    await close_menu(page)
+    await page.fill('#in', 'Osservo le rune incise negli occhi della statua.')
+    await page.click('#go')
+    await page.wait_for_timeout(300)
+    await idle(page)
+    st = await ev(page, """(() => { const d = Cronache.Core.game.log.at(-1), O = Cronache.Data.OFFLINE_NARRATION;
+        return { t: d.t, open: O.OPEN.cupo.some(s => d.t.startsWith(s)), nat: O.NAT.nat20.some(s => d.t.includes(s)), cls: d.t.includes(O.CLASS_FLAVOR.Guerriero),
+                 detail: O.DETAIL.cupo.some(s => d.t.includes(s)), paras: d.t.split('\\n\\n').length }; })()""")
+    run2.check('offline: tono Cupo / Gothic cinematografico (più paragrafi e dettaglio), 20 naturale e reazione da Guerriero all\'esame',
+               st['open'] and st['nat'] and st['cls'] and st['detail'] and st['paras'] == 2 and run2.n == 0, st)
+    st = await ev(page, "({ turn: Cronache.Core.game.storyMemory.turn, opens: Cronache.AI.recentOpenings().length })")
+    run2.check('anche le risposte offline aggiornano la memoria episodica', st['turn'] >= 3 and st['opens'] >= 2, st)
+    await shot(page, 'f6-regia-offline')
+    await browser.close()
+    run.checks += run2.checks
+    run.errors += run2.errors
+
+
+SCENARIOS = (('voce', voice_run), ('tema', theme_run), ('regia', regia_run))
 
 
 async def main():
