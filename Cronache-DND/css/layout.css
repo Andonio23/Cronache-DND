@@ -241,7 +241,7 @@ aside {
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  border-bottom: 1px solid #1b262d;
+  border-bottom: 1px solid color-mix(in srgb, var(--panel) 89%, var(--ok));
   padding: 2px 0;
 }
 .mlist div b {
@@ -277,7 +277,7 @@ aside {
 .cc span {
   display: inline-block;
   border: 1px solid var(--bad);
-  color: #f0b3a8;
+  color: color-mix(in srgb, var(--bad) 48%, var(--light));
   border-radius: 99px;
   padding: 1px 9px;
   margin: 2px;
@@ -304,7 +304,7 @@ body.cl #camps {
 #scrim {
   position: fixed;
   inset: 0;
-  background: #0008;
+  background: color-mix(in srgb, color-mix(in srgb, var(--bg) 5%, var(--shade)) 53%, transparent);
   z-index: 4;
   display: none;
 }
@@ -452,7 +452,7 @@ label.ck > span {
   gap: 8px;
   align-items: center;
   padding: 3px 0;
-  border-bottom: 1px solid #1b262d;
+  border-bottom: 1px solid color-mix(in srgb, var(--panel) 89%, var(--ok));
 }
 .conds {
   display: grid;
@@ -485,7 +485,7 @@ label.ck > span {
 }
 .dot.e {
   background: transparent;
-  border-color: #5a4a22;
+  border-color: color-mix(in srgb, var(--bg) 62%, var(--acc));
 }
 /* due colonne: la maniglia si ancora alla barra; la chat è un contenitore, perché la sua larghezza ora la sceglie l'utente */
 @media (min-width: 861px) {
@@ -555,7 +555,7 @@ label.ck > span {
       transform: translateX(105%);
       transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
       z-index: 5;
-      box-shadow: -12px 0 30px #0008;
+      box-shadow: -12px 0 30px color-mix(in srgb, color-mix(in srgb, var(--bg) 5%, var(--shade)) 53%, transparent);
     }
     body.sb aside {
       transform: none;
@@ -594,7 +594,7 @@ dialog h2 {
   letter-spacing: 0.04em;
 }
 .lists h3 {
-  border-bottom: 1px solid #3a3322;
+  border-bottom: 1px solid color-mix(in srgb, var(--panel2) 78%, var(--acc));
   padding-bottom: 6px;
   margin-bottom: 10px;
 }
@@ -607,16 +607,16 @@ dialog h2 {
 }
 /* barra superiore e pannelli */
 .top {
-  background: linear-gradient(180deg, #14181d, #0c0f12cc);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--panel) 84%, var(--panel2)), color-mix(in srgb, var(--bg) 80%, transparent));
   border-bottom: 1px solid transparent;
-  border-image: linear-gradient(90deg, transparent, #d9a44166 18%, #d9a44166 82%, transparent) 1;
+  border-image: linear-gradient(90deg, transparent, color-mix(in srgb, var(--acc) 40%, transparent) 18%, color-mix(in srgb, var(--acc) 40%, transparent) 82%, transparent) 1;
 }
 aside {
-  background: linear-gradient(180deg, #171b20, #12161a);
-  border-left-color: #2d2a22;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--panel) 99%, var(--ink)), color-mix(in srgb, var(--bg) 32%, var(--panel)));
+  border-left-color: color-mix(in srgb, var(--panel) 88%, var(--acc));
 }
 .tabs {
-  border-bottom-color: #2d2a22;
+  border-bottom-color: color-mix(in srgb, var(--panel) 88%, var(--acc));
 }
 .edh,
 .etabs {
@@ -659,9 +659,9 @@ body[data-vista="storia"] #log {
       grid-template-columns: repeat(3, 1fr);
       height: var(--mtab-h);
       padding: 0 6px env(safe-area-inset-bottom, 0px);
-      background: linear-gradient(180deg, #14181d, #0c0f12);
+      background: linear-gradient(180deg, color-mix(in srgb, var(--panel) 84%, var(--panel2)), var(--bg));
       border-top: 1px solid transparent;
-      border-image: linear-gradient(90deg, transparent, #d9a44166 18%, #d9a44166 82%, transparent) 1;
+      border-image: linear-gradient(90deg, transparent, color-mix(in srgb, var(--acc) 40%, transparent) 18%, color-mix(in srgb, var(--acc) 40%, transparent) 82%, transparent) 1;
     }
     /* il cassetto della scheda finisce sopra la barra: niente si sovrappone */
     aside {

@@ -21,6 +21,9 @@
   --acc: #d9a441;
   --bad: #c9604f;
   --ok: #5fa38a;
+  --vig: #000000aa; /* vignettatura ai bordi (più leggera nei temi chiari) */
+  --shade: #000000; /* estremo scuro dei color-mix: nei temi chiari diventa chiaro */
+  --light: #ffffff; /* estremo chiaro dei color-mix: nei temi chiari diventa scuro */
   --serif: "Cormorant Garamond", Georgia, serif;
   --sans: "Figtree", system-ui, sans-serif;
   color-scheme: dark;
@@ -35,8 +38,8 @@ body {
 }
 body {
   background:
-    radial-gradient(900px 520px at 80% -6%, #2a1f12, transparent 65%) fixed,
-    radial-gradient(760px 460px at 4% 108%, #d9a44118, transparent 70%) fixed,
+    radial-gradient(900px 520px at 80% -6%, color-mix(in srgb, var(--bg) 81%, var(--gold3)), transparent 65%) fixed,
+    radial-gradient(760px 460px at 4% 108%, color-mix(in srgb, var(--acc) 9%, transparent), transparent 70%) fixed,
     var(--bg);
   color: var(--ink);
   font: var(--fs)/1.5 var(--sans);
@@ -52,7 +55,7 @@ small {
 .lead {
   font-size: calc(var(--fs) + 4px);
   max-width: 36ch;
-  color: #cfd0c6;
+  color: color-mix(in srgb, var(--panel) 11%, var(--ink));
   margin: 0 0 24px;
 }
 /* ================= tema grimorio: taverna a lume di candela ================= */
@@ -70,8 +73,8 @@ html::before {
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(620px 420px at 6% 104%, #d9a44118, transparent 70%),
-    radial-gradient(520px 360px at 96% 100%, #d9a4410f, transparent 70%);
+    radial-gradient(620px 420px at 6% 104%, color-mix(in srgb, var(--acc) 9%, transparent), transparent 70%),
+    radial-gradient(520px 360px at 96% 100%, color-mix(in srgb, var(--acc) 6%, transparent), transparent 70%);
   animation: flick 7s ease-in-out infinite;
 }
 @keyframes flick {
@@ -107,11 +110,34 @@ body::after {
   inset: 0;
   z-index: 2;
   pointer-events: none;
-  box-shadow: inset 0 0 90px #000000aa;
+  box-shadow: inset 0 0 90px var(--vig);
+}
+/* ================= Fase 6 · trame di sfondo in CSS puro (js/ui/theme-customizer.js, html[data-tex]) =================
+   «grana» è la grana SVG originale (--grain); le altre sono solo gradienti: nessun file e nessuna risorsa esterna. */
+html[data-tex="nessuna"] body::before {
+  background-image: none;
+}
+html[data-tex="pietra"] body::before {
+  background-image:
+    radial-gradient(circle at 22% 28%, color-mix(in srgb, var(--ink) 4%, transparent) 0 18%, transparent 42%),
+    radial-gradient(circle at 74% 66%, color-mix(in srgb, var(--bg) 40%, transparent) 0 14%, transparent 40%),
+    linear-gradient(0deg, color-mix(in srgb, var(--ink) 5%, transparent) 0 2px, transparent 2px),
+    linear-gradient(90deg, color-mix(in srgb, var(--ink) 6%, transparent) 0 2px, transparent 2px),
+    linear-gradient(90deg, transparent 0 calc(50% - 1px), color-mix(in srgb, var(--ink) 6%, transparent) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px));
+  background-size: 190px 150px, 230px 170px, 100% 56px, 168px 112px, 168px 112px;
+  background-position: 0 0, 40px 30px, 0 0, 0 0, 0 56px;
+}
+html[data-tex="nebbia"] body::before {
+  background-image:
+    radial-gradient(60% 42% at 18% 24%, color-mix(in srgb, var(--acc) 9%, transparent), transparent 70%),
+    radial-gradient(48% 36% at 84% 72%, color-mix(in srgb, var(--ink) 6%, transparent), transparent 72%),
+    radial-gradient(38% 30% at 52% 96%, color-mix(in srgb, var(--acc) 7%, transparent), transparent 70%),
+    repeating-radial-gradient(circle at 50% 46%, transparent 0 46px, color-mix(in srgb, var(--acc) 5%, transparent) 46px 47px, transparent 47px 92px);
+  background-size: 100% 100%;
 }
 * {
   scrollbar-width: thin;
-  scrollbar-color: #8a6a2c #0f1317;
+  scrollbar-color: color-mix(in srgb, var(--bg) 39%, var(--acc)) var(--panel2);
 }
 @supports not (scrollbar-color: auto) {
     ::-webkit-scrollbar {
@@ -119,15 +145,15 @@ body::after {
       height: 10px;
     }
     ::-webkit-scrollbar-track {
-      background: #0f1317;
+      background: var(--panel2);
     }
     ::-webkit-scrollbar-thumb {
-      background: linear-gradient(180deg, #9a7632, #6e531f);
+      background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 31%, var(--acc)), color-mix(in srgb, var(--panel2) 32%, var(--gold3)));
       border-radius: 8px;
-      border: 2px solid #0f1317;
+      border: 2px solid var(--panel2);
     }
     ::-webkit-scrollbar-thumb:hover {
-      background: #b48a38;
+      background: color-mix(in srgb, var(--bg) 18%, var(--acc));
     }
 }
 .lead {

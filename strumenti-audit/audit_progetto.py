@@ -16,7 +16,8 @@ Riesegue tutti gli altri controlli sul solo progetto:
      Azioni Rapide, scheda a un clic, badge dei dadi, Tour Guidato, smartphone con barra a schede) e della Fase 5
      (runtime_fase5.py: intestazione a una riga e Menu ≡, cronaca ≥ 60-70% dell'altezza, barra dello scontro unica,
      chip senza tagli, 🎲 Tiro rapido, scheda «Eroe» a card, barra d'iniziativa sulla mappa del telefono) e della Fase 6
-     (runtime_fase6.py: velocità della voce del Narratore con preset, prova e persistenza),
+     (runtime_fase6.py: velocità della voce del Narratore con preset, prova e persistenza; temi atmosferici, colori
+     su misura e trame di sfondo in CSS puro, applicati prima del primo disegno),
      con 0 errori in console
   5. portabilità (portability.js) e analisi come script classici (acorn)
 uso: python audit_progetto.py [<cartella Cronache-DND> [<cartella output report>]]
@@ -171,7 +172,7 @@ def point4():
         f"Fase 3 (Master, Giocatore e Schermo Tavolo in tre contesti isolati: isolamento dei segreti, sync nei due versi, permessi; lobby, trasporti, CSP): {sum(c['ok'] for c in f3['controlli'])}/{len(f3['controlli'])} controlli superati",
         f"Fase 4 (Home «Taverna» con tre percorsi e 8 Archetipi pronti, Avventura Rapida in meno di 3 clic, Vista Storia/Tavolo Completo, Azioni Rapide Contestuali, scheda a un clic, badge NAT 20/NAT 1, Tour Guidato, smartphone 390×844 con barra a schede, target da 44px e nessuna sovrapposizione): {sum(c['ok'] for c in f4['controlli'])}/{len(f4['controlli'])} controlli superati",
         f"Fase 5 (Redesign Immersivo su smartphone 390×844 e desktop 1440×900: intestazione su una riga ≤ 64px senza comandi doppi, Menu ≡ a 5 sezioni, cronaca ≥ 70% su telefono e ≥ 60% durante uno scontro, barra tattica unica dello scontro, chip intere, 🎲 Tiro rapido dalla Storia, scheda «Eroe» a card con target da 44px, Mappa con barra d'iniziativa orizzontale): {sum(c['ok'] for c in f5['controlli'])}/{len(f5['controlli'])} controlli superati",
-        f"Fase 6 (velocità della voce del Narratore: slider 0.7–1.6 con indicatore live, 4 preset, «🔊 Prova voce» che interrompe la lettura, utterance.rate su narrazione, Riascolta e prova, persistenza in localStorage): {sum(c['ok'] for c in f6['controlli'])}/{len(f6['controlli'])} controlli superati",
+        f"Fase 6 (velocità della voce del Narratore: slider 0.7–1.6 con indicatore live, 4 preset, «🔊 Prova voce» che interrompe la lettura, utterance.rate su narrazione, Riascolta e prova, persistenza in localStorage; Aspetto & Colori: 6 temi atmosferici sulle variabili CSS, 4 colori su misura con varianti calcolate, tema chiaro, trame in CSS puro, avviso di contrasto, persistenza senza lampo, ripristino, target da 44px su telefono): {sum(c['ok'] for c in f6['controlli'])}/{len(f6['controlli'])} controlli superati",
         f"Regista Narrativo Naturale (frasi riconosciute e trappole narrative, card «Tira Prova» da un Giocatore remoto, scontro con i due tracker, annulla/CD/bersaglio, intenti IA, fase d'iniziativa con tiro virtuale e dado fisico): {sum(c['ok'] for c in rg['controlli'])}/{len(rg['controlli'])} controlli superati",
     ], errs)
     json.dump(f6, open(os.path.join(OUTDIR, 'fase6.json'), 'w', encoding='utf-8'), indent=1, ensure_ascii=False)

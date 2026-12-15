@@ -5,8 +5,12 @@ a) voce: regolatore della velocità del Narratore nel Menu ≡ (slider 0.7–1.6
    preset 0.85x Lenta / 1.0x Normale / 1.2x Vivace / 1.4x Rapida, «🔊 Prova voce» che interrompe la lettura in corso),
    utterance.rate applicato alla narrazione automatica, a «Riascolta» e alla prova, preferenza in localStorage
    (cr_voce) che resta dopo il ricaricamento;
+b) tema: pannello «Aspetto & Colori» nel Menu ≡ (6 temi atmosferici, 4 selettori di colore, trama di sfondo in CSS puro,
+   «Ripristina predefiniti»): variabili CSS del documento per ogni preset, varianti calcolate dai colori personalizzati,
+   tema chiaro con color-scheme light, avviso di contrasto basso, persistenza in localStorage (cronache_tema) e tema già
+   applicato quando nasce il <body> (nessun lampo del tema predefinito), comandi da 44px anche su telefono;
 uso: python -I runtime_fase6.py <index_progetto.html> <out.json> [cartella_screenshot]
-(FASE6_ONLY=voce per un solo scenario)
+(FASE6_ONLY=voce,tema per un solo scenario)
 """
 import json, os, sys, asyncio
 if os.path.isdir('/opt/pw-browsers'): os.environ.setdefault('PLAYWRIGHT_BROWSERS_PATH', '/opt/pw-browsers')
@@ -196,7 +200,126 @@ async def voice_run(pw, run):
     await browser.close()
 
 
-SCENARIOS = (('voce', voice_run),)
+# ======================= b) Aspetto & Colori =======================
+THEMES = {
+    'gothic': {'--bg': '#0d0b0e', '--panel': '#18131b', '--acc': '#c93b4b'},
+    'forest': {'--bg': '#0c1410', '--panel': '#14211b', '--acc': '#52b788'},
+    'arcane': {'--bg': '#0b101b', '--panel': '#131b2e', '--acc': '#4cc9f0'},
+    'parchment_day': {'--bg': '#f4ecd8', '--panel': '#ebe0c5', '--acc': '#8c5a2b', '--ink': '#231a12'},
+    'taverna': {'--bg': '#0c0f12', '--panel': '#15191e', '--acc': '#d9a441', '--ink': '#e8e5db'},
+}
+CSSVARS = """(() => { const s = getComputedStyle(document.documentElement), v = n => s.getPropertyValue(n).trim().toLowerCase();
+    return { '--bg': v('--bg'), '--panel': v('--panel'), '--acc': v('--acc'), '--ink': v('--ink'), '--line': v('--line'), '--mute': v('--mute'), '--panel2': v('--panel2'),
+             theme: document.documentElement.dataset.theme, tex: document.documentElement.dataset.tex, scheme: getComputedStyle(document.documentElement).colorScheme,
+             body: getComputedStyle(document.body).backgroundColor, meta: document.querySelector('meta[name=theme-color]').content,
+             saved: localStorage.getItem('cronache_tema') }; })()"""
+# il tema deve essere già applicato quando il parser crea il <body>
+FIRST_BODY = r"""(() => { new MutationObserver((m, o) => { if (!document.body) return; o.disconnect();
+  const r = document.documentElement; window.__firstBody = { theme: r.dataset.theme || '', bg: r.style.getPropertyValue('--bg'), tex: r.dataset.tex || '' }; })
+  .observe(document, { childList: true, subtree: true }); })();"""
+
+
+async def set_input(page, sel, value, kind='input'):
+    await ev(page, f"(() => {{ const e = document.querySelector({json.dumps(sel)}); e.value = {json.dumps(value)}; e.dispatchEvent(new Event({json.dumps(kind)}, {{ bubbles: true }})); }})()")
+
+
+async def theme_run(pw, run):
+    browser, ctx, page = await setup(pw, run, [N1], (FIRST_BODY,))
+    await quick(page)
+    await open_menu(page)
+    await page.click('#thd > summary')
+    await page.wait_for_timeout(250)
+    st = await ev(page, """(() => { const p = document.querySelector('#thp');
+        return { sec: p.closest('.msec').querySelector('h4').textContent, open: document.querySelector('#thd').open,
+                 presets: [...p.querySelectorAll('[data-theme-preset]')].map(b => b.dataset.themePreset + ':' + b.textContent),
+                 colors: [...p.querySelectorAll('input[type=color][data-theme-color]')].map(i => i.dataset.themeColor),
+                 tex: [...p.querySelectorAll('#thtex option')].map(o => o.textContent), reset: document.querySelector('#threset').textContent,
+                 pressed: [...p.querySelectorAll('[data-theme-preset][aria-pressed=true]')].map(b => b.dataset.themePreset) }; })()""")
+    run.check('Menu ≡ → Impostazioni & Esporta: pannello «Aspetto & Colori» con 6 temi, 4 selettori di colore, trama e ripristino',
+              st['sec'] == 'Impostazioni & Esporta' and st['open'] and st['presets'] == ['taverna:Pergamena & Oro', 'gothic:Cripta Gotica', 'forest:Foresta Elfina',
+              'arcane:Abisso Arcano', 'parchment_day:Pergamena Diurna', 'custom:Personalizzato'] and st['colors'] == ['bg', 'panel', 'acc', 'ink']
+              and st['tex'] == ['Nessuna', 'Grana Pergamena', 'Pietra Antica', 'Nebbia Runica'] and st['reset'] == 'Ripristina predefiniti' and st['pressed'] == ['taverna'], st)
+    st = await ev(page, CSSVARS)
+    run.check('tema predefinito Pergamena & Oro: variabili di css/theme.css, nessuna sostituzione', all(st[k] == v for k, v in THEMES['taverna'].items()) and st['theme'] == 'taverna' and st['tex'] == 'grana', st)
+    for tid in ('gothic', 'forest', 'arcane', 'parchment_day'):
+        await page.click(f'[data-theme-preset="{tid}"]')
+        await page.wait_for_timeout(120)
+        st = await ev(page, CSSVARS)
+        saved = json.loads(st['saved'] or '{}')
+        ok = all(st[k] == v for k, v in THEMES[tid].items()) and st['theme'] == tid and saved.get('preset') == tid and st['meta'] == THEMES[tid]['--bg']
+        if tid == 'parchment_day': ok = ok and st['scheme'] == 'light' and st['body'] == 'rgb(244, 236, 216)'
+        else: ok = ok and st['scheme'] in ('dark', 'normal', '')
+        run.check(f'un clic sul tema «{tid}» aggiorna le variabili CSS del documento e lo salva', ok, st)
+        if tid in ('gothic', 'parchment_day'): await shot(page, f'f6-tema-{tid}')
+    # colori su misura: si parte dal tema in uso e si passa a Personalizzato, con le varianti ricalcolate
+    before = await ev(page, CSSVARS)
+    await set_input(page, '[data-theme-color="acc"]', '#3a7bd5')
+    await set_input(page, '[data-theme-color="bg"]', '#fbf6ea')
+    st = await ev(page, CSSVARS)
+    saved = json.loads(st['saved'] or '{}')
+    run.check('i selettori di colore passano al tema Personalizzato e aggiornano subito accento e sfondo (le altre tinte restano quelle del tema di partenza)',
+              st['theme'] == 'custom' and st['--acc'] == '#3a7bd5' and st['--bg'] == '#fbf6ea' and st['--panel'] == THEMES['parchment_day']['--panel']
+              and saved.get('preset') == 'custom' and saved.get('custom', {}).get('acc') == '#3a7bd5', st)
+    run.check('le varianti (bordi, testo attenuato, pannelli secondari) si ricalcolano dai colori scelti',
+              st['--line'] != before['--line'] and st['--mute'] != before['--mute'] and st['--panel2'] != before['--panel2'], [before, st])
+    await set_input(page, '[data-theme-color="ink"]', '#f0e9da')
+    st = await ev(page, "({ note: document.querySelector('#thnote').textContent, bad: document.querySelector('#thnote').classList.contains('bad'), code: document.querySelector('[data-theme-color=ink]').closest('.thc').querySelector('code').textContent })")
+    run.check('testo quasi uguale allo sfondo: avviso di contrasto basso e codice colore aggiornato', st['bad'] and 'Contrasto basso' in st['note'] and st['code'] == '#f0e9da', st)
+    await set_input(page, '[data-theme-color="ink"]', '#1d2733')
+    run.check('con un testo leggibile l\'avviso sparisce', not await ev(page, "document.querySelector('#thnote').classList.contains('bad')"))
+    # trame in CSS puro
+    tex = {}
+    for t in ('nessuna', 'pietra', 'nebbia', 'grana'):
+        await set_input(page, '#thtex', t, 'change')
+        tex[t] = await ev(page, "({ tex: document.documentElement.dataset.tex, img: getComputedStyle(document.body, '::before').backgroundImage.slice(0, 60) })")
+    run.check('trama di sfondo: Nessuna, Pietra Antica e Nebbia Runica con soli gradienti CSS, Grana Pergamena con la grana originale',
+              tex['nessuna']['img'] == 'none' and tex['pietra']['img'].startswith('radial-gradient') and 'linear-gradient' in await ev(page, "(() => { document.documentElement.dataset.tex = 'pietra'; const v = getComputedStyle(document.body, '::before').backgroundImage; document.documentElement.dataset.tex = 'grana'; return v; })()")
+              and tex['nebbia']['img'].startswith('radial-gradient') and tex['grana']['img'].startswith('url("data:image/svg') and all(tex[t]['tex'] == t for t in tex), tex)
+    await set_input(page, '#thtex', 'nebbia', 'change')
+    await shot(page, 'f6-tema-personalizzato')
+    custom = await ev(page, CSSVARS)
+    # persistenza senza lampo: al ricaricamento il tema è già sull'<html> quando nasce il <body>
+    await page.reload(wait_until='load')
+    await page.wait_for_timeout(1200)
+    st = await ev(page, CSSVARS)
+    first = await ev(page, 'window.__firstBody')
+    run.check('dopo il ricaricamento restano tema Personalizzato, colori e trama',
+              st['theme'] == 'custom' and st['tex'] == 'nebbia' and all(st[k] == custom[k] for k in ('--bg', '--panel', '--acc', '--ink', '--line')), st)
+    run.check('il tema salvato è applicato prima che nasca il <body> (nessun lampo del tema predefinito)',
+              first and first['theme'] == 'custom' and first['bg'].strip().lower() == custom['--bg'] and first['tex'] == 'nebbia', first)
+    # ripristino
+    await ev(page, "document.querySelector('#cont') && !document.querySelector('#cont').hidden && document.querySelector('#cont').click()")
+    await page.wait_for_timeout(800)
+    await open_menu(page)
+    await ev(page, "document.querySelector('#thd').open = true")
+    await page.click('#threset')
+    await page.wait_for_timeout(150)
+    st = await ev(page, CSSVARS)
+    run.check('«Ripristina predefiniti» torna a Pergamena & Oro con la grana e cancella la preferenza',
+              all(st[k] == v for k, v in THEMES['taverna'].items()) and st['theme'] == 'taverna' and st['tex'] == 'grana' and st['saved'] is None
+              and await ev(page, "document.documentElement.style.getPropertyValue('--bg') === ''"), st)
+    await browser.close()
+    # telefono: target da 44px e niente che esca dal menu
+    browser, ctx, page = await setup(pw, run, [N1], (), viewport=(390, 844), touch=True)
+    await quick(page)
+    await page.tap('#cmenu')
+    await page.wait_for_timeout(450)
+    await page.tap('#thd > summary')
+    await page.wait_for_timeout(250)
+    await page.tap('[data-theme-preset="forest"]')
+    await page.wait_for_timeout(150)
+    st = await ev(page, """(() => { const m = document.querySelector('#camps').getBoundingClientRect();
+        const ctl = [...document.querySelectorAll('#thd > summary, #thp button, #thp input, #thp select, #vrate button, #vrate input')];
+        return { small: ctl.filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.height < 43.5 || r.width < 43.5); }).map(e => e.id || e.dataset.themePreset || e.dataset.themeColor || e.dataset.vrate || e.tagName),
+                 out: ctl.filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.right > m.right + 1 || r.left < m.left - 1); }).map(e => e.id || e.tagName),
+                 sw: document.documentElement.scrollWidth, theme: document.documentElement.dataset.theme }; })()""")
+    run.check('telefono 390×844: i comandi di Aspetto & Colori e della velocità della voce hanno target da 44px e restano nel Menu ≡',
+              not st['small'] and not st['out'] and st['sw'] <= 390 and st['theme'] == 'forest', st)
+    await shot(page, 'f6-tema-telefono')
+    await browser.close()
+
+
+SCENARIOS = (('voce', voice_run), ('tema', theme_run))
 
 
 async def main():
