@@ -542,14 +542,27 @@ function cleanScriptEncounter(raw) {
   if (!foes.length) return null;
   return { map: Engine.mapTheme(raw.map), mapName: scriptLine(raw.mapName, 60), foes };
 }
+/* libro caricato dal Master (Fase 9, js/engine/pdf-importer.js): solo i dati descrittivi; i capitoli sono le scene */
+const BOOK_KINDS = ['pdf', 'txt', 'md'];
+function cleanBookMeta(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  return {
+    name: scriptLine(raw.name, 160) || 'libro',
+    kind: BOOK_KINDS.includes(raw.kind) ? raw.kind : 'txt',
+    pages: clampInt(raw.pages, 0, 0, Data.SCRIPT_LIMITS.PAGES_MAX),
+    parser: scriptLine(raw.parser, 20)
+  };
+}
 function cleanScriptModule(raw) {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.scenes)) return null;
   const caps = Data.SCRIPT_LIMITS,
     attitudes = Data.DEEP_DIRECTION.ATTITUDES,
+    book = cleanBookMeta(raw.book),
     ids = new Set();
+  let budget = caps.BOOK_TEXT_MAX;
   const scenes = raw.scenes
     .filter(scene => scene && typeof scene === 'object')
-    .slice(0, caps.SCENES_MAX)
+    .slice(0, book ? caps.CHAPTERS_MAX : caps.SCENES_MAX)
     .map((scene, i) => {
       let id = scriptId(scene.id) || 's' + (i + 1);
       while (ids.has(id)) id = (id + '_').slice(-24);
@@ -576,10 +589,12 @@ function cleanScriptModule(raw) {
           .filter(action => typeof action === 'string')
           .map(action => scriptLine(action, 120))
           .filter(Boolean)
-          .slice(0, caps.ACTIONS_MAX)
+          .slice(0, caps.ACTIONS_MAX),
+        /* capitolo di un libro: testo integrale (solo sul Master) e pagine del PDF */
+        ...(book ? chapterFields(scene, () => budget, used => (budget -= used)) : {})
       };
     })
-    .filter(scene => scene.readAloud || scene.dmNotes);
+    .filter(scene => scene.readAloud || scene.dmNotes || scene.text);
   if (!scenes.length) return null;
   /* la scena successiva deve esistere: altrimenti si prosegue in ordine */
   for (const scene of scenes) if (scene.nextSceneId && !scenes.some(other => other.id === scene.nextSceneId && other !== scene)) scene.nextSceneId = '';
@@ -592,9 +607,19 @@ function cleanScriptModule(raw) {
     tone: scriptLine(raw.tone, 60),
     toneId: Data.NARRATIVE_TONES.some(tone => tone[0] === raw.toneId) ? raw.toneId : '',
     category: scriptLine(raw.category, 60),
+    author: scriptLine(raw.author, 120),
+    inspiredBy: scriptLine(raw.inspiredBy, 160),
+    license: scriptLine(raw.license, 160),
     synopsis: scriptBlock(raw.synopsis, caps.SYNOPSIS_MAX),
+    ...(book ? { book } : {}),
     scenes
   };
+}
+function chapterFields(scene, left, spend) {
+  const text = scriptBlock(scene.text, Math.min(Data.SCRIPT_LIMITS.CHAPTER_TEXT_MAX, Math.max(0, left())));
+  spend(text.length);
+  const pageStart = clampInt(scene.pageStart, 0, 0, Data.SCRIPT_LIMITS.PAGES_MAX);
+  return { text, pageStart, pageEnd: clampInt(scene.pageEnd, pageStart, pageStart, Data.SCRIPT_LIMITS.PAGES_MAX) };
 }
 /* avanzamento nel copione: serve anche all'istantanea di «Rigenera» (snap.mem.sc) */
 function cleanScriptProgress(raw, scenes) {
@@ -713,6 +738,8 @@ function cleanCampaign(j) {
   /* tono e lunghezza del Narratore scelti nel Menu ≡ (js/ai/story-memory.js) */
   if (Data.NARRATIVE_TONES.some(tone => tone[0] === j.cfg?.tono)) campaign.cfg.tono = j.cfg.tono;
   if (Data.NARRATIVE_LENGTHS.some(length => length[0] === j.cfg?.lung)) campaign.cfg.lung = j.cfg.lung;
+  /* regia della campagna (Fase 9): «0 IA — Solo Libro», «Regola Ferrea» o «Regia Adattiva» (js/ai/script.js) */
+  if (Data.FIDELITY_MODES.some(mode => mode[0] === j.cfg?.fedelta)) campaign.cfg.fedelta = j.cfg.fedelta;
   campaign.notes = capNotes(clampStr(j.notes, 12000));
   campaign.secret = clampStr(j.secret, 8000);
   campaign.sum = clampInt(j.sum, 0, 0, campaign.log.length);

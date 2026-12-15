@@ -292,6 +292,8 @@ async function callModel(provider, model, sys, msgs, opts) {
   return callModelOnce(provider, model, sys, msgs, { ...opts, json: false });
 }
 async function askAI(sys, msgs, opts = {}) {
+  /* «0 IA — Solo Libro» (Fase 9, js/ai/script.js): nessuna richiesta parte verso i provider, anche con una chiave salvata */
+  if (AI.bookOnly()) throw new Error('Modalità «0 IA — Solo Libro»: nessuna chiamata all’IA. Cambiala nel Menu ≡ → Regia IA per usare il Narratore IA.');
   let active = Core.providers.filter(provider => provider.on && (provider.key || provider.local));
   if (!active.length) throw new Error('Nessun provider attivo: apri Impostazioni e inserisci almeno una chiave.');
   if (opts.background) active = [...active.filter(provider => provider.bg), ...active.filter(provider => !provider.bg)];

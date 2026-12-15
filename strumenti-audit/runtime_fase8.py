@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Simulazione headless della Fase 8 (Campagne Pronte Multi-Scena e Narratore Fedele al Copione) via file://
 (Chromium, nessuna rete reale, casualità fissata, sintesi vocale del browser sostituita da un registratore):
-a) taverna: quarto percorso «📜 Campagne Pronte & Copioni» con le 4 campagne (sinossi, livelli, tono, numero di scene),
+a) taverna: quarto percorso «📜 Campagne Pronte & Copioni» con le 8 Storie Pronte (sinossi, livelli, tono, numero di scene),
    scelta dell'eroe tra Archetipi e personaggi, avvio immediato nella Scena 1 con introduzione e azioni rapide della
    scena, anche senza chiave API; riquadro «Copione Attivo» nel Menu ≡ (Scena X di Y, note segrete, ◀ Prec. / Succ. ▶,
    «📜 Narra Intro Scena», scontro preconfigurato), persistenza, target da 44px, telefono 390×844;
@@ -85,9 +85,10 @@ async def taverna_run(pw, run):
     run.check('Taverna: quattro percorsi, il quarto è «📜 Campagne Pronte & Copioni»',
               len(st['paths']) == 4 and 'Campagne Pronte' in st['paths'][3] and st['paths'][3].startswith('📜') and 'Avventura Rapida' in st['paths'][0], st['paths'])
     titles = [m['title'] for m in st['lib']]
-    run.check('libreria: le 4 campagne richieste con 5, 5, 4 e 4 scene',
-              titles == ['Le Miniere Dimenticate di Roccaferro', 'La Maledizione di Castel Nebbia', 'Il Segreto della Cripta Sommersa', "Intriganti alla Corte del Leone d'Oro"]
-              and [m['n'] for m in st['lib']] == [5, 5, 4, 4], st['lib'])
+    run.check('libreria: le 8 Storie Pronte della Fase 9 con 4, 4, 5, 5, 6, 6, 5 e 5 scene',
+              titles == ["La Tomba dell'Ordine Deliano", 'Una Miscela Molto Potente', 'La Caccia alla Pecora Selvaggia', 'Il Caveau del Maestro',
+                         "L'Esercito dei Dannati", 'La Guardia di Pinargento', 'Spedizioni a Phlan', 'Le Rovine di Radiceprofonda']
+              and [m['n'] for m in st['lib']] == [4, 4, 5, 5, 6, 6, 5, 5], st['lib'])
     run.check('ogni scena ha readAloud, dmNotes, PNG con voce/atteggiamento/conoscenze, advanceCondition, nextSceneId concatenati, scontro SRD e 3 azioni',
               all(m['ok'] and m['chain'] and m['syn'] > 150 and m['lv'] and m['tone'] for m in st['lib']), st['lib'])
     run.check('le campagne pronte passano intatte da Core.cleanScriptModule', all(m['clean'] for m in st['lib']), [m['id'] for m in st['lib'] if not m['clean']])
@@ -97,27 +98,27 @@ async def taverna_run(pw, run):
         cards: [...document.querySelectorAll('#scg [data-sc]')].map(c => ({ id: c.dataset.sc, t: c.querySelector('.sct').textContent, syn: c.querySelector('.scy').textContent.length, meta: c.querySelector('.scm').textContent })),
         heroes: [...document.querySelectorAll('#schero option')].map(o => o.value), prev: document.querySelector('#scp h2').textContent, go: document.querySelector('#scgo').textContent,
         paste: !document.querySelector('#scpaste').hidden })""")
-    run.check('il percorso mostra le card delle 4 campagne con sinossi, livelli, tono e numero di scene',
-              st['open'] == ['s'] and len(st['cards']) == 4 and all(c['syn'] > 100 and 'Livelli' in c['meta'] and 'scene' in c['meta'] for c in st['cards'])
-              and '5 scene' in st['cards'][0]['meta'] and '4 scene' in st['cards'][3]['meta'] and not st['paste'], st)
+    run.check('il percorso mostra le card delle 8 storie con sinossi, livelli, tono e numero di scene',
+              st['open'] == ['s'] and len(st['cards']) == 8 and all(c['syn'] > 100 and 'Livelli' in c['meta'] and 'scene' in c['meta'] for c in st['cards'])
+              and '4 scene' in st['cards'][0]['meta'] and '6 scene' in st['cards'][4]['meta'] and '5 scene' in st['cards'][7]['meta'] and not st['paste'], st)
     run.check('l\'eroe si sceglie anche tra gli 8 Archetipi; anteprima con «📜 Inizia dalla Scena 1»',
               sum(h.startswith('a:') for h in st['heroes']) == 8 and st['go'] == '📜 Inizia dalla Scena 1', st)
-    await page.click('#scg [data-sc="cripta"]')
+    await page.click('#scg [data-sc="phlan"]')
     await page.keyboard.press('ArrowRight')
     st = await ev(page, "({ sel: document.querySelector('#scg [aria-checked=true]').dataset.sc, h: document.querySelector('#scp h2').textContent })")
-    run.check('card navigabili con il mouse e con le frecce, anteprima aggiornata', st == {'sel': 'leonedoro', 'h': "Intriganti alla Corte del Leone d'Oro"}, st)
+    run.check('card navigabili con il mouse e con le frecce, anteprima aggiornata', st == {'sel': 'radiceprofonda', 'h': 'Le Rovine di Radiceprofonda'}, st)
     small = await ev(page, SMALL + "('#pts, #pps button, #pps select')")
     run.check('comandi del percorso da almeno 44×44px', not small, small)
     await shot(page, 'f8-taverna')
-    # ---- avvio offline di Castel Nebbia con l'Ombra Furtiva
-    s1 = await scene(page, 'castelnebbia', 0)
-    await start_campaign(page, 'castelnebbia', 'a:ombra')
+    # ---- avvio offline delle Rovine di Radiceprofonda con l'Ombra Furtiva
+    s1 = await scene(page, 'radiceprofonda', 0)
+    await start_campaign(page, 'radiceprofonda', 'a:ombra')
     st = await ev(page, f"""({{ v: document.body.dataset.v, sc: {SCRIPT}, pg: Cronache.Core.game.pl.map(p => p.nome), arch: Cronache.Data.ARCHETYPES.find(a => a.id === 'ombra').pg.nome,
         tono: Cronache.Core.game.cfg.tono, log: Cronache.Core.game.log.map(e => e.r), t: {LAST_DM}, dom: [...document.querySelectorAll('#log .m.dm')].at(-1)?.textContent || '',
         regia: Cronache.Core.game.regia }})""")
     run.check('«Inizia dalla Scena 1»: partita aperta con scriptCampaign (Scena 1 di 5, nessuna conclusa, strictScript) e l\'eroe scelto',
-              st['v'] == 'play' and st['sc'] == {'id': 'castelnebbia', 'i': 0, 'done': [], 'ended': False, 'strict': True, 'n': 5} and st['pg'] == [st['arch']]
-              and st['tono'] == 'cupo' and st['regia'] == 'ai_full', st)
+              st['v'] == 'play' and st['sc'] == {'id': 'radiceprofonda', 'i': 0, 'done': [], 'ended': False, 'strict': True, 'n': 5} and st['pg'] == [st['arch']]
+              and st['tono'] == 'epico' and st['regia'] == 'ai_full', st)
     run.check('senza chiave API la Scena 1 si apre con la sua introduzione (titolo e readAloud) in cronaca',
               st['log'] == ['dm'] and s1['title'] in st['t'] and s1['readAloud'] in st['t'] and s1['readAloud'][:60] in st['dom'], {'t': st['t'][:120], 'dom': st['dom'][:120]})
     chips = await ev(page, CHIPS)
@@ -132,18 +133,18 @@ async def taverna_run(pw, run):
                  btn: [...m.querySelectorAll('[data-scr]')].map(b => b.dataset.scr + ':' + b.textContent.trim() + (b.disabled ? ':off' : '')), notes: m.querySelector('.scrnotes').textContent }; })()""")
     run.check('Menu ≡ → Regia IA: «📜 Copione Attivo» con titolo, «Scena 1 di 5», note segrete, ◀ Prec. / 📜 Narra Intro Scena / Succ. ▶ e scontro',
               st['shown'] and st['sec'] == 'Regia IA & Voce/Musica' and 'Copione Attivo' in st['sum'] and st['n'] == 'Scena 1 di 5'
-              and st['title'] == 'La Maledizione di Castel Nebbia' and st['scene'] == s1['title'] and st['notes'].startswith(s1['dmNotes'][:40])
-              and st['btn'][:3] == ['prev:◀ Prec.:off', 'intro:📜 Narra Intro Scena', 'next:Succ. ▶'] and st['btn'][3].startswith('fight:⚔ Avvia scontro: 3 × Lupo'), st)
+              and st['title'] == 'Le Rovine di Radiceprofonda' and st['scene'] == s1['title'] and st['notes'].startswith(s1['dmNotes'][:40])
+              and st['btn'][:3] == ['prev:◀ Prec.:off', 'intro:📜 Narra Intro Scena', 'next:Succ. ▶'] and st['btn'][3].startswith('fight:⚔ Avvia scontro: 2 × Uomo lucertola'), st)
     small = await ev(page, SMALL + "('#scrd > summary, #scrm button')")
     run.check('comandi del riquadro da almeno 44×44px', not small, small)
     await shot(page, 'f8-copione-menu')
     # ---- Succ. ▶ (offline): scena 2 con introduzione e azioni
-    s2 = await scene(page, 'castelnebbia', 1)
+    s2 = await scene(page, 'radiceprofonda', 1)
     await page.click('#scrm [data-scr="next"]')
     await page.wait_for_timeout(300)
     st = await ev(page, f"({{ sc: {SCRIPT}, t: {LAST_DM}, n: document.querySelector('#scrm [data-scrn]').textContent, prev: document.querySelector('#scrm [data-scr=prev]').disabled }})")
     run.check('«Succ. ▶»: Scena 2 di 5, la prima è conclusa e l\'introduzione della nuova scena va in cronaca (anche offline)',
-              st['sc']['i'] == 1 and st['sc']['done'] == ['n1'] and s2['readAloud'] in st['t'] and s2['title'] in st['t'] and st['n'] == 'Scena 2 di 5' and not st['prev'], st)
+              st['sc']['i'] == 1 and st['sc']['done'] == ['p1'] and s2['readAloud'] in st['t'] and s2['title'] in st['t'] and st['n'] == 'Scena 2 di 5' and not st['prev'], st)
     await close_menu(page)
     chips = await ev(page, CHIPS)
     run.check('le azioni rapide passano a quelle della Scena 2', chips == s2['quickActions'], chips)
@@ -169,8 +170,8 @@ async def taverna_run(pw, run):
     st = await ev(page, """(() => { const g = Cronache.Core.game; return { pending: g.combat.active && g.combat.initiativePending, tema: g.map && g.map.tema, nome: g.map && g.map.nome,
         foes: g.map ? g.map.tk.filter(t => t.fz === 'nemico').map(t => t.nome + ':' + t.pfmax) : [], order: g.combat.order.map(c => c.name) }; })()""")
     run.check('«⚔ Avvia scontro»: mappa dell\'ambiente della scena, nemici SRD con i loro PF e fase d\'iniziativa',
-              st['pending'] and st['tema'] == 'bosco' and st['nome'] == 'Strada nella Nebbia' and st['foes'] == ['Lupo 1:11', 'Lupo 2:11', 'Lupo 3:11']
-              and sorted(st['order']) == ['Lupo 1', 'Lupo 2', 'Lupo 3'], st)
+              st['pending'] and st['tema'] == 'bosco' and st['nome'] == 'Radice della Palude' and st['foes'] == ['Uomo lucertola 1:22', 'Uomo lucertola 2:22']
+              and sorted(st['order']) == ['Uomo lucertola 1', 'Uomo lucertola 2'], st)
     await close_menu(page)
     # ---- con un Master umano lo stesso riquadro sta anche nello Schermo del Master
     await ev(page, "Cronache.UI.setRegia('human_master')")
@@ -204,7 +205,7 @@ async def taverna_run(pw, run):
         cards: [...document.querySelectorAll('#scg [data-sc]')].filter(c => c.getBoundingClientRect().right > 391).length })""")
     run2.check('telefono 390×844: percorso Campagne Pronte senza scorrimento orizzontale, comandi da 44px', st['sw'] <= 390 and not st['small'] and not st['cards'], st)
     await shot(page, 'f8-taverna-telefono')
-    await page.tap('#scg [data-sc="roccaferro"]')
+    await page.tap('#scg [data-sc="pecora"]')
     await page.tap('#scgo')
     await page.wait_for_timeout(900)
     if await ev(page, 'Cronache.UI.tourStep') >= 0: await page.tap('#tourskip')
@@ -232,23 +233,23 @@ FINAL = '<regia>[AVANZA_SCENA]</regia>La forgia si spegne con un sospiro di cene
 
 async def advance_run(pw, run):
     browser, ctx, page = await setup(pw, run, [ADV1, STAY, ADV2, FINAL], (TTS, VOICE_ON))
-    s1, s2, s3 = [await scene(page, 'roccaferro', i) for i in range(3)]
-    await start_campaign(page, 'roccaferro')
+    s1, s2, s3 = [await scene(page, 'phlan', i) for i in range(3)]
+    await start_campaign(page, 'phlan')
     if await ev(page, 'Cronache.UI.tourStep') >= 0: await page.click('#tourskip')
     st = await ev(page, SCRIPT)
     run.check('con una chiave API la campagna parte comunque dalla Scena 1 senza attendere l\'IA', st['i'] == 0 and run.n == 0, {'sc': st, 'calls': run.n})
     await ev(page, 'window.__tts.length = 0')
     await act(page, 'Combatto i goblin e poi esamino le tracce.')
     body = prompt_of(run.bodies[0]) if run.bodies else ''
-    need = ['MODALITÀ COPIONE FEDELE', 'Non inventare luoghi, PNG', '[AVANZA_SCENA]', 'COPIONE: «Le Miniere Dimenticate di Roccaferro»', 'SINOSSI GENERALE',
-            'SCENA CORRENTE (1 di 5)', s1['dmNotes'][:60], 'Tobia Salmastro: voce', 'CONDIZIONE PER AVANZARE: ' + s1['advanceCondition'][:40], 'nextSceneId): r2', 'SCONTRO PREVISTO: 3 × Goblin']
+    need = ['MODALITÀ COPIONE FEDELE', 'Non inventare luoghi, PNG', '[AVANZA_SCENA]', 'COPIONE: «Spedizioni a Phlan»', 'SINOSSI GENERALE',
+            'SCENA CORRENTE (1 di 5)', s1['dmNotes'][:60], 'Gelsomina: voce', 'CONDIZIONE PER AVANZARE: ' + s1['advanceCondition'][:40], 'nextSceneId): e2', 'SCONTRO PREVISTO: 4 × Ratto gigante']
     run.check('prompt in Modalità Copione Fedele con sinossi, note, PNG, scontro, condizione e nextSceneId della scena corrente',
               all(n in body for n in need), [n for n in need if n not in body])
     run.check('il prompt non contiene le scene future', s2['readAloud'][:60] not in body and s2['dmNotes'][:60] not in body and s3['dmNotes'][:60] not in body)
     run.check('con un copione non si chiede di inventare la scheda segreta', 'SCHEDA SEGRETA VUOTA' not in body and 'TRAMA: antagonista' not in body.split('MODALITÀ COPIONE FEDELE')[-1])
     st = await ev(page, f"""({{ sc: {SCRIPT}, t: {LAST_DM}, log: document.querySelector('#log').textContent, chips: {CHIPS},
         all: JSON.stringify(Cronache.Core.game.log), n: Cronache.Core.game.log.filter(e => e.r === 'dm').length }})""")
-    run.check('[AVANZA_SCENA] nella regia: Scena 2 di 5, Scena 1 conclusa', st['sc']['i'] == 1 and st['sc']['done'] == ['r1'], st['sc'])
+    run.check('[AVANZA_SCENA] nella regia: Scena 2 di 5, Scena 1 conclusa', st['sc']['i'] == 1 and st['sc']['done'] == ['e1'], st['sc'])
     run.check('la risposta e l\'introduzione della nuova scena stanno nello stesso messaggio del Narratore',
               st['t'].startswith(ADV_TEXT1) and s2['title'] in st['t'] and s2['readAloud'] in st['t'] and st['n'] == 2, st['t'][:200])
     run.check('il tag [AVANZA_SCENA] e il piano non compaiono mai in chat né nel registro',
@@ -285,10 +286,10 @@ async def advance_run(pw, run):
     for _ in range(3):
         await page.click('#scrm [data-scr="next"]')
         await page.wait_for_timeout(200)
-    s5 = await scene(page, 'roccaferro', 4)
+    s5 = await scene(page, 'phlan', 4)
     st = await ev(page, f"({{ sc: {SCRIPT}, t: {LAST_DM}, n: document.querySelector('#scrm [data-scrn]').textContent }})")
     run.check('«Succ. ▶» del Master porta fino alla Scena 5 di 5 pubblicandone l\'introduzione',
-              st['sc']['i'] == 4 and st['sc']['done'] == ['r1', 'r2', 'r3', 'r4'] and s5['readAloud'] in st['t'] and st['n'] == 'Scena 5 di 5', st)
+              st['sc']['i'] == 4 and st['sc']['done'] == ['e1', 'e2', 'e3', 'e4'] and s5['readAloud'] in st['t'] and st['n'] == 'Scena 5 di 5', st)
     await close_menu(page)
     await act(page, 'Pronuncio il nome di Durgan davanti all\'incudine.')
     body = prompt_of(run.bodies[-1]) if run.bodies else ''
@@ -296,7 +297,7 @@ async def advance_run(pw, run):
               'SCENA CORRENTE (5 di 5)' in body and 'questa è la scena finale' in body and s1['title'] in body.split('SCENE GIÀ GIOCATE')[-1], body[-400:])
     st = await ev(page, f"({{ sc: {SCRIPT}, sys: Cronache.Core.game.log.at(-1), n: document.querySelector('#scrm [data-scrn]').textContent, next: document.querySelector('#scrm [data-scr=next]').disabled }})")
     run.check('[AVANZA_SCENA] all\'ultima scena chiude il copione (riga di registro, «Succ.» disattivato)',
-              st['sc']['ended'] and st['sc']['done'][-1] == 'r5' and st['sys']['r'] == 'sys' and 'Copione concluso' in st['sys']['t'] and 'concluso' in st['n'] and st['next'], st)
+              st['sc']['ended'] and st['sc']['done'][-1] == 'e5' and st['sys']['r'] == 'sys' and 'Copione concluso' in st['sys']['t'] and 'concluso' in st['n'] and st['next'], st)
     await shot(page, 'f8-avanza')
     await browser.close()
 

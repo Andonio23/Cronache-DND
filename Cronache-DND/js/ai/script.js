@@ -13,6 +13,12 @@
      successiva alla stessa risposta e chiama AI.advanceScene. Il Master naviga a mano dal riquadro «Copione
      Attivo» (js/ui/script-panel.js). Senza chiave API l'avvio e ogni cambio scena pubblicano il readAloud.
    - Scontro preconfigurato della scena: AI.startSceneEncounter (mappa dell'ambiente + Regista Narrativo).
+   - Fase 9: un libro / PDF caricato (js/engine/pdf-importer.js) è un modulo con module.book e un capitolo per scena
+     (scene.text, pageStart, pageEnd). Al modello parte SOLO il testo del capitolo attivo, mai il resto del libro.
+     Regia della campagna (game.cfg.fedelta, Data.FIDELITY_MODES): «libro» = 0 IA, nessuna chiamata ai provider
+     (AI.bookOnly, controllato anche da AI.askAI); «ferrea» = Regola Ferrea, Data.IRON_RULES nel prompt e
+     temperatura Data.IRON_TEMPERATURE (predefinita con un copione); «adattiva» = regia creativa standard.
+     AI.publishExcerpt pubblica in cronaca un brano scelto dal Master (anche senza IA).
    Nessun import/export: pubblica in window.Cronache.AI.
    ===================================================================================== */
 (function (C) {
@@ -47,6 +53,27 @@ const nextScene = session => {
   const i = nextSceneIndex(session);
   return i >= 0 ? scriptOf(session).module.scenes[i] : null;
 };
+/* ================= regia della campagna (Fase 9) ================= */
+const FIDELITY_IDS = Data.FIDELITY_MODES.map(mode => mode[0]);
+/* modalità in vigore: «libro» vale sempre; con un copione il predefinito è la Regola Ferrea, senza è la Regia Adattiva */
+function fidelity(session = Core.game) {
+  const value = session && session.cfg ? session.cfg.fedelta : '';
+  if (value === 'libro') return 'libro';
+  if (scriptActive(session)) return value === 'adattiva' ? 'adattiva' : 'ferrea';
+  return 'adattiva';
+}
+/* 0 IA — Solo Libro: nessuna chiamata ai provider, nemmeno con una chiave salvata (AI.askAI la rifiuta) */
+const bookOnly = (session = Core.game) => !!session && !!session.started && !session.remote && fidelity(session) === 'libro';
+const fidelityTemperature = (session = Core.game) => (fidelity(session) === 'ferrea' ? Data.IRON_TEMPERATURE : undefined);
+function setFidelity(value, session = Core.game) {
+  if (!session || session.remote || !FIDELITY_IDS.includes(value)) return false;
+  if (value === 'ferrea' && !scriptActive(session)) return false;
+  session.cfg.fedelta = value;
+  Core.save();
+  Events.emit('script', { fidelity: value });
+  return true;
+}
+
 /* nuovo stato del copione per un modulo (già pronto o importato): parte sempre dalla prima scena */
 const newScriptCampaign = module => Core.cleanScriptCampaign({ module: clone(module), currentSceneIndex: 0, completedScenes: [], strictScript: true });
 const progressOf = script => ({ currentSceneIndex: script.currentSceneIndex, completedScenes: script.completedScenes.slice(), ended: script.ended });
@@ -68,6 +95,26 @@ function narrateSceneIntro(session = Core.game) {
   UI.renderRequests();
   UI.renderQuickActions();
   Events.emit('script', { intro: scene.id });
+  return true;
+}
+
+/* pubblica in cronaca un brano del capitolo / della scena corrente scelto dal Master (testo del libro, nessuna IA) */
+function publishExcerpt(text, session = Core.game) {
+  const scene = currentScene(session),
+    clean = String(text || '')
+      .replace(/\r\n?/g, '\n')
+      .replace(/[ \t]+\n/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim()
+      .slice(0, LIM.EXCERPT_MAX);
+  if (!scene || !clean || session !== Core.game || UI.busy || Engine.rolling) return false;
+  UI.addEntry({ r: 'dm', t: clean });
+  if (session.master) session.master.wait = false;
+  Core.save();
+  Media.VoceBardo.speakAuto(clean);
+  UI.renderRequests();
+  UI.renderQuickActions();
+  Events.emit('script', { excerpt: scene.id });
   return true;
 }
 
@@ -124,15 +171,34 @@ function encounterLine(encounter) {
   return `${encounter.foes.map(foe => (foe.n > 1 ? foe.n + ' × ' : '') + foe.name + (foe.key && foe.key !== foe.name ? ' (' + foe.key + ')' : '')).join(', ')}${encounter.mapName ? ' — luogo: ' + encounter.mapName : ''}.`;
 }
 /* parte statica (cambia solo con la scena): regole ferree, sinossi, scene concluse e la sola scena corrente */
+/* libro / PDF: solo il capitolo attivo (titolo, pagine e testo, al massimo AI_CHAPTER_MAX caratteri) */
+function bookPromptBlock(script, scene, rules) {
+  const total = script.module.scenes.length,
+    pages = scene.pageStart ? ` (pag. ${scene.pageStart}${scene.pageEnd > scene.pageStart ? '–' + scene.pageEnd : ''})` : '',
+    text = scene.text || scene.readAloud || '',
+    cut = text.length > LIM.AI_CHAPTER_MAX;
+  return [
+    rules,
+    `LIBRO: «${script.module.title}». Conosci soltanto il capitolo attivo qui sotto: gli altri capitoli non ti vengono forniti e non devi immaginarli.`,
+    `TESTO ATTIVO — CAPITOLO ${script.currentSceneIndex + 1} di ${total}: ${scene.title}${pages}`,
+    text.slice(0, LIM.AI_CHAPTER_MAX) + (cut ? '\n[… il capitolo prosegue oltre questo punto: non inventare il seguito]' : ''),
+    script.ended
+      ? 'LIBRO CONCLUSO: chiudi le conseguenze rimaste senza aprire nuove trame e senza scrivere [AVANZA_SCENA].'
+      : 'Quando ciò che il capitolo attivo propone è concluso, scrivi [AVANZA_SCENA] nella regia: il programma passerà al capitolo successivo.'
+  ].join('\n\n');
+}
 function scriptPromptBlock(session = Core.game) {
   const script = scriptOf(session),
     scene = currentScene(session);
   if (!script || !scene) return '';
+  /* Regola Ferrea: le regole del copione più il divieto assoluto di inventare */
+  const rules = fidelity(session) === 'ferrea' ? Data.SCRIPT_RULES + '\n\n' + Data.IRON_RULES : Data.SCRIPT_RULES;
+  if (script.module.book) return bookPromptBlock(script, scene, rules);
   const scenes = script.module.scenes,
     done = scenes.filter(item => script.completedScenes.includes(item.id)),
     next = nextScene(session);
   const lines = [
-    Data.SCRIPT_RULES,
+    rules,
     `COPIONE: «${script.module.title}»${script.module.subtitle ? ' — ' + script.module.subtitle : ''}${script.module.levelRange ? ' (livelli ' + script.module.levelRange + ')' : ''}.`,
     'SINOSSI GENERALE:\n' + (script.module.synopsis || 'non indicata.'),
     'SCENE GIÀ GIOCATE (riassunto):\n' +
@@ -315,6 +381,11 @@ Object.assign(AI, {
   wantsAdvance,
   scriptPromptBlock,
   parseScriptText,
-  startSceneEncounter
+  startSceneEncounter,
+  publishExcerpt,
+  fidelity,
+  bookOnly,
+  fidelityTemperature,
+  setFidelity
 });
 })(window.Cronache);

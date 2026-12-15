@@ -2624,7 +2624,7 @@ body[data-rg]:not([data-rg="ai_full"]) .solo-ia {
 }
 
 /* ----- dispositivi remoti: niente strumenti del Master né comandi di regia ----- */
-body[data-remote] :is(#mvb, #rgst, #rgsd, #scrd, #gsscr, #cnew, #back, #clist, .mmenu .mlab, #cbb, #opt, #rg, #mctl, #flush, #qs, #who, #mempty .mnf, #mnew, #gpan, #qpan),
+body[data-remote] :is(#mvb, #rgst, #fdl, #rgsd, #scrd, #gsscr, #cnew, #back, #clist, .mmenu .mlab, #cbb, #opt, #rg, #mctl, #flush, #qs, #who, #mempty .mnf, #mnew, #gpan, #qpan),
 body[data-remote] .tabs :is([data-t='g'], [data-t='q']),
 body[data-remote] [data-mtool='disegna'],
 body[data-remote] [data-mtool='pedina'],
@@ -4896,4 +4896,206 @@ body[data-remote="display"] .hbx {
 }
 #gsscr h3 {
   margin-top: 0;
+}
+/* ================= Fase 9 · Storie Pronte: filtri per tipologia, regia della storia, crediti (Taverna) ================= */
+.scf {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  max-width: 100%;
+}
+.scf button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 14px;
+  font: 600 calc(var(--fs) - 1px) var(--sans);
+  white-space: nowrap;
+}
+.scf button small {
+  display: inline-block;
+  margin: 0 0 0 6px;
+  padding: 0 6px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--panel2) 70%, transparent);
+  color: var(--mute);
+  font-size: calc(var(--fs) - 3px);
+}
+.scf button[aria-pressed="true"] {
+  border-color: var(--acc);
+  background: color-mix(in srgb, var(--bg) 79%, var(--gold3));
+  color: var(--acc);
+}
+.scf button[aria-pressed="true"] small {
+  color: var(--acc);
+}
+.scmf {
+  flex-basis: 260px;
+}
+.sck {
+  font-weight: 700;
+  color: var(--gold2);
+}
+.sccr {
+  line-height: 1.4;
+  font-style: italic;
+  color: var(--mute);
+}
+/* ================= Fase 9 · Carica PDF / Copione (Taverna; js/engine/pdf-importer.js) ================= */
+.scpdf input[type="file"] {
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px dashed color-mix(in srgb, var(--line) 60%, var(--acc));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--panel) 85%, transparent);
+  color: var(--ink);
+  max-width: 100%;
+}
+.scpdf input[type="file"]::file-selector-button {
+  min-height: 34px;
+  margin-right: 10px;
+  padding: 0 12px;
+  border: 1px solid var(--acc);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bg) 79%, var(--gold3));
+  color: var(--acc);
+  font: 600 calc(var(--fs) - 1px) var(--sans);
+}
+.pdfbar {
+  display: grid;
+  gap: 4px;
+}
+.pdfbar progress {
+  width: 100%;
+  height: 10px;
+  appearance: none;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--panel2) 80%, transparent);
+}
+.pdfbar progress::-webkit-progress-bar {
+  background: color-mix(in srgb, var(--panel2) 80%, transparent);
+}
+.pdfbar progress::-webkit-progress-value {
+  background: linear-gradient(90deg, var(--gold3), var(--acc));
+}
+.pdfbar progress::-moz-progress-bar {
+  background: linear-gradient(90deg, var(--gold3), var(--acc));
+}
+.pdfst {
+  color: var(--mute);
+  line-height: 1.4;
+}
+.pdfst.errt {
+  color: var(--bad);
+}
+.pdfres {
+  display: grid;
+  gap: 10px;
+}
+.pdfres select {
+  min-height: 44px;
+  width: 100%;
+}
+.pdfl {
+  display: grid;
+  gap: 4px;
+  max-height: 260px;
+  margin: 0;
+  padding: 8px 10px 8px 30px;
+  overflow: auto;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  color: var(--mute);
+}
+.pdfl li {
+  overflow-wrap: anywhere;
+}
+.pdfl b {
+  color: var(--gold2);
+  font-weight: 600;
+}
+.pdfl small {
+  display: block;
+  color: var(--mute);
+}
+/* ================= Fase 9 · Navigatore Capitoli e regia della campagna (Menu ≡ e Schermo del Master) ================= */
+.scrsel {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+}
+.scrsel span {
+  font-size: calc(var(--fs) - 2px);
+  color: var(--mute);
+}
+.scrsel select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+}
+.scrpv {
+  max-height: min(40vh, 320px);
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--line) 70%, var(--gold3));
+  border-radius: 8px 2px 8px 2px;
+  background: color-mix(in srgb, var(--panel) 88%, var(--gold3));
+  font: 500 calc(var(--fs) + 1px) / 1.5 var(--serif);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.scrpv:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+.scrpv::selection,
+.scrpv *::selection {
+  background: color-mix(in srgb, var(--acc) 35%, transparent);
+  color: var(--ink);
+}
+.fdl {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.fdlb {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  gap: 6px;
+}
+.fdlb button {
+  min-height: 44px;
+  padding: 4px 10px;
+  white-space: normal;
+  line-height: 1.2;
+  font: 600 calc(var(--fs) - 1px) var(--sans);
+}
+.fdlb button[aria-checked="true"] {
+  border-color: var(--acc);
+  background: color-mix(in srgb, var(--bg) 79%, var(--gold3));
+  color: var(--acc);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acc) 40%, transparent);
+}
+@media (max-width: 860px) {
+  .scf {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .scf button {
+    white-space: normal;
+    padding: 4px 8px;
+  }
+  .scf button:first-child {
+    grid-column: 1 / -1;
+  }
+  .scmf {
+    flex: 1 1 100%;
+  }
 }

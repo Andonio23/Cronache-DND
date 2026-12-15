@@ -8,7 +8,15 @@ const files = [];
 (function rec(d) { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); fs.statSync(p).isDirectory() ? rec(p) : files.push(p); } })(dir);
 const rel = p => path.relative(dir, p);
 const isLocal = v => typeof v === 'string' && !/^(https?:|data:|blob:|mailto:|#|about:)/i.test(v) && v.trim() !== '';
-for (const f of files) {
+// librerie di terzi copiate in vendor/ (PeerJS, PDF.js): non sono codice del progetto e contengono rami mai usati qui
+// (Node, XMLHttpRequest, Worker); devono solo restare script classici, senza import/export
+const isVendor = f => rel(f).split(path.sep)[0] === 'vendor';
+info.vendor = [];
+for (const f of files.filter(f => isVendor(f) && f.endsWith('.js'))) {
+  try { acorn.parse(fs.readFileSync(f, 'utf8'), { ecmaVersion: 'latest', sourceType: 'script' }); info.vendor.push(rel(f)); }
+  catch (e) { issues.push({ file: rel(f), problem: 'libreria in vendor/ non analizzabile come script classico: ' + e.message }); }
+}
+for (const f of files.filter(f => !isVendor(f))) {
   const code = fs.readFileSync(f, 'utf8');
   if (f.endsWith('.js')) {
     info.jsFiles++;
@@ -45,7 +53,7 @@ for (const f of files) {
   }
 }
 // riferimenti a percorsi assoluti dentro le stringhe JS che finiscono in src/href
-for (const f of files.filter(f => f.endsWith('.js'))) {
+for (const f of files.filter(f => f.endsWith('.js') && !isVendor(f))) {
   const code = fs.readFileSync(f, 'utf8');
   for (const m of code.matchAll(/\b(src|href)\s*=\s*\\?["'](\/[^/"'][^"']*)/g)) issues.push({ file: rel(f), problem: 'percorso assoluto in template: ' + m[2] });
   for (const m of code.matchAll(/\.(src|href)\s*=\s*['"`](\/[^/][^'"`]*)/g)) issues.push({ file: rel(f), problem: 'percorso assoluto assegnato: ' + m[2] });

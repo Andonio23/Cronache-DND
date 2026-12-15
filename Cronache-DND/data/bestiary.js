@@ -38,7 +38,15 @@ const BESTIARY = [
   ['Melma grigia', ['melme grigie'], 8, 22, -2, 'Pseudopodo', 3, '1d6+1', 1],
   ['Progenie vampirica', ['progenie vampiriche'], 15, 82, 3, 'Artigli', 6, '2d4+3', 1],
   ['Teppista', ['teppisti'], 11, 32, 0, 'Mazza', 4, '1d6+2', 1],
-  ['Spia', ['spie'], 12, 27, 2, 'Spada corta', 4, '1d6+2', 1]
+  ['Spia', ['spie'], 12, 27, 2, 'Spada corta', 4, '1d6+2', 1],
+  /* creature delle 8 avventure della Fase 9 (data/campaigns.js) */
+  ['Drago bianco cucciolo', ['draghi bianchi cuccioli'], 16, 32, 0, 'Morso', 4, '1d10+2', 1],
+  ['Cane intermittente', ['cani intermittenti'], 13, 22, 3, 'Morso', 3, '1d6+1', 1],
+  ['Lupo mannaro', ['lupi mannari'], 12, 58, 1, 'Morso', 4, '1d8+2', 1],
+  ['Uomo lucertola', ['uomini lucertola'], 15, 22, 0, 'Mazza pesante', 4, '1d6+2', 1],
+  ['Arbusto risvegliato', ['arbusti risvegliati'], 9, 10, -1, 'Graffio', 1, '1d4-1', 1],
+  ['Albero risvegliato', ['alberi risvegliati'], 13, 59, -2, 'Schianto', 6, '3d6+4', 3],
+  ['Mago', ['maghi'], 12, 40, 2, 'Pugnale', 5, '1d4+2', 1]
 ].map(([nome, plurali, ca, pf, des, attacco, bonus, danni, dim]) => ({ nome, plurali, ca, pf, des, attacco, bonus, danni, dim }));
 /* per un nome sconosciuto: un avversario di basso livello */
 const GENERIC_FOE = { nome: 'Nemico', plurali: [], ca: 12, pf: 15, des: 1, attacco: 'Attacco', bonus: 3, danni: '1d8+1', dim: 1 };

@@ -417,7 +417,9 @@ function route() {
   if (text === 'home') renderHome();
   emitState();
 }
-const hasProvider = () => Core.providers.some(provider => provider.on && (provider.key || provider.local));
+/* in partita, la modalità «0 IA — Solo Libro» (Fase 9) fa come se non ci fossero chiavi: Narratore offline e nessuna chiamata */
+const hasProvider = () =>
+  Core.providers.some(provider => provider.on && (provider.key || provider.local)) && !(document.body.dataset.v === 'play' && AI.bookOnly());
 let wantNewCampaign = false,
   picked = [];
 /* stato per provider dei pulsanti "Elenca modelli" e "Testa" (solo in memoria) */

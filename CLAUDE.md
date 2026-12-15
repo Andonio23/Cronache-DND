@@ -14,9 +14,14 @@ Repository: `Cronache-DND/` (l'app) + `strumenti-audit/` (verifiche automatiche)
 - **ZERO** percorsi assoluti `/…` in `src`, `href`, `url()` o template JS: solo percorsi relativi.
 - Nessun attributo inline `on*="…"` e nessuno script inline (la CSP lo vieta).
 - `fetch()` solo verso API remote dei provider (o AI locale su `localhost`/`127.0.0.1`), mai verso file locali.
-- Librerie di terzi **copiate** in `Cronache-DND/vendor/` (con la licenza), mai da CDN. Unica: PeerJS, che definisce
-  `window.Peer` (unica eccezione al namespace unico; si usa solo da `js/net/transport.js`). Gli audit sul namespace
-  saltano `vendor/`.
+- Librerie di terzi **copiate** in `Cronache-DND/vendor/` (con la licenza), mai da CDN, e mai modificate. Sono due:
+  PeerJS, che definisce `window.Peer` (si usa solo da `js/net/transport.js`), e PDF.js 3.11.174 (`vendor/pdf.min.js`,
+  `vendor/pdf.worker.min.js`, `vendor/pdfjs.LICENSE`, Apache-2.0), che definisce `pdfjsLib` / `pdfjsWorker` e si usa solo
+  da `js/engine/pdf-importer.js`: sono le uniche eccezioni al namespace unico. PDF.js **non** sta in `index.html`: lo carica
+  `Engine.loadPdfLib()` al primo PDF con un `<script>` relativo (prima il worker, così gira sul thread principale: da
+  `file://` i Web Worker sono vietati). `verifica.py` accetta un file di `vendor/` solo se uno script del progetto ne cita il
+  percorso (`'vendor/….js'`) e lo controlla con `node --check`; gli audit sul namespace e `portability.js` saltano
+  `vendor/` (ne verificano solo che sia uno script classico).
 - La CSP si allarga solo per il signaling di PeerJS (`wss://0.peerjs.com https://0.peerjs.com` in `connect-src`);
   `script-src` resta `'self' file:`.
 
@@ -89,7 +94,8 @@ prima di passare al checkpoint successivo.
 - **Home «Taverna»** (`js/ui/onboarding.js`): quattro percorsi a schede (`.paths [data-path]` → pannelli `[data-pp]`):
   Avventura Rapida (galleria `#archg` + anteprima `#archp`, `UI.quickStart`), Crea Eroe o Continua (`#n1`, `#npg`,
   `#npgai`, `.imp`, `#hcamps`, `#hpgs`), Multigiocatore (`#hhost`, `#lobbyb`, `#htv`), Campagne Pronte & Copioni
-  (`#pts` → `#pps`, §12). Gli id esistenti restano: i test li usano.
+  (`#pts` → `#pps`, §12 e §13: schede `#sctl`, `#sctp`, `#sctf`, filtri `#scf`, regia `#scmode`). Gli id esistenti restano:
+  i test li usano.
 - **Archetipi** in `data/archetypes.js` (`Data.ARCHETYPES`): schede di livello 1 che passano da `Core.cleanCharacter`
   senza campi mancanti (`AI.missingFields` vuoto), avatar SVG in linea, `incipit` offline e 3 `azioni`. Una campagna
   rapida ha `game.cfg.rapida` (id dell'archetipo, validato in `cleanCampaign`); la trama segreta la scrive l'IA in
@@ -206,9 +212,9 @@ prima di passare al checkpoint successivo.
   `table`, `everything` e `wire` di `runtime_fase3.py`.
 
 ## 12. Fase 8: Campagne Pronte Multi-Scena & Narratore Fedele al Copione
-- **Libreria** `data/campaigns.js` (`Data.CAMPAIGNS`, caricato dopo `data/archetypes.js`): 4 moduli originali
-  (Roccaferro 5 scene, Castel Nebbia 5, Cripta Sommersa 4, Leone d'Oro 4) con `id`, `title`, `subtitle`, `levelRange`,
-  `tone` / `toneId`, `category`, `synopsis` (pubblica) e `scenes` [{ `id`, `title`, `readAloud`, `dmNotes`, `npcs`
+- **Libreria** `data/campaigns.js` (`Data.CAMPAIGNS`, caricato dopo `data/archetypes.js`): le 8 Storie Pronte della Fase 9
+  (§13) con `id`, `title`, `subtitle`, `author`, `inspiredBy`, `license`, `levelRange`, `tone` / `toneId`, `category`
+  (id di `Data.CAMPAIGN_CATEGORIES`), `synopsis` (pubblica) e `scenes` [{ `id`, `title`, `readAloud`, `dmNotes`, `npcs`
   [{ name, voice, attitude, knows }], `advanceCondition`, `nextSceneId` ('' = ultima), `encounter` (null o { map, mapName,
   foes [{ name, key, n }] } con `key` = nome del bestiario SRD) e 3 `quickActions` }]. Ogni modulo deve passare intatto da
   `Core.cleanScriptModule`; i nemici nuovi vanno prima aggiunti a `data/bestiary.js` (SRD 5.1, attribuzione in testa).
@@ -243,3 +249,37 @@ prima di passare al checkpoint successivo.
   `Scontro: 3 Goblin @ grotta`, `Avanza:`, `Azioni: a; b; c`; il testo prima della prima scena è la sinossi.
 - La suite è `strumenti-audit/runtime_fase8.py` (`FASE8_ONLY=taverna,avanza,copione,isolamento`); `isolamento` riusa
   `table`, `everything` e `wire` di `runtime_fase3.py`.
+
+## 13. Fase 9: PDF completo, «0 IA» / «Regola Ferrea» e 8 Storie Pronte
+- **Storie Pronte**: 8 testi originali in italiano (`author` Cronache, `inspiredBy` dichiara l'avventura gratuita da cui
+  prendono spunto: nessun testo altrui riprodotto; regole e mostri dal SRD 5.1), 2 per tipologia di
+  `Data.CAMPAIGN_CATEGORIES` (`oneshot` Deliano 4 scene / Miscela 4, `breve` Pecora 5 / Caveau 5, `lunga` Dannati 6 /
+  Pinargento 6, `episodica` Phlan 5 / Radiceprofonda 5), ognuna con almeno 3 scontri SRD. Nella Taverna i filtri `#scf
+  [data-scf]` (`tutte` + le 4 tipologie, `aria-pressed`, conteggio) e la tipologia `.sck` su ogni card (`data-cat`).
+- **Fedeltà a 3 livelli** `game.cfg.fedelta` (`Data.FIDELITY_MODES`, validato in `cleanCampaign`, letto **solo** con
+  `AI.fidelity()`): `libro` «0 IA — Solo Libro», `ferrea` «Regola Ferrea (0 Inventiva)» (predefinita per ogni copione e
+  libro, anche senza valore salvato), `adattiva` «Regia Adattiva» (unica senza copione). Si sceglie in `#scmode` prima di
+  iniziare e in `#fdl [data-fdl]` (Menu ≡ → Regia IA, `.solo-master`, nascosto con `body[data-remote]`) con `AI.setFidelity`.
+- **0 IA**: `AI.bookOnly()` fa fallire `AI.askAI` prima di ogni fetch (Narratore, Opzioni, archivista, trama…) e
+  `UI.hasProvider()` è falso in partita, quindi risponde il Narratore offline anche con una chiave salvata. Ogni nuova
+  chiamata all'IA deve passare da `AI.askAI`.
+- **Regola Ferrea**: `Data.IRON_RULES` si aggiunge a `Data.SCRIPT_RULES` in `AI.scriptPromptBlock` e `reply` usa
+  `AI.fidelityTemperature()` (`Data.IRON_TEMPERATURE` = 0.15). Al modello va **solo** la scena / il capitolo attivo
+  (`AI_CHAPTER_MAX` caratteri), mai il libro intero.
+- **Libro** (`js/engine/pdf-importer.js`, dopo `js/engine/map.js`): `Engine.readBook(file, { onProgress })` legge .pdf (PDF.js,
+  `isEvalSupported:false`; senza la libreria il lettore interno `Engine.parseSimplePdf`, FlateDecode con
+  `DecompressionStream`), .txt e .md; `Engine.splitBook` divide in capitoli dai titoli (Capitolo/Chapter/Atto/Act/Scena/
+  Scene/Parte, titoli numerati, corpo ≥ 1,3× il testo, `#` del Markdown; le righe d'indice con i puntini si scartano, la
+  sillabazione a fine riga si ricompone) o, senza titoli, a blocchi da `CHUNK_CHARS` (~3.500) a fine paragrafo.
+  `Engine.bookModule` ne fa un modulo `id: 'libro'` con `book` {name, kind, pages, parser} e scene `cap1…` con `text`,
+  `pageStart`, `pageEnd` (limiti in `Data.SCRIPT_LIMITS`, ripuliti da `Core.cleanScriptModule`): naviga, avanza e si isola
+  come un copione (§12). Taverna: scheda `#sctf` → `#scpdf` (`#pdff`, barra `#pdfbar` con `#pdfp` / `#pdfst`, risultato
+  `#pdfres` con `#pdft`, `#pdfch`, `#pdfl`, `#pdfgo`).
+- **Navigatore Capitoli** dentro «Copione Attivo» (`UI.renderScriptPanel`, senza id): tendina `[data-scrsel]` («Cap. N •
+  Pag. a-b — titolo»; per le storie il titolo della scena), anteprima `[data-scrpv]` (testo vero del capitolo / readAloud),
+  `[data-scr="intro"]` = «📜 Pubblica Selezione / Intro in Cronaca»: pubblica il brano selezionato nell'anteprima
+  (`AI.publishExcerpt`, letto già al `pointerdown`) o l'inizio del capitolo. Cambiare capitolo non pubblica nulla.
+- **Isolamento**: libro, capitoli, pagine, nome del file e `cfg.fedelta` restano sul Master (`scriptCampaign` e `cfg` non sono
+  in `js/net/sync.js`); ai dispositivi arriva solo ciò che il Master pubblica in cronaca.
+- La suite è `strumenti-audit/runtime_fase9.py` (`FASE9_ONLY=libreria,pdf,fedelta,isolamento`): il PDF di prova (7 pagine,
+  indice, capitoli, sillabazione) lo genera il test; `isolamento` riusa `table`, `everything` e `wire` di `runtime_fase3.py`.

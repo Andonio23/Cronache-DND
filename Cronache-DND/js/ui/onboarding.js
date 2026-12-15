@@ -9,6 +9,10 @@
    Campagne Pronte & Copioni (Fase 8): le 4 campagne multi-scena di data/campaigns.js o un copione incollato dal
    Master (AI.parseScriptText), con un eroe scelto tra gli Archetipi e i propri personaggi; la partita nasce con
    game.scriptCampaign e si apre con l'introduzione della Scena 1 (anche offline, senza attendere l'IA).
+   Fase 9: le 8 Storie Pronte con i filtri per tipologia (#scf: Tutte, One-Shot, Campagna Breve, Campagna Lunga,
+   Episodica), la regia della storia (#scmode: «0 IA — Solo Libro», «Regola Ferrea» predefinita, «Regia Adattiva»)
+   e la scheda «📄 Carica PDF / Copione» (#pdff): Engine.readBook estrae tutte le pagine con la barra #pdfp, divide il
+   libro in capitoli con le loro pagine e la partita parte dal capitolo scelto (#pdfch).
    Caricato prima di js/ui/app.js: a caricamento usa solo Data, Core ed Engine; navigate,
    renderHome, hasProvider e gli altri servizi della home li legge da UI quando servono.
    ===================================================================================== */
@@ -223,11 +227,40 @@ function heroCopy(value) {
   return rosterCopy(archById(id) || archById(selected) || ARCH[0]);
 }
 const sceneCount = module => `${module.scenes.length} scene`;
+const CATEGORY = Object.fromEntries(Data.CAMPAIGN_CATEGORIES.map(item => [item[0], item[1]]));
+const categoryLabel = module => CATEGORY[module.category] || module.category || '';
+/* filtri per tipologia (Fase 9): «Tutte» più le quattro tipologie di Data.CAMPAIGN_CATEGORIES */
+let scriptFilter = 'tutte';
+const visibleScripts = () => CAMPAIGNS.filter(module => scriptFilter === 'tutte' || module.category === scriptFilter);
+function renderFilters() {
+  const list = [['tutte', 'Tutte'], ...Data.CAMPAIGN_CATEGORIES];
+  $('#scf').innerHTML = list
+    .map(([id, label]) => {
+      const n = id === 'tutte' ? CAMPAIGNS.length : CAMPAIGNS.filter(module => module.category === id).length;
+      return `<button type="button" data-scf="${id}" aria-pressed="${id === scriptFilter}">${escapeHtml(label)} <small>${n}</small></button>`;
+    })
+    .join('');
+}
+function filterScripts(id) {
+  if (id !== 'tutte' && !CATEGORY[id]) return false;
+  scriptFilter = id;
+  const list = visibleScripts();
+  if (!list.some(module => module.id === scriptSelected) && list.length) scriptSelected = list[0].id;
+  renderScripts();
+  return true;
+}
+$('#scf').addEventListener('click', event => {
+  const button = event.target.closest('[data-scf]');
+  if (button) filterScripts(button.dataset.scf);
+});
 function renderScripts() {
-  $('#scg').innerHTML = CAMPAIGNS.map(
-    module =>
-      `<button type="button" class="scc" role="radio" data-sc="${module.id}" aria-checked="${module.id === scriptSelected}" tabindex="${module.id === scriptSelected ? 0 : -1}"><b class="sct">${escapeHtml(module.title)}</b><small class="scs">${escapeHtml(module.subtitle)}</small><span class="scy">${escapeHtml(module.synopsis)}</span><span class="scm"><span>Livelli ${escapeHtml(module.levelRange)}</span><span>${escapeHtml(module.tone)}</span><span>${sceneCount(module)}</span></span></button>`
-  ).join('');
+  renderFilters();
+  $('#scg').innerHTML = visibleScripts()
+    .map(
+      module =>
+        `<button type="button" class="scc" role="radio" data-sc="${module.id}" data-cat="${escapeHtml(module.category)}" aria-checked="${module.id === scriptSelected}" tabindex="${module.id === scriptSelected ? 0 : -1}"><b class="sct">${escapeHtml(module.title)}</b><small class="scs">${escapeHtml(module.subtitle)}</small><span class="scy">${escapeHtml(module.synopsis)}</span><span class="scm"><span class="sck">${escapeHtml(categoryLabel(module))}</span><span>Livelli ${escapeHtml(module.levelRange)}</span><span>${escapeHtml(module.tone)}</span><span>${sceneCount(module)}</span></span></button>`
+    )
+    .join('');
   renderScriptPreview();
 }
 function renderScriptPreview() {
@@ -235,15 +268,24 @@ function renderScriptPreview() {
   if (!module) return;
   const fights = module.scenes.filter(scene => scene.encounter).length,
     noKey = !('hasProvider' in UI) || !UI.hasProvider();
-  $('#scp').innerHTML = `<small class="apr">${escapeHtml(module.category)} · livelli ${escapeHtml(module.levelRange)}</small>
+  $('#scp').innerHTML = `<small class="apr">${escapeHtml(categoryLabel(module))} · livelli ${escapeHtml(module.levelRange)}</small>
  <h2>${escapeHtml(module.title)}</h2>
  <p class="apt">${escapeHtml(module.subtitle)}</p>
  <p class="scsyn">${escapeHtml(module.synopsis)}</p>
  <div class="kp"><div><small>Scene</small><b>${module.scenes.length}</b></div><div><small>Livelli</small><b>${escapeHtml(module.levelRange)}</b></div><div><small>Scontri</small><b>${fights}</b></div><div><small>Tono</small><b class="aps">${escapeHtml(module.tone)}</b></div></div>
  <small class="apl"><b>Si comincia con:</b> ${escapeHtml(module.scenes[0].title)}</small>
+ <small class="sccr">${module.inspiredBy ? `Ispirata a ${escapeHtml(module.inspiredBy)}. ` : ''}${escapeHtml(module.author || '')}${module.license ? ' · ' + escapeHtml(module.license) : ''}</small>
  <button type="button" class="pri apgo" id="scgo" data-scgo="${module.id}">📜 Inizia dalla Scena 1</button>
- <small class="apk">${noKey ? 'Senza una chiave IA il copione si legge offline: introduzioni e azioni di ogni scena, e si avanza con «Succ. ▶» nel Menu ≡ → Copione Attivo.' : 'Il Narratore IA segue il copione scena dopo scena e avanza da solo quando la scena è risolta.'} Note segrete e scene future restano solo su questo dispositivo.</small>`;
+ <small class="apk">${noKey || $('#scmode').value === 'libro' ? 'Si gioca anche senza IA: introduzioni e azioni di ogni scena, e si avanza con «Succ. ▶» nel Menu ≡ → Copione Attivo.' : 'Il Narratore IA segue la storia scena dopo scena e avanza da solo quando la scena è risolta.'} Note segrete e scene future restano solo su questo dispositivo.</small>`;
 }
+/* regia con cui parte la storia: la Regola Ferrea è la scelta predefinita per Storie Pronte, copioni e libri */
+function modeOptions() {
+  const select = $('#scmode'),
+    current = select.value || 'ferrea';
+  select.innerHTML = Data.FIDELITY_MODES.map(([id, label]) => `<option value="${id}">${escapeHtml(label)}</option>`).join('');
+  select.value = current;
+}
+$('#scmode').addEventListener('change', renderScriptPreview);
 function selectScript(id, focus) {
   if (!campaignById(id)) return;
   scriptSelected = id;
@@ -287,6 +329,7 @@ function showScriptView(view) {
   });
   $('#scl').hidden = view !== 'lib';
   $('#scpaste').hidden = view !== 'paste';
+  $('#scpdf').hidden = view !== 'pdf';
   if (view === 'paste') previewPaste();
 }
 $$('#pps [data-scv]').forEach(tab => (tab.onclick = () => showScriptView(tab.dataset.scv)));
@@ -326,8 +369,69 @@ $('#scimp').onclick = () => {
   if (module) startScript(module);
   else $('#sctext').focus();
 };
+/* ================= Carica PDF / Copione (Fase 9) ================= */
+let pdfBook = null,
+  pdfReading = false;
+const pdfStatus = (text, error) => {
+  const box = $('#pdfst');
+  box.textContent = text;
+  box.classList.toggle('errt', !!error);
+};
+function renderPdfResult() {
+  const box = $('#pdfres');
+  box.hidden = !pdfBook;
+  if (!pdfBook) return;
+  const module = Engine.bookModule(pdfBook, $('#pdft').value);
+  if (!$('#pdft').value) $('#pdft').value = module.title;
+  const label = (scene, i) => `Cap. ${i + 1}${Engine.pageLabel(scene) ? ' • ' + Engine.pageLabel(scene) : ''} — ${scene.title}`;
+  $('#pdfch').innerHTML = module.scenes.map((scene, i) => `<option value="${i}">${escapeHtml(label(scene, i))}</option>`).join('');
+  $('#pdfl').innerHTML = module.scenes
+    .map((scene, i) => `<li><b>${escapeHtml(scene.title)}</b><small>Cap. ${i + 1}${Engine.pageLabel(scene) ? ' • ' + escapeHtml(Engine.pageLabel(scene)) : ''} · ${scene.text.length.toLocaleString('it-IT')} caratteri</small></li>`)
+    .join('');
+}
+async function readPdf(file) {
+  if (!file || pdfReading) return;
+  pdfReading = true;
+  pdfBook = null;
+  $('#pdft').value = '';
+  renderPdfResult();
+  const bar = $('#pdfp');
+  $('#pdfbar').hidden = false;
+  bar.max = 1;
+  bar.value = 0;
+  pdfStatus(`Lettura di «${file.name}»…`);
+  try {
+    const book = await Engine.readBook(file, {
+      onProgress: (n, total) => {
+        bar.max = total || 1;
+        bar.value = n;
+        pdfStatus(`Pagina ${n} di ${total}…`);
+      }
+    });
+    if (!book.chapters.length) throw new Error('nessun capitolo riconosciuto');
+    pdfBook = book;
+    bar.value = bar.max;
+    pdfStatus(
+      `${book.kind === 'pdf' ? `${book.pages} pagine lette` : 'Testo letto'}: ${book.chapters.length} ${book.chapters.length === 1 ? 'capitolo' : 'capitoli'} ${book.mode === 'titoli' ? 'riconosciuti dai titoli' : 'in blocchi da circa 3.500 caratteri (nessun titolo riconosciuto)'}${book.parser === 'interno' ? ' · lettore interno' : ''}${book.truncated ? ' · libro troppo lungo: tenuta solo la prima parte' : ''}.`
+    );
+    renderPdfResult();
+    Events.emit('bookRead', { chapters: book.chapters.length, pages: book.pages, kind: book.kind });
+  } catch (err) {
+    pdfStatus('Impossibile leggere il file: ' + ((err && err.message) || 'errore'), true);
+  } finally {
+    pdfReading = false;
+  }
+}
+$('#pdff').addEventListener('change', event => readPdf(event.target.files && event.target.files[0]));
+$('#pdft').addEventListener('change', renderPdfResult);
+$('#pdfgo').onclick = () => {
+  if (!pdfBook) return $('#pdff').focus();
+  const module = Engine.bookModule(pdfBook, $('#pdft').value);
+  if (module) startScript(module, { start: +$('#pdfch').value || 0 });
+};
+
 /* avvio: nuova campagna con il copione, regia «Narratore IA», introduzione della prima scena in cronaca */
-function startScript(module) {
+function startScript(module, opts = {}) {
   if (!module || starting || UI.busy || Engine.rolling || AI.aiWork) return false;
   UI.showError('');
   if (Core.campaignIndex.length >= 30) {
@@ -344,10 +448,14 @@ function startScript(module) {
     Core.game = Core.newSession();
     Core.game.id = newId();
     Core.game.pl = [pg];
-    Core.game.cfg = { cat: (module.category || 'Copione personale').slice(0, 60), tipo: 'Campagna breve' };
+    Core.game.cfg = { cat: (CATEGORY[module.category] || module.category || 'Copione personale').slice(0, 60), tipo: module.category === 'lunga' ? 'Campagna lunga' : 'Campagna breve' };
     if (script.module.toneId) Core.game.cfg.tono = script.module.toneId;
+    /* regia della storia (Fase 9): «Regola Ferrea» se non si sceglie altro */
+    Core.game.cfg.fedelta = Data.FIDELITY_MODES.some(mode => mode[0] === (opts.fedelta || $('#scmode').value)) ? opts.fedelta || $('#scmode').value : 'ferrea';
     Core.game.regia = 'ai_full';
     Core.game.started = true;
+    /* libro: si può cominciare da un capitolo qualsiasi (es. saltando l'introduzione per il Master) */
+    if (Number.isInteger(opts.start) && opts.start > 0 && opts.start < script.module.scenes.length) script.currentSceneIndex = opts.start;
     Core.game.scriptCampaign = script;
     UI.navigate('play');
     AI.narrateSceneIntro();
@@ -357,7 +465,9 @@ function startScript(module) {
     UI.renderCampaignList();
     UI.renderScriptPanel();
     Events.emit('scriptStart', { id: script.module.id, custom: script.module.custom });
-    if (!UI.hasProvider())
+    if (AI.bookOnly())
+      UI.Toast.show('Modalità «0 IA — Solo Libro»: nessuna chiamata all’IA. Guida la storia dal Menu ≡ → Copione Attivo (capitoli, ◀ Prec. / Succ. ▶ e brani da pubblicare).', { timeout: 9000 });
+    else if (!UI.hasProvider())
       UI.Toast.show('Senza chiave il copione si gioca offline: avanza con «Succ. ▶» nel Menu ≡ → Copione Attivo. Con una chiave gratuita il Narratore IA lo segue scena dopo scena.', {
         timeout: 12000,
         actions: [{ label: 'Apri Impostazioni', primary: true, run: () => UI.openSettings() }, { label: 'Più tardi' }]
@@ -386,6 +496,7 @@ $('#htv').onclick = () => {
 };
 
 renderGallery();
+modeOptions();
 renderScripts();
 showScriptView('lib');
 heroOptions();
@@ -402,5 +513,5 @@ Events.on('state', () => {
 });
 
 /* ----- esportazione nel namespace ----- */
-Object.assign(UI, { showPath, renderGallery, selectArch, quickStart, renderScripts, selectScript, showScriptView, startScript });
+Object.assign(UI, { showPath, renderGallery, selectArch, quickStart, renderScripts, selectScript, showScriptView, startScript, filterScripts, readPdf });
 })(window.Cronache);

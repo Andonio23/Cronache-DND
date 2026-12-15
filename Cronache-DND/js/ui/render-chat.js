@@ -512,7 +512,9 @@ async function reply(extra, auto, isQuestion) {
       /* pensiero silenzioso del Narratore (js/ai/director.js): resta sul dispositivo del Master */
       onPlan: value => {
         plan = value;
-      }
+      },
+      /* Regola Ferrea (Fase 9): temperatura bassa; altrimenti quella predefinita di AI.askAI */
+      temperature: AI.fidelityTemperature()
     };
     let text = await AI.askAI(AI.systemPromptStatic(), AI.buildMessages(extra, AI.systemPromptDynamic()), opts);
     if (!aside && !isQuestion && Core.game === session && Engine.combatLive()) {

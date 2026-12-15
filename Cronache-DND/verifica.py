@@ -2,7 +2,9 @@
 """Verifica automatica di Cronache-DND (eseguire: python3 verifica.py).
 Controlli: (a) file referenziati da index.html esistenti; (b) sintassi JS (node --check);
 (c) ogni id usato nei JS presente in index.html (o creato dai template JS);
-(d) nessun import/export ES6 né type="module"."""
+(d) nessun import/export ES6 né type="module".
+Le librerie di terzi in vendor/ caricate solo quando servono (PDF.js, Fase 9) sono «referenziate» se uno script
+del progetto ne cita il percorso relativo ('vendor/…js'): devono esistere e passare node --check come le altre."""
 import os, re, subprocess, sys, shutil
 from html.parser import HTMLParser
 
@@ -36,18 +38,27 @@ for ref in local:
     if not ok: errors.append('file mancante: ' + ref)
 print('  CSS locali: %d, script: %d, script inline: %d' % (len([l for l in p.links if l in local]), len(p.scripts), p.inline))
 if p.inline: errors.append('script inline presenti in index.html')
+# librerie in vendor/ caricate su richiesta: il percorso relativo compare in uno script del progetto
+lazy = set()
+for r in p.scripts:
+    if r in local and not r.startswith('vendor/') and os.path.isfile(os.path.join(ROOT, r)):
+        lazy.update(re.findall(r"""['"](vendor/[\w.-]+\.js)['"]""", open(os.path.join(ROOT, r), encoding='utf-8').read()))
+for ref in sorted(lazy):
+    ok = os.path.isfile(os.path.join(ROOT, ref))
+    print(('  OK   ' if ok else '  MANCA'), ref, '(caricata su richiesta)')
+    if not ok: errors.append('libreria caricata su richiesta mancante: ' + ref)
 # tutti i file js/css/data della cartella devono essere referenziati
 for d, _, fs in os.walk(ROOT):
     for f in fs:
         if f.endswith(('.js', '.css')) and f != 'verifica.py':
             rel = os.path.relpath(os.path.join(d, f), ROOT).replace(os.sep, '/')
-            if rel not in local: errors.append('file non referenziato: ' + rel)
+            if rel not in local and rel not in lazy: errors.append('file non referenziato: ' + rel)
 
 # (b) sintassi
 print('== (b) Sintassi JavaScript')
 js_files = [r for r in p.scripts if r in local]
 node = shutil.which('node')
-for r in js_files:
+for r in js_files + sorted(x for x in lazy if os.path.isfile(os.path.join(ROOT, x))):
     path = os.path.join(ROOT, r)
     if node:
         res = subprocess.run([node, '--check', path], capture_output=True, text=True)
