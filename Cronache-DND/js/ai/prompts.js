@@ -171,6 +171,9 @@ function systemPromptStatic() {
     NARRATOR_RULES +
     '\n\n' +
     AI.styleRules() +
+    /* regia profonda (js/ai/director.js): pensiero silenzioso <regia>, Fail Forward, divieto di cliché e metagioco */
+    '\n\n' +
+    AI.directionRules() +
     (pgCount > 1
       ? `\n\nAl tavolo giocano ${pgCount} personaggi a turno dallo stesso dispositivo: i messaggi dei giocatori iniziano con il nome del personaggio. Dai spazio a tutti.`
       : '') +
@@ -179,7 +182,8 @@ function systemPromptStatic() {
     (cfg.cat || typeDesc
       ? `\n\nCAMPAGNA: categoria ${cfg.cat || 'a scelta del Narratore'}; formato ${cfg.tipo || 'libero'}${typeDesc ? ' (' + typeDesc + ')' : ''}.`
       : '') +
-    `\n\nTRAMA SEGRETA (non rivelarla): ${Core.game.secret || 'nessuna'}`
+    `\n\nTRAMA SEGRETA (non rivelarla): ${Core.game.secret || 'nessuna'}` +
+    (AI.secretPlotBlock() ? '\n\n' + AI.secretPlotBlock() : '')
   );
 }
 function systemPromptDynamic() {
@@ -192,6 +196,8 @@ function systemPromptDynamic() {
   /* memoria episodica compatta (js/ai/story-memory.js): riassunto, luoghi, PNG, missioni attive, aperture recenti */
   const episodic = AI.storyMemoryBlock();
   if (episodic) lines.push(episodic);
+  /* regia profonda: Orologi di Tensione, atto, profili dei PNG in scena (privati del Master) */
+  lines.push(AI.directionStateBlock());
   lines.push(`LUOGO: ${world.place || 'non registrato'}\nMOMENTO: ${world.time || 'non registrato'}`);
   const questList = world.quests.filter(fighter => fighter.title);
   lines.push(

@@ -453,6 +453,8 @@ function applyState(msg) {
     baseline = null;
     pendingLog = [];
     Core.game = Object.assign(Core.newSession(), { remote: true, started: true, you: -1, tracker: cleanTracker(null), logBase: 0 });
+    /* la regia segreta (Fase 7, js/ai/director.js) non esiste sui dispositivi: nemmeno vuota */
+    ['secretPlot', 'clocks', 'regiaPlan'].forEach(key => delete Core.game[key]);
     first = true;
   }
   const game = Core.game;

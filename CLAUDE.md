@@ -169,3 +169,37 @@ prima di passare al checkpoint successivo.
   `Data.OFFLINE_NARRATION` secondo tono, lunghezza, classe, tipo di azione ed esito dell'ultimo tiro; nessun tag). «✦ Opzioni»
   e le continuazioni automatiche restano compito dell'IA.
 - La suite è `strumenti-audit/runtime_fase6.py` (`FASE6_ONLY=voce,tema,regia`).
+
+## 11. Fase 7: Regia narrativa profonda (con chiave API)
+- **Nessuna chiamata in più per turno**: il piano del regista viaggia nella stessa risposta del Narratore. L'unica chiamata
+  aggiuntiva è «✦ Genera / Rigenera Trama Segreta» (`#rgplot`), su richiesta del Master.
+- **Pensiero silenzioso `<regia>…</regia>`** (`Data.DIRECTOR_PLAN_RULES`, nel system prompt statico tramite
+  `AI.directionRules()`): righe `PNG:`, `OROLOGIO:` (`nome +1` / `nome n/max`), `ATTO:`, `INDIZIO:`, `TRAMA:` / `INDIZI:`
+  (solo a scheda vuota), `FAIL FORWARD:`, `TAG:`. I tag meccanici veri restano nella narrazione pubblica.
+- **Filtro unico** in `js/ai/client.js`: `AI.splitDirection(text, open)` → `{ text, plan }` e `AI.stripDirection`; li usa
+  `AI.stripThinking`, quindi valgono per la bolla in streaming, la voce (`VoceBardo.feed` / `flushStream`) e il testo finale
+  di `callModelOnce`. Regge più blocchi, maiuscole, `<regia>` non chiuso (con `open` sparisce anche «<reg» a metà),
+  `</regia>` senza apertura e recinti di codice. Il piano arriva solo a chi passa `opts.onPlan` ad `AI.askAI` (oggi solo
+  `reply` in `js/ui/render-chat.js`); `UI.addEntry` ripulisce comunque ogni messaggio `dm`. Il piano non entra mai in
+  `game.log`, nel TTS, nella cronologia inviata al modello né in `js/net/sync.js`.
+- **Stato privato del Master** (`js/core/state.js`, validato in `cleanCampaign`): `game.secretPlot`
+  `{ antagonist, goal, currentAct (1–3), clues[], sown[], twist }` (`Core.cleanSecretPlot`, `Core.secretPlotReady`),
+  `game.clocks` `[{ name, current, max }]` (`Core.cleanClocks`: al massimo 6, spicchi 2–12, nomi unici) e `game.regiaPlan`
+  (ultimo piano). Entrano nell'istantanea di «Rigenera» (`snap.mem.sp`, `snap.mem.ck`). La partita remota li **elimina**
+  (`applyState` in `js/net/sync.js`): sui dispositivi non esistono nemmeno vuoti. Un nuovo campo di regia segue le stesse regole.
+- **`js/ai/director.js`**: `AI.applyDirection(plan)` (dati non fidati: un orologio si apre solo con `nome n/max`, `+n`
+  avanza solo orologi esistenti e al massimo di 3, mai profili per i PG, atto solo 1–3, la scheda si riempie solo nei campi
+  vuoti), `AI.secretPlotBlock()` (prompt statico), `AI.directionStateBlock()` (STATO ATTUALE: orologi, atto, profili dei
+  PNG in scena da `AI.scenePeople()`, richiesta di riempire una scheda vuota), `AI.generateSecretPlot()` (JSON,
+  `Data.SECRET_PLOT_PROMPT`), `AI.addClock` / `stepClock` / `removeClock`. Emette l'evento `direction`.
+- **Profili PNG** in `game.storyMemory.npcs`: campi facoltativi `v` (voce), `d` (desiderio), `a` (`amico | neutrale |
+  diffidente | ostile`, `Data.DEEP_DIRECTION.ATTITUDES`), presenti solo se noti; si scrivono con `AI.upsertNpcProfile`
+  (anche l'archivista porta l'atteggiamento).
+- **Mestiere** (`Data.CRAFT_RULES`): Fail Forward, divieto di cliché (con esempi e «Cosa fai?» finale), divieto di metagioco,
+  chiusa con dettaglio sensoriale o scelta immediata. Le frasi del Narratore offline non cambiano.
+- **Pannello «Regia segreta»** (`js/ui/director-panel.js`, `UI.renderSecretDirection`): unico posto, `details#rgsd.solo-master`
+  nel Menu ≡ → Regia IA & Voce/Musica (nascosto con `body[data-remote]` e nella Vista Giocatori; vuoto se `game.remote`).
+  Campi `[data-sp]` (`#spant`, `#spgoal`, `#spact`, `#spclues`, `#sptwist`), orologi `#rgclk` con `[data-clk]` / `[data-clkdel]`,
+  aggiunta `#clkn` + `#clkm` + `#clkadd`, ultimo piano `#rgplan`. Ogni comando ≥ 44×44px.
+- La suite è `strumenti-audit/runtime_fase7.py` (`FASE7_ONLY=pensiero,isolamento,prompt`); lo scenario `isolamento` riusa
+  `table`, `everything` e `wire` di `runtime_fase3.py`.

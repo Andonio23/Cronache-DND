@@ -18,7 +18,10 @@ Riesegue tutti gli altri controlli sul solo progetto:
      chip senza tagli, 🎲 Tiro rapido, scheda «Eroe» a card, barra d'iniziativa sulla mappa del telefono) e della Fase 6
      (runtime_fase6.py: velocità della voce del Narratore con preset, prova e persistenza; temi atmosferici, colori
      su misura e trame di sfondo in CSS puro, applicati prima del primo disegno; Tono e Lunghezza del Narratore, memoria
-     episodica storyMemory nel contesto, Narratore offline senza chiavi),
+     episodica storyMemory nel contesto, Narratore offline senza chiavi) e della Fase 7 (runtime_fase7.py: pensiero
+     silenzioso <regia> tolto da cronaca, registro, streaming e voce; Orologi di Tensione, scheda segreta secretPlot e
+     profili di voce dei PNG dal piano; isolamento su Master, Giocatore e Schermo Tavolo; prompt con Fail Forward e
+     Anti-Cliché; pannello «Regia segreta» nel Menu ≡),
      con 0 errori in console
   5. portabilità (portability.js) e analisi come script classici (acorn)
 uso: python audit_progetto.py [<cartella Cronache-DND> [<cartella output report>]]
@@ -162,6 +165,10 @@ def point4():
     py('runtime_fase6.py', os.path.join(PROJ, 'index.html'), f6_out, os.path.join(OUTDIR, 'screenshot-fase6'), check=False)
     f6 = json.load(open(f6_out, encoding='utf-8')) if os.path.exists(f6_out) else {'controlli': [], 'errori': ['runtime_fase6.py non ha prodotto risultati']}
     errs += ['fase 6: ' + e for e in f6['errori']]
+    f7_out = os.path.join(WORK, 'fase7.json')
+    py('runtime_fase7.py', os.path.join(PROJ, 'index.html'), f7_out, os.path.join(OUTDIR, 'screenshot-fase7'), check=False)
+    f7 = json.load(open(f7_out, encoding='utf-8')) if os.path.exists(f7_out) else {'controlli': [], 'errori': ['runtime_fase7.py non ha prodotto risultati']}
+    errs += ['fase 7: ' + e for e in f7['errori']]
     add('4', [
         f"Chromium headless via file://: {sum(f in local_loaded for f in expected)}/{len(expected)} file CSS/JS caricati, window.Cronache con i livelli {rt['project']['has_namespace']}",
         f"{len(rt['project']['states'])} stati dell'interfaccia percorsi senza errori",
@@ -174,8 +181,10 @@ def point4():
         f"Fase 4 (Home «Taverna» con tre percorsi e 8 Archetipi pronti, Avventura Rapida in meno di 3 clic, Vista Storia/Tavolo Completo, Azioni Rapide Contestuali, scheda a un clic, badge NAT 20/NAT 1, Tour Guidato, smartphone 390×844 con barra a schede, target da 44px e nessuna sovrapposizione): {sum(c['ok'] for c in f4['controlli'])}/{len(f4['controlli'])} controlli superati",
         f"Fase 5 (Redesign Immersivo su smartphone 390×844 e desktop 1440×900: intestazione su una riga ≤ 64px senza comandi doppi, Menu ≡ a 5 sezioni, cronaca ≥ 70% su telefono e ≥ 60% durante uno scontro, barra tattica unica dello scontro, chip intere, 🎲 Tiro rapido dalla Storia, scheda «Eroe» a card con target da 44px, Mappa con barra d'iniziativa orizzontale): {sum(c['ok'] for c in f5['controlli'])}/{len(f5['controlli'])} controlli superati",
         f"Fase 6 (velocità della voce del Narratore: slider 0.7–1.6 con indicatore live, 4 preset, «🔊 Prova voce» che interrompe la lettura, utterance.rate su narrazione, Riascolta e prova, persistenza in localStorage; Aspetto & Colori: 6 temi atmosferici sulle variabili CSS, 4 colori su misura con varianti calcolate, tema chiaro, trame in CSS puro, avviso di contrasto, persistenza senza lampo, ripristino, target da 44px su telefono; Regia IA: Tono e Lunghezza salvati nella campagna, prompt con regole di stile e stato fisico del PG, storyMemory aggiornata in locale e dall'archivista e iniettata nel contesto, Narratore offline coerente con tono, classe e tiri): {sum(c['ok'] for c in f6['controlli'])}/{len(f6['controlli'])} controlli superati",
+        f"Fase 7 (Regia narrativa profonda: piano <regia> filtrato da cronaca DOM, registro, voce e da ogni prefisso dello streaming, anche con tag non chiusi; Orologi di Tensione aperti e fatti avanzare dal piano, scheda segreta riempita senza chiamate in più, indizi seminati, atto, profili di voce dei PNG, «Rigenera» che annulla il piano; secretPlot, clocks e piano assenti da stato, DOM, archivi e messaggi di Giocatore e Schermo Tavolo; prompt con scheda segreta, orologi, PNG in scena, Fail Forward, Anti-Cliché e Anti-Metagioco; pannello «Regia segreta» nel Menu ≡ con orologi ±, «Genera / Rigenera Trama Segreta» in una chiamata, persistenza, dati non fidati ripuliti, target da 44px): {sum(c['ok'] for c in f7['controlli'])}/{len(f7['controlli'])} controlli superati",
         f"Regista Narrativo Naturale (frasi riconosciute e trappole narrative, card «Tira Prova» da un Giocatore remoto, scontro con i due tracker, annulla/CD/bersaglio, intenti IA, fase d'iniziativa con tiro virtuale e dado fisico): {sum(c['ok'] for c in rg['controlli'])}/{len(rg['controlli'])} controlli superati",
     ], errs)
+    json.dump(f7, open(os.path.join(OUTDIR, 'fase7.json'), 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
     json.dump(f6, open(os.path.join(OUTDIR, 'fase6.json'), 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
     json.dump(f5, open(os.path.join(OUTDIR, 'fase5.json'), 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
     json.dump(f4, open(os.path.join(OUTDIR, 'fase4.json'), 'w', encoding='utf-8'), indent=1, ensure_ascii=False)

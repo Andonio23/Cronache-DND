@@ -336,7 +336,44 @@ const OFFLINE_NARRATION = {
   }
 };
 
+/* ================= Fase 7 · regia narrativa profonda (js/ai/director.js) ================= */
+/* limiti della scheda segreta (game.secretPlot), degli Orologi di Tensione (game.clocks) e dei profili dei PNG */
+const DEEP_DIRECTION = {
+  CLOCKS_MAX: 6,
+  CLOCK_MIN: 2,
+  CLOCK_MAX: 12,
+  CLOCK_SIZES: [4, 6, 8],
+  CLUES_MAX: 8,
+  PLAN_MAX: 1500,
+  SCENE_ENTRIES: 4,
+  ATTITUDES: ['amico', 'neutrale', 'diffidente', 'ostile']
+};
+/* pensiero silenzioso: il piano tra <regia> e </regia> lo legge e lo toglie il programma (js/ai/client.js) */
+const DIRECTOR_PLAN_RULES = `PENSIERO DA REGISTA (obbligatorio, invisibile ai giocatori). Prima della narrazione scrivi un piano interno breve (al massimo 80 parole) racchiuso tra <regia> e </regia>: il programma lo toglie prima di mostrare il messaggio, salvarlo nella cronaca, leggerlo ad alta voce o inviarlo ai giocatori. Dopo </regia> scrivi solo la narrazione pubblica. Nel piano, una voce per riga e solo le righe che servono:
+PNG: Nome | voce: tono e modo di parlare | vuole: ciò che desidera | atteggiamento: amico, neutrale, diffidente o ostile
+OROLOGIO: nome +1 (fa avanzare un Orologio di Tensione già aperto; per aprirne uno nuovo in un momento critico: OROLOGIO: nome 0/4)
+ATTO: 2 (solo quando la storia passa davvero all'atto successivo)
+INDIZIO: quale indizio della trama segreta semini in questa scena, senza svelarlo apertamente
+FAIL FORWARD: la complicazione, il costo o il nuovo pericolo nato dall'ultimo tiro fallito
+TAG: i tiri o gli effetti che servono (i tag veri vanno scritti nella narrazione pubblica: dentro il piano il programma non li legge)
+Non mettere mai la narrazione dentro <regia> e non lasciare mai il piano fuori dai due tag.`;
+/* mestiere del Narratore: Fail Forward, divieto di cliché e di metagioco, chiusa sensoriale */
+const CRAFT_RULES = `MESTIERE DEL NARRATORE (regole rigorose):
+- Regola Fail Forward: un tiro fallito non blocca mai la scena e non finisce nel nulla («non succede niente», «non trovi nulla»): introduce una complicazione, un costo (tempo, risorse, PF, reputazione) o un nuovo pericolo, e la storia va avanti.
+- Divieto di cliché: non usare formule logore come «un brivido ti percorre la schiena», «l'aria è densa di tensione», «il silenzio è assordante», «il tempo sembra fermarsi», «un sorriso che non raggiunge gli occhi», e non chiudere mai con «Cosa fai?» o «Che cosa fai?».
+- Divieto di metagioco: non decidere azioni, parole, pensieri o sentimenti dei personaggi giocanti; non nominare mai regole interne, orologi, atti, piano di regia o trama segreta nella narrazione pubblica.
+- Ogni PNG parla con la propria voce e agisce per ciò che vuole (profili nello STATO ATTUALE), coerente con il suo atteggiamento verso il gruppo.
+- Chiudi ogni scena con un dettaglio sensoriale vivido o con una scelta immediata e concreta davanti ai personaggi.`;
+/* «Genera / Rigenera Trama Segreta» (Menu ≡ → Regia IA & Voce/Musica): una sola chiamata, risposta JSON */
+const SECRET_PLOT_PROMPT = `Sei il regista segreto di una campagna di Dungeons & Dragons 5ª edizione. Scrivi in italiano la scheda segreta della campagna, solo per uso interno del Master, coerente con i personaggi, con la storia già giocata e con l'eventuale trama già abbozzata. Rispondi SOLO con un oggetto JSON con queste chiavi:
+{"antagonist": "chi trama nell'ombra (nome e natura, max 120 caratteri)", "goal": "cosa vuole ottenere e come (max 300 caratteri)", "currentAct": 1, "clues": ["da 3 a 6 indizi concreti da disseminare nelle scene, ciascuno max 160 caratteri"], "twist": "un colpo di scena latente, non ovvio ma coerente con gli indizi (max 300 caratteri)"}
+currentAct è 1, 2 o 3 secondo il punto della storia. Nessun testo fuori dal JSON.`;
+
 Object.assign(C.Data, {
+  DEEP_DIRECTION,
+  DIRECTOR_PLAN_RULES,
+  CRAFT_RULES,
+  SECRET_PLOT_PROMPT,
   NARRATIVE_TONES,
   NARRATIVE_LENGTHS,
   STORY_MEMORY,

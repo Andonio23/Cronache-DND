@@ -409,6 +409,8 @@ function placeMessageControls() {
   if (msgControls.parentElement !== host) host.appendChild(msgControls);
 }
 function addEntry(entry) {
+  /* il piano <regia> non entra mai nel registro pubblico, qualunque sia la fonte del testo (Fase 7) */
+  if (entry.r === 'dm' && /<\s*\/?\s*regia\b/i.test(entry.t)) entry.t = AI.stripDirection(entry.t);
   Core.game.log.push(entry);
   /* memoria episodica: ogni messaggio del Narratore (IA, Master umano o offline) aggiorna PNG, luoghi e missioni */
   if (entry.r === 'dm' && !entry.aside && !Core.game.remote) AI.updateStoryMemory(entry.t);
@@ -489,7 +491,8 @@ async function reply(extra, auto, isQuestion) {
   let again = false,
     live = null,
     success = false,
-    skip = null;
+    skip = null,
+    plan = '';
   setBusy(true);
   UI.showError('');
   genController = new AbortController();
@@ -505,6 +508,10 @@ async function reply(extra, auto, isQuestion) {
       onReset: () => {
         live && live.reset();
         Media.VoceBardo.reset();
+      },
+      /* pensiero silenzioso del Narratore (js/ai/director.js): resta sul dispositivo del Master */
+      onPlan: value => {
+        plan = value;
       }
     };
     let text = await AI.askAI(AI.systemPromptStatic(), AI.buildMessages(extra, AI.systemPromptDynamic()), opts);
@@ -562,11 +569,14 @@ async function reply(extra, auto, isQuestion) {
           wsync: Core.game.wsync,
           sum: Core.game.sum,
           ltm: clone(Core.game.ltm),
-          sm: clone(Core.game.storyMemory)
+          sm: clone(Core.game.storyMemory),
+          sp: clone(Core.game.secretPlot),
+          ck: clone(Core.game.clocks)
         },
         mp: Core.game.map ? clone(Core.game.map) : null
       };
       addEntry({ r: 'dm', t: text });
+      if (plan) AI.applyDirection(plan);
       if (skip) logSystem('Ignorato dal programma (fuori turno): ' + skip.join(' '));
       const need = await Engine.processNarratorTags(text);
       Core.game.snap.end = Core.game.log.length;
@@ -969,6 +979,8 @@ function regenerate() {
       Core.game.sum = Math.min(mem.sum, lastIdx);
       if (mem.ltm) Core.game.ltm = AI.cleanMemory(mem.ltm);
       if (mem.sm) Core.game.storyMemory = Core.cleanStoryMemory(mem.sm);
+      if (mem.sp) Core.game.secretPlot = Core.cleanSecretPlot(mem.sp);
+      if (mem.ck) Core.game.clocks = Core.cleanClocks(mem.ck);
     }
   }
   const text = Core.game.snap && Core.game.snap.li === lastIdx ? Core.game.snap.ax : '';

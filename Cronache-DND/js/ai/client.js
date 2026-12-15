@@ -47,13 +47,52 @@ function clearProviderState(name) {
     if (key.startsWith(pre)) DEAD.delete(key);
   });
 }
-/* toglie il ragionamento interno dei modelli "pensanti"; con open=true nasconde anche un <think> non ancora chiuso */
+/* ===== pensiero silenzioso da regista (Fase 7): <regia>…</regia> =====
+   splitDirection separa il piano dalla narrazione pubblica. Robusto per risposte complete e per lo streaming:
+   - più blocchi, maiuscole/minuscole, spazi o attributi nel tag, blocco racchiuso in un recinto di codice;
+   - <regia> non ancora chiuso: tutto ciò che segue è piano (in streaming non si mostra nulla finché non si chiude);
+   - </regia> senza apertura: ciò che lo precede è piano (il modello ha dimenticato di aprirlo);
+   - con open=true sparisce anche un tag scritto a metà in fondo al testo («<reg», «</regi»). */
+const REGIA_OPEN_RE = /<\s*regia\b[^>]*>/i,
+  REGIA_CLOSE_RE = /<\s*\/\s*regia\s*>/i,
+  REGIA_BLOCK_RE = /<\s*regia\b[^>]*>([\s\S]*?)<\s*\/\s*regia\s*>/gi,
+  PARTIAL_TAG_RE = /<\s*\/?\s*(?:r(?:e(?:g(?:i(?:a)?)?)?)?|t(?:h(?:i(?:n(?:k)?)?)?)?)?\s*$/i;
+function splitDirection(text, open) {
+  text = String(text ?? '');
+  const plan = [];
+  text = text.replace(REGIA_BLOCK_RE, (all, inner) => {
+    plan.push(inner);
+    return '';
+  });
+  /* chiusura senza apertura: il piano è tutto ciò che viene prima */
+  const close = text.search(REGIA_CLOSE_RE);
+  if (close >= 0 && !REGIA_OPEN_RE.test(text.slice(0, close))) {
+    plan.push(text.slice(0, close));
+    text = text.slice(close).replace(REGIA_CLOSE_RE, '');
+  }
+  /* apertura senza chiusura: il resto è piano (in streaming arriverà la chiusura) */
+  const start = text.search(REGIA_OPEN_RE);
+  if (start >= 0) {
+    plan.push(text.slice(start).replace(REGIA_OPEN_RE, ''));
+    text = text.slice(0, start);
+  }
+  text = text.replace(REGIA_CLOSE_RE, '').replace(/```[a-z]*\s*```/gi, '');
+  if (open) text = text.replace(PARTIAL_TAG_RE, '');
+  return {
+    text: open ? text.replace(/^\s+/, '') : text.replace(/^\s+/, '').replace(/\n{3,}/g, '\n\n'),
+    plan: plan.map(part => part.trim()).filter(Boolean).join('\n')
+  };
+}
+const stripDirection = (text, open) => splitDirection(text, open).text;
+/* toglie il ragionamento interno dei modelli "pensanti" e il piano <regia>; con open=true nasconde anche un <think>
+   o un <regia> non ancora chiusi */
 const stripThinking = (text, open) => {
-  text = text.replace(/<think>[\s\S]*?<\/think>/gi, '');
+  text = String(text ?? '').replace(/<think>[\s\S]*?<\/think>/gi, '');
   if (open) {
     const i = text.search(/<think>/i);
     if (i >= 0) text = text.slice(0, i);
   } else text = text.replace(/<\/?think>/gi, '');
+  text = stripDirection(text, open);
   return open ? text : text.trim();
 };
 async function readSSE(res, onData, tick) {
@@ -222,6 +261,8 @@ async function callModelOnce(provider, model, sys, msgs, opts) {
     opts.signal && opts.signal.removeEventListener('abort', onUser);
   }
   const raw = out;
+  /* il piano di regia va solo a chi lo chiede (il Narratore sul dispositivo del Master), poi sparisce dal testo */
+  if (opts.onPlan) opts.onPlan(splitDirection(raw.replace(/<think>[\s\S]*?<\/think>/gi, '')).plan);
   out = stripThinking(out);
   if (!out) throw new Error(thought || /<think>/i.test(raw) ? REASON_ERR : 'risposta vuota');
   return out;
@@ -284,6 +325,7 @@ async function askAI(sys, msgs, opts = {}) {
         const text = await callModel(provider, model, sys, msgs, {
           signal: opts.signal,
           onDelta: opts.onDelta,
+          onPlan: opts.onPlan,
           temperature: opts.temperature ?? 0.85,
           json: !!opts.json
         });
@@ -430,6 +472,8 @@ Object.assign(AI, {
   providerModels,
   providerPaused,
   clearProviderState,
+  splitDirection,
+  stripDirection,
   stripThinking,
   readSSE,
   openRouterHeaders,

@@ -463,8 +463,18 @@ function cleanStoryMemory(raw) {
   if (!raw || typeof raw !== 'object') return memory;
   const list = (value, max) => (Array.isArray(value) ? value.filter(item => item && typeof item === 'object').slice(-max) : []);
   memory.summary = clampStr(raw.summary, caps.SUMMARY_MAX).trim();
+  /* profilo del PNG (Fase 7): voce, desiderio e atteggiamento, solo quando noti */
+  const attitudes = Data.DEEP_DIRECTION.ATTITUDES;
   memory.npcs = list(raw.npcs, caps.NPCS_MAX)
-    .map(npc => ({ n: clampStr(npc.n, 60).trim(), r: clampStr(npc.r, 40).trim(), t: clampInt(npc.t, 0, 0, 1e6) }))
+    .map(npc => {
+      const out = { n: clampStr(npc.n, 60).trim(), r: clampStr(npc.r, 40).trim(), t: clampInt(npc.t, 0, 0, 1e6) },
+        voice = clampStr(npc.v, 120).trim(),
+        desire = clampStr(npc.d, 160).trim();
+      if (voice) out.v = voice;
+      if (desire) out.d = desire;
+      if (attitudes.includes(npc.a)) out.a = npc.a;
+      return out;
+    })
     .filter(npc => npc.n);
   memory.locations = list(raw.locations, caps.PLACES_MAX)
     .map(place => ({ n: clampStr(place.n, 80).trim(), k: clampStr(place.k, 30).trim(), t: clampInt(place.t, 0, 0, 1e6) }))
@@ -474,6 +484,37 @@ function cleanStoryMemory(raw) {
     .filter(quest => quest.q);
   memory.turn = clampInt(raw.turn, 0, 0, 1e6);
   return memory;
+}
+/* regia narrativa profonda (Fase 7, js/ai/director.js): scheda segreta e Orologi di Tensione, privati del Master,
+   mai in js/net/sync.js */
+const newSecretPlot = () => ({ antagonist: '', goal: '', currentAct: 1, clues: [], sown: [], twist: '' });
+function cleanSecretPlot(raw) {
+  const plot = newSecretPlot();
+  if (!raw || typeof raw !== 'object') return plot;
+  plot.antagonist = clampStr(raw.antagonist, 160).trim();
+  plot.goal = clampStr(raw.goal, 400).trim();
+  plot.currentAct = clampInt(raw.currentAct, 1, 1, 3);
+  plot.clues = (Array.isArray(raw.clues) ? raw.clues : [])
+    .filter(clue => typeof clue === 'string')
+    .map(clue => clampStr(clue, 200).replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .slice(0, Data.DEEP_DIRECTION.CLUES_MAX);
+  plot.sown = [...new Set((Array.isArray(raw.sown) ? raw.sown : []).filter(i => Number.isInteger(i) && i >= 0 && i < plot.clues.length))];
+  plot.twist = clampStr(raw.twist, 400).trim();
+  return plot;
+}
+const secretPlotReady = plot => !!(plot && (plot.antagonist || plot.goal || plot.twist || plot.clues.length));
+function cleanClocks(raw) {
+  const caps = Data.DEEP_DIRECTION,
+    seen = new Set();
+  return (Array.isArray(raw) ? raw : [])
+    .filter(clock => clock && typeof clock === 'object')
+    .map(clock => {
+      const max = clampInt(clock.max, 4, caps.CLOCK_MIN, caps.CLOCK_MAX);
+      return { name: clampStr(clock.name, 60).replace(/\s+/g, ' ').trim(), current: clampInt(clock.current, 0, 0, max), max };
+    })
+    .filter(clock => clock.name && !seen.has(normText(clock.name)) && seen.add(normText(clock.name)))
+    .slice(0, caps.CLOCKS_MAX);
 }
 const newSession = () => ({
   id: '',
@@ -498,6 +539,9 @@ const newSession = () => ({
   map: null /* mappa tattica (js/engine/map.js) */,
   ltm: { luoghi: [], scelte: [], blocchi: 0, msgs: 0 } /* memoria a lungo termine (js/ai/memory.js) */,
   storyMemory: newStoryMemory() /* memoria episodica (js/ai/story-memory.js) */,
+  secretPlot: newSecretPlot() /* scheda segreta della campagna (js/ai/director.js) */,
+  clocks: [] /* Orologi di Tensione { name, current, max } */,
+  regiaPlan: '' /* ultimo piano <regia> del Narratore IA, solo per il Master */,
   regia: 'ai_full' /* modalità di regia (Data.REGIA_MODES) */,
   master: newMaster() /* strumenti del Master umano */
 });
@@ -585,6 +629,9 @@ function cleanCampaign(j) {
   campaign.map = Engine.cleanMap(j.map);
   campaign.ltm = AI.cleanMemory(j.ltm);
   campaign.storyMemory = cleanStoryMemory(j.storyMemory);
+  campaign.secretPlot = cleanSecretPlot(j.secretPlot);
+  campaign.clocks = cleanClocks(j.clocks);
+  campaign.regiaPlan = clampStr(j.regiaPlan, Data.DEEP_DIRECTION.PLAN_MAX);
   campaign.regia = cleanRegia(j.regia);
   campaign.master = cleanMaster(j.master);
   campaign.started = campaign.log.length > 0;
@@ -614,7 +661,9 @@ function cleanCampaign(j) {
                   wsync: clampInt(j.snap.mem.wsync, 0, 0, 1e6),
                   sum: clampInt(j.snap.mem.sum, 0, 0, 1e6),
                   ...(j.snap.mem.ltm ? { ltm: AI.cleanMemory(j.snap.mem.ltm) } : {}),
-                  ...(j.snap.mem.sm ? { sm: cleanStoryMemory(j.snap.mem.sm) } : {})
+                  ...(j.snap.mem.sm ? { sm: cleanStoryMemory(j.snap.mem.sm) } : {}),
+                  ...(j.snap.mem.sp ? { sp: cleanSecretPlot(j.snap.mem.sp) } : {}),
+                  ...(Array.isArray(j.snap.mem.ck) ? { ck: cleanClocks(j.snap.mem.ck) } : {})
                 }
               : null
         }
@@ -849,6 +898,10 @@ Object.assign(Core, {
   newCombat,
   newStoryMemory,
   cleanStoryMemory,
+  newSecretPlot,
+  cleanSecretPlot,
+  secretPlotReady,
+  cleanClocks,
   newSession,
   REGIA_IDS,
   cleanRegia,

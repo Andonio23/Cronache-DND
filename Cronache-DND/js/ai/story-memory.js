@@ -9,6 +9,8 @@
      contro le ripetizioni e aperture recenti da non riusare.
    - Narratore offline: senza chiavi API risponde con descrizioni coerenti con il tono, la classe
      del personaggio, l'esito dell'ultimo tiro e la memoria della storia (nessun tag, nessun tiro).
+   - Profili dei PNG (Fase 7): voce (v), desiderio (d) e atteggiamento (a: amico, neutrale, diffidente, ostile)
+     dal piano <regia> del Narratore (js/ai/director.js) e dall'archivista; entrano nel prompt quando il PNG è in scena.
    La memoria è privata del Master: non entra in js/net/sync.js.
    Nessun import/export: pubblica in window.Cronache.AI.
    ===================================================================================== */
@@ -197,7 +199,11 @@ function mergeStoryFromWorld(session = Core.game) {
   if (world.place) upsert(memory.locations, { n: String(world.place).slice(0, 80), k: '' }, 'n', SM.PLACES_MAX, memory.turn);
   (world.npcs || [])
     .filter(npc => npc && npc.name)
-    .forEach(npc => upsert(memory.npcs, { n: String(npc.name).slice(0, 60), r: String(npc.role || '').slice(0, 40) }, 'n', SM.NPCS_MAX, memory.turn));
+    .forEach(npc => {
+      const item = { n: String(npc.name).slice(0, 60), r: String(npc.role || '').slice(0, 40) };
+      if (WORLD_ATTITUDE[npc.attitude]) item.a = WORLD_ATTITUDE[npc.attitude];
+      upsert(memory.npcs, item, 'n', SM.NPCS_MAX, memory.turn);
+    });
   const quests = (world.quests || []).filter(quest => quest && quest.title);
   quests
     .filter(quest => quest.status === 'attiva')
@@ -207,6 +213,14 @@ function mergeStoryFromWorld(session = Core.game) {
   memory.activeQuests = memory.activeQuests.filter(quest => !closed.includes(normText(quest.q)));
   memory.summary = buildSummary(session, memory);
 }
+/* profilo di un PNG (voce, desiderio, atteggiamento) dal piano di regia: stessa fusione dell'estrazione locale */
+function upsertNpcProfile(profile, session = Core.game) {
+  if (!session || session.remote || !profile || !profile.n) return;
+  const memory = memoryOf(session);
+  upsert(memory.npcs, profile, 'n', SM.NPCS_MAX, memory.turn);
+}
+/* atteggiamento dell'archivista (amichevole, neutrale, ostile, sconosciuto) → profilo del PNG */
+const WORLD_ATTITUDE = { amichevole: 'amico', neutrale: 'neutrale', ostile: 'ostile' };
 /* blocco compatto per lo STATO ATTUALE del Narratore */
 function storyMemoryBlock(session = Core.game) {
   const memory = memoryOf(session),
@@ -292,6 +306,7 @@ Object.assign(AI, {
   extractStory,
   updateStoryMemory,
   mergeStoryFromWorld,
+  upsertNpcProfile,
   storyMemoryBlock,
   offlineNarration,
   actionIntent

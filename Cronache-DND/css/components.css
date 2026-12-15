@@ -2624,7 +2624,7 @@ body[data-rg]:not([data-rg="ai_full"]) .solo-ia {
 }
 
 /* ----- dispositivi remoti: niente strumenti del Master né comandi di regia ----- */
-body[data-remote] :is(#mvb, #rgst, #cnew, #back, #clist, .mmenu .mlab, #cbb, #opt, #rg, #mctl, #flush, #qs, #who, #mempty .mnf, #mnew, #gpan, #qpan),
+body[data-remote] :is(#mvb, #rgst, #rgsd, #cnew, #back, #clist, .mmenu .mlab, #cbb, #opt, #rg, #mctl, #flush, #qs, #who, #mempty .mnf, #mnew, #gpan, #qpan),
 body[data-remote] .tabs :is([data-t='g'], [data-t='q']),
 body[data-remote] [data-mtool='disegna'],
 body[data-remote] [data-mtool='pedina'],
@@ -4436,5 +4436,156 @@ body[data-remote="display"] .hbx {
   .minit [data-endturn] {
     flex: none;
     white-space: nowrap;
+  }
+}
+/* ================= Fase 7 · Regia segreta: trama e Orologi di Tensione (Menu ≡; js/ui/director-panel.js) ================= */
+.rgsp {
+  gap: 8px;
+}
+.rgsp .f {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+}
+.rgsp .f span {
+  font-size: calc(var(--fs) - 2px);
+  color: var(--mute);
+}
+.rgsp :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.rgsp :is(input, select) {
+  min-height: 44px;
+}
+.rgsp textarea {
+  min-height: 44px;
+  resize: vertical;
+  font: 500 calc(var(--fs) + 1px) / 1.4 var(--serif);
+}
+.rgsp button {
+  min-height: 44px;
+  min-width: 44px;
+}
+.rgnote {
+  color: var(--gold3);
+  line-height: 1.35;
+}
+.rgplst:empty,
+.spsown:empty {
+  display: none;
+}
+.rgplst.bad {
+  color: var(--bad);
+}
+.spsown {
+  color: var(--mute);
+  margin-top: -4px;
+}
+.rgclk {
+  display: grid;
+  gap: 6px;
+}
+.rgck {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px 2px 8px 2px;
+  background: color-mix(in srgb, var(--panel) 80%, transparent);
+}
+.rgck.full {
+  border-color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 12%, var(--panel));
+}
+.rgckh {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  grid-column: 1 / -1;
+}
+.rgckh b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 calc(var(--fs) - 0.5px) var(--cin);
+  letter-spacing: 0.04em;
+  color: var(--ink);
+}
+.rgckv {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--gold2);
+}
+.rgck.full .rgckv {
+  color: var(--bad);
+}
+.rgpip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  min-width: 0;
+}
+.rgpip i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid var(--gold3);
+  background: color-mix(in srgb, var(--shade) 30%, transparent);
+}
+.rgpip i.on {
+  border-color: var(--acc);
+  background: var(--acc);
+}
+.rgck.full .rgpip i.on {
+  border-color: var(--bad);
+  background: var(--bad);
+}
+.rgckb {
+  display: flex;
+  gap: 4px;
+}
+.rgckb button {
+  padding: 0;
+  font-size: calc(var(--fs) + 2px);
+}
+.rgadd {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px auto;
+  gap: 6px;
+}
+.rgpd {
+  border-top: 1px solid var(--line);
+  padding-top: 4px;
+}
+.rgpd > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  color: var(--mute);
+}
+.rgplan {
+  margin: 0;
+  max-height: 220px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font: 400 calc(var(--fs) - 1px) / 1.45 var(--sans);
+  color: var(--mute);
+}
+@media (max-width: 420px) {
+  .rgadd {
+    grid-template-columns: minmax(0, 1fr) 64px;
+  }
+  .rgadd button {
+    grid-column: 1 / -1;
   }
 }
