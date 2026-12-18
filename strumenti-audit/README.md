@@ -2,6 +2,15 @@
 
 Rieseguono i 5 controlli descritti in `Cronache-DND/AUDIT.md`.
 
+## Strategia a due velocità (Fase 11+)
+
+- **Veloce (a ogni micro-step):** `python strumenti-audit/smoke_check.py` — `verifica.py` più una sola sessione
+  Chromium headless via `file://` (Home GRIMORIO senza errori, portali, Avventura Rapida, un'azione in cronaca, un d20,
+  Menu ≡ aperto e chiuso, nessuno sbordo a 390×844) e controllo che `git status` non cambi. Circa 7 secondi, nessun file
+  scritto, codice di uscita 0 solo con 0 errori.
+- **Completa (a fine milestone / prima di una beta al tavolo):** `python strumenti-audit/audit_progetto.py` — tutti i
+  controlli statici e tutte le suite runtime descritte qui sotto.
+
 Preparazione (una volta sola, in questa cartella):
 
     npm install

@@ -326,3 +326,17 @@ prima di passare al checkpoint successivo.
 - La suite è `strumenti-audit/runtime_fase10.py` (`FASE10_ONLY=home,dadi,suono,scena,mondo,tavolo,layout,retry`): `tavolo`
   riusa `table`, `everything` e `wire` di `runtime_fase3.py`; `layout` prova 390×844, 768×1024, 1024×768 e 1440×900
   (nessuno sbordo, nessuna sovrapposizione, comandi ≥ 44×44px).
+
+## 15. Protocollo di Lavoro Snellito (Fase 11+)
+- **Un solo micro-intervento per prompt**: niente mega-prompt multi-fase.
+- **Test a due velocità**: `python strumenti-audit/smoke_check.py` (~7 s) a ogni micro-step intermedio;
+  `python strumenti-audit/audit_progetto.py` completo prima di rilasciare una milestone o una serata di beta al tavolo.
+  Il §7 resta valido per le milestone.
+- **Direzione architetturale Fase 11**: storage dietro uno `storageAdapter` (IndexedDB), rete P2P dietro un `netAdapter`
+  (sull'interfaccia di `js/net/transport.js`, con `js/net/sync.js` unico filtro di ciò che viaggia), chiamate IA dietro un
+  `aiAdapter` (testo e TTS, con `AI.askAI` come facciata), una **costante unica di versione app**. Punto di partenza:
+  `docs/inventario-pre-fase11.md`.
+- **Sicurezza e budget €0**: solo percorsi relativi, CSP con `'self'`, zero CDN e zero backend a pagamento, isolamento
+  totale dei segreti del Master (`dmNotes`, `secretPlot`, `clocks`, PDF / libro, chiavi API) anche nei futuri report
+  diagnostici: lì solo nomi di chiavi e di campi, mai i valori.
+- **Igiene Git**: `git status` pulito, un commit atomico e `git push origin master` al termine di ogni micro-step.
