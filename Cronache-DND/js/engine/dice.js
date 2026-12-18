@@ -8,7 +8,7 @@
    ===================================================================================== */
 (function (C) {
 'use strict';
-const { Core, Data, Engine, Media } = C;
+const { Core, Data, Engine, Events, Media, UI } = C;
 const { ARMORS } = Data;
 const { $, normText, prefersReducedMotion, signedSpaced, wait } = Core;
 
@@ -109,8 +109,20 @@ const DIE_SHAPES = {
 };
 const OCTAGON_SHAPE = '50,6 80,18 94,50 80,82 50,94 20,82 6,50 20,18';
 let rolling = false;
-async function showDice(dice, label, res, fast) {
+/* info (facoltativo, Fase 10): { natural, mods: [[etichetta, valore]…], total, dc, success, target, okText, koText, pg }
+   per la sequenza teatrale dei dadi 3D (js/ui/dice-3d.js): dado → bonus uno alla volta → verdetto */
+async function showDice(dice, label, res, fast, info) {
   if (!dice.length) return;
+  Events.emit('diceShow', { dice: dice.slice(0, 6).map(die => ({ s: die.s, v: Math.abs(die.v), x: !!die.x })), label, res: res == null ? '' : String(res), info: info || null });
+  if (UI.Dice3D && UI.Dice3D.enabled()) {
+    rolling = true;
+    try {
+      await UI.Dice3D.play({ dice, label, res, info, fast, hold: !fast && Core.uiPrefs.dt && !(navigator.webdriver && !window.__realDice) });
+    } finally {
+      rolling = false;
+    }
+    return;
+  }
   rolling = true;
   const trayEl = $('#tray'),
     red = prefersReducedMotion();
@@ -273,6 +285,24 @@ const combineAdvantage = (base, condInfo) => {
   return advantage && disadvantage ? 0 : advantage ? 1 : disadvantage ? -1 : 0;
 };
 const advantageName = adv => (adv > 0 ? 'vantaggio' : adv < 0 ? 'svantaggio' : '');
+/* scomposizione di un modificatore per i dadi 3D: caratteristica + il resto (competenza, maestria, bonus) */
+const ABILITY_SHORT = { FOR: 'FOR', DES: 'DES', COS: 'COS', INT: 'INT', SAG: 'SAG', CAR: 'CAR' };
+function bonusParts(character, ability, total, restLabel) {
+  if (!Object.hasOwn(ABILITY_SHORT, ability)) ability = ''; /* ACC / INC degli incantesimi: un solo bonus */
+  const base = ability && character && character.car ? Engine.abilityMod(character.car[ability] ?? 10) : 0,
+    parts = [];
+  if (ability) parts.push([ABILITY_SHORT[ability] || ability, base]);
+  const rest = total - (ability ? base : 0);
+  if (rest) parts.push([restLabel || 'Bonus', rest]);
+  return parts;
+}
+/* info completo di un tiro di d20 per Engine.showDice */
+const d20Info = (character, d20Roll, ability, mod, restLabel, extra = {}) => ({
+  natural: d20Roll.v,
+  mods: bonusParts(character, ability, mod, restLabel),
+  total: d20Roll.v + mod,
+  ...extra
+});
 
 /* ----- esportazione nel namespace ----- */
 Object.assign(Engine, {
@@ -292,7 +322,9 @@ Object.assign(Engine, {
   showDice,
   conditionAdvantage,
   combineAdvantage,
-  advantageName
+  advantageName,
+  bonusParts,
+  d20Info
 });
 Object.defineProperty(Engine, 'rolling', {
   get: () => rolling,

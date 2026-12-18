@@ -188,7 +188,9 @@ async function rollCard(id) {
       await Engine.showDice(
         Engine.d20Faces(rolled),
         `${who} · ${lab}`,
-        total + (success == null ? '' : success ? ' · successo' : ' · fallimento')
+        total + (success == null ? '' : success ? ' · successo' : ' · fallimento'),
+        false,
+        Engine.d20Info(character, rolled, card.sk ? SKILL_BY_ID[card.sk][2] : card.ab, mod, rank === 2 ? 'Maestria' : rank === 1 ? 'Competenza' : 'Bonus', { dc: card.cd ?? null, pg: card.w })
       );
       txt = `${who} · ${lab}: ${rolled.txt} ${signedSpaced(mod)} = ${total}${card.cd != null ? ` contro CD ${card.cd} → ${success ? 'SUCCESSO' : 'FALLIMENTO'}` : ''}`;
     } else if (card.k === 'ts') {
@@ -207,7 +209,9 @@ async function rollCard(id) {
         await Engine.showDice(
           Engine.d20Faces(rolled),
           `${who} · ${lab}`,
-          total + (success == null ? '' : success ? ' · successo' : ' · fallimento')
+          total + (success == null ? '' : success ? ' · successo' : ' · fallimento'),
+          false,
+          Engine.d20Info(character, rolled, card.ab, mod, 'Competenza', { dc: card.cd ?? null, pg: card.w })
         );
         txt = `${who} · ${lab}: ${rolled.txt} ${signedSpaced(mod)} = ${total}${card.cd != null ? ` contro CD ${card.cd} → ${success ? 'SUCCESSO' : 'FALLIMENTO'}` : ''}`;
       }
@@ -232,7 +236,12 @@ async function rollCard(id) {
       await Engine.showDice(
         Engine.d20Faces(rolled),
         `${who} · ${attack.nome}`,
-        natOne ? 'mancato' : crit ? 'critico!' : card.ca != null ? (hit ? 'colpito' : 'mancato') : String(total)
+        natOne ? 'mancato' : crit ? 'critico!' : card.ca != null ? (hit ? 'colpito' : 'mancato') : String(total),
+        false,
+        Engine.d20Info(character, rolled, info.ab, info.bon, 'Competenza e magia', {
+          pg: card.w,
+          ...(card.ca != null || crit || natOne ? { dc: card.ca ?? null, target: 'CA', success: hit, okText: crit ? 'Colpo critico' : 'Colpito', koText: 'Mancato' } : {})
+        })
       );
       txt = `${who} · Attacco con ${attack.nome}${card.tg ? ' contro ' + card.tg : ''}: ${rolled.txt} ${signedSpaced(info.bon)} = ${total}${card.ca != null && !crit && !natOne ? ' contro CA ' + card.ca : ''}${out ? ' → ' + out : ''}`;
       if (!natOne && (hit || card.ca == null))
@@ -1141,8 +1150,9 @@ async function freeRoll(request) {
       lab = 'Attacco con ' + attack.nome;
     }
     const rolled = Engine.rollD20(adv, Engine.isLucky(character)),
-      total = rolled.v + mod;
-    await Engine.showDice(Engine.d20Faces(rolled), `${who} · ${lab}`, String(total));
+      total = rolled.v + mod,
+      ability = kind === 'sk' ? SKILL_BY_ID[value][2] : kind === 'ab' || kind === 'ts' ? value : kind === 'ini' ? 'DES' : Engine.attackInfo(character, Engine.weaponList(character)[+value]).ab;
+    await Engine.showDice(Engine.d20Faces(rolled), `${who} · ${lab}`, String(total), false, Engine.d20Info(character, rolled, ability, mod, kind === 'ini' ? 'Bonus' : 'Competenza', { pg }));
     if (kind === 'ini') {
       if (Engine.initiativeWaiting().includes(pg)) return void Engine.finishInitiative([Engine.recordInitiative(pg, rolled.v, rolled.txt)]);
       Engine.addToInitiative(who, total, mod, pg);

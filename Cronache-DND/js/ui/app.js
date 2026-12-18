@@ -1444,12 +1444,14 @@ $('#kfile').onchange = async event => {
     const fixed = (+rate || 1).toFixed(2).replace(/0$/, '');
     return fixed + 'x';
   };
-  const presetOptions = gender =>
-    voice.PRESETS.filter(presetDef => presetDef.g === gender)
-      .map(attack => `<option value="${attack.id}">${escapeHtml(attack.nome)}</option>`)
-      .join('');
+  /* 6 profili del Narratore (Fase 10): scelta con un tocco e «▶ Ascolta» per sentirne il timbro senza sceglierlo */
+  const profileCards = () =>
+    voice.PRESETS.map(
+      profile =>
+        `<div class="vpc"><button type="button" role="radio" data-vprof="${profile.id}" aria-checked="false"><b>${escapeHtml(profile.nome)}</b><small>${escapeHtml(profile.tratto)} · ${profile.g === 'm' ? 'voce maschile' : 'voce femminile'}</small></button><button type="button" class="vpl" data-vprev="${profile.id}" aria-label="Ascolta anteprima di ${escapeHtml(profile.nome)}" title="Ascolta anteprima">▶ Ascolta</button></div>`
+    ).join('');
   const panelHtml =
-    () => `<label class="vl"><small>Voce Narratore</small><select data-vo="preset" aria-label="Voce del Narratore"><optgroup label="Uomo">${presetOptions('m')}</optgroup><optgroup label="Donna">${presetOptions('f')}</optgroup></select></label>
+    () => `<div class="vl"><small>Profilo del Narratore</small><div class="vprof" role="radiogroup" aria-label="Profilo vocale del Narratore">${profileCards()}</div></div>
  <label class="vl"><small>Motore vocale</small><select data-vo="engine" aria-label="Motore vocale">${voice.ENGINES.map(engine => `<option value="${engine[0]}">${escapeHtml(engine[1])}</option>`).join('')}</select></label>
  <label><small>Volume voce <b data-vo="volv" style="color:var(--acc)"></b></small><input type="range" min="0" max="100" step="1" data-vo="vol" aria-label="Volume della voce"></label>
  <label class="vl"><small>Chiave API ElevenLabs (facoltativa)</small><input type="password" data-vo="elkey" autocomplete="new-password" spellcheck="false" maxlength="200" placeholder="Incolla qui la chiave" aria-label="Chiave API ElevenLabs"></label>
@@ -1478,9 +1480,8 @@ $('#kfile').onchange = async event => {
     const pauseLabel = state.paused ? 'Riprendi la narrazione' : 'Metti in pausa la narrazione';
     pauseBtn.setAttribute('aria-label', pauseLabel);
     pauseBtn.title = pauseLabel;
-    $$('[data-vo=preset]').forEach(elem => {
-      if (elem.value !== state.preset) elem.value = state.preset;
-    });
+    $$('[data-vprof]').forEach(elem => elem.setAttribute('aria-checked', String(elem.dataset.vprof === state.preset)));
+    $$('[data-vprev]').forEach(elem => elem.classList.toggle('pl', state.preview === elem.dataset.vprev && state.act));
     $$('[data-vo=engine]').forEach(elem => {
       if (elem.value !== state.engine) elem.value = state.engine;
     });
@@ -1543,6 +1544,16 @@ $('#kfile').onchange = async event => {
       voice.speakText(elem3.textContent, elem);
       return;
     }
+    const profileBtn = event.target.closest('[data-vprof]');
+    if (profileBtn) {
+      voice.setPreset(profileBtn.dataset.vprof);
+      return;
+    }
+    const previewBtn = event.target.closest('[data-vprev]');
+    if (previewBtn) {
+      voice.previewProfile(previewBtn.dataset.vprev);
+      return;
+    }
     const rateBtn = event.target.closest('[data-vrate]');
     if (rateBtn) {
       voice.setRate(rateBtn.dataset.vrate);
@@ -1554,8 +1565,7 @@ $('#kfile').onchange = async event => {
     const target = event.target,
       dataset = target.dataset && target.dataset.vo;
     if (!dataset) return;
-    if (dataset === 'preset') voice.setPreset(target.value);
-    else if (dataset === 'engine') voice.setEngine(target.value);
+    if (dataset === 'engine') voice.setEngine(target.value);
   });
   document.addEventListener('input', event => {
     const target = event.target,

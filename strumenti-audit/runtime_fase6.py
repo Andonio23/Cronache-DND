@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Simulazione headless della Fase 6 via file:// (Chromium, nessuna rete reale, casualità fissata, sintesi vocale del
 browser sostituita da un registratore che annota testo e velocità di ogni SpeechSynthesisUtterance):
-a) voce: regolatore della velocità del Narratore nel Menu ≡ (slider 0.7–1.6 a passi di 0.05 con indicatore live,
-   preset 0.85x Lenta / 1.0x Normale / 1.2x Vivace / 1.4x Rapida, «🔊 Prova voce» che interrompe la lettura in corso),
+a) voce: regolatore della velocità del Narratore nel Menu ≡ (slider 0.7–2.0 a passi di 0.05 con indicatore live, Fase 10,
+   preset 0.85x Lenta / 1.0x Normale / 1.2x Vivace / 1.4x Svelta / 2.0x Rapida, «🔊 Prova voce» che interrompe la lettura in corso),
    utterance.rate applicato alla narrazione automatica, a «Riascolta» e alla prova, preferenza in localStorage
    (cr_voce) che resta dopo il ricaricamento;
 b) tema: pannello «Aspetto & Colori» nel Menu ≡ (6 temi atmosferici, 4 selettori di colore, trama di sfondo in CSS puro,
@@ -147,11 +147,11 @@ async def voice_run(pw, run):
                  presets: [...box.querySelectorAll('[data-vrate]')].map(b => b.textContent), test: document.querySelector('#vrtest').textContent.trim(),
                  shown: box.getClientRects().length > 0, label: document.querySelector('#vrv').textContent,
                  small: [...box.querySelectorAll('button, input')].filter(e => { const r = e.getBoundingClientRect(); return r.height < 43.5 || r.width < 43.5; }).map(e => e.id || e.dataset.vrate) }; })()""")
-    run.check('Menu ≡ → Regia IA & Voce/Musica: regolatore della velocità con slider 0.7–1.6 (passo 0.05) e indicatore «1.0x»',
-              st['sec'] == 'Regia IA & Voce/Musica' and st['type'] == 'range' and (st['min'], st['max'], st['step']) == ('0.7', '1.6', '0.05')
+    run.check('Menu ≡ → Regia IA & Voce/Musica: regolatore della velocità con slider 0.7–2.0 (passo 0.05) e indicatore «1.0x»',
+              st['sec'] == 'Regia IA & Voce/Musica' and st['type'] == 'range' and (st['min'], st['max'], st['step']) == ('0.7', '2.0', '0.05')
               and st['shown'] and st['label'] == '1.0x', st)
-    run.check('quattro preset (0.85x Lenta, 1.0x Normale, 1.2x Vivace, 1.4x Rapida) e «🔊 Prova voce», ogni comando da almeno 44px',
-              st['presets'] == ['0.85xLenta', '1.0xNormale', '1.2xVivace', '1.4xRapida'] and st['test'] == '🔊 Prova voce' and not st['small'], st)
+    run.check('cinque preset (0.85x Lenta, 1.0x Normale, 1.2x Vivace, 1.4x Svelta, 2.0x Rapida) e «🔊 Prova voce», ogni comando da almeno 44px',
+              st['presets'] == ['0.85xLenta', '1.0xNormale', '1.2xVivace', '1.4xSvelta', '2.0xRapida'] and st['test'] == '🔊 Prova voce' and not st['small'], st)
     await shot(page, 'f6-voce-menu')
     # slider: indicatore live e salvataggio
     await ev(page, "(() => { const s = document.querySelector('#vrs'); s.value = '1.15'; s.dispatchEvent(new Event('input', { bubbles: true })); })()")
@@ -161,7 +161,7 @@ async def voice_run(pw, run):
     await page.click('[data-vrate="1.4"]')
     st = await ev(page, f"({{ label: document.querySelector('#vrv').textContent, slider: document.querySelector('#vrs').value, saved: {STORED_RATE},"
                         " pressed: [...document.querySelectorAll('[data-vrate][aria-pressed=true]')].map(b => b.dataset.vrate) })")
-    run.check('il preset «1.4x Rapida» imposta slider, indicatore e preferenza', st == {'label': '1.4x', 'slider': '1.4', 'saved': 1.4, 'pressed': ['1.4']}, st)
+    run.check('il preset «1.4x Svelta» imposta slider, indicatore e preferenza', st == {'label': '1.4x', 'slider': '1.4', 'saved': 1.4, 'pressed': ['1.4']}, st)
     # «Prova voce» interrompe una lettura in corso e legge la frase di esempio alla velocità scelta
     await ev(page, f"Cronache.Media.VoceBardo.speakText({json.dumps(LONG)})")
     await page.wait_for_timeout(150)
@@ -204,7 +204,7 @@ async def voice_run(pw, run):
     await ev(page, "localStorage.setItem('cr_voce', JSON.stringify({ on: true, engine: 'browser', rate: 9 }))")
     await page.reload(wait_until='load')
     await page.wait_for_timeout(900)
-    run.check('una velocità fuori scala nel localStorage viene riportata entro 0.7–1.6', await ev(page, 'Cronache.Media.VoceBardo.st.rate') == 1.6)
+    run.check('una velocità fuori scala nel localStorage viene riportata entro 0.7–2.0', await ev(page, 'Cronache.Media.VoceBardo.st.rate') == 2)
     await browser.close()
 
 

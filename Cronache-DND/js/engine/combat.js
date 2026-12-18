@@ -283,6 +283,10 @@ const canRollInitiative = () => !Core.game.remote && !UI.busy && !Engine.rolling
 function enterInitiative(pg, die) {
   if (!canRollInitiative() || !Number.isInteger(die) || die < 1 || die > 20) return false;
   const line = recordInitiative(pg, die, `dado fisico ${die}`);
+  /* Fase 10: con i dadi 3D il dado fisico compare già sulla faccia scritta, con il bonus e il totale (senza attese) */
+  const member = Core.game.pl[pg];
+  if (line && member && UI.Dice3D && UI.Dice3D.enabled())
+    UI.Dice3D.play({ dice: [{ s: 20, v: die }], label: `${Core.pgName(pg)} · Iniziativa (dado fisico)`, physical: true, info: Engine.d20Info(member, { v: die }, 'DES', Engine.initiativeTotal(member), 'Bonus', { pg }) });
   return line ? finishInitiative([line]) : false;
 }
 /* tiro virtuale: uno o più personaggi in attesa (tutti se non si indica quali) */

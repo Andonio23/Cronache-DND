@@ -20,27 +20,29 @@ const { clampInt, clampStr, store } = Core;
    Mentre il Narratore parla, BardoAudio abbassa la musica di sottofondo (ducking). */
 const VoceBardo = (() => {
   const STORAGE_KEY = 'cr_voce';
-  const { PRESETS, ENGINES, GEM_MODELS, EL_MODEL, EL_DEFAULT_VOICES, MERGE_MAX, MIN_LEN, SAMPLE, CHUNK_MIN, CHUNK_MAX, PREV_MAX } = Data.TTS;
-  /* velocità del Narratore: da 0.7x a 1.6x a passi di 0.05 (vale per tutte le letture, Riascolta e Prova voce compresi) */
+  const { PRESETS, LEGACY_PRESETS, ENGINES, GEM_MODELS, EL_MODEL, EL_DEFAULT_VOICES, MERGE_MAX, MIN_LEN, SAMPLE, CHUNK_MIN, CHUNK_MAX, PREV_MAX } = Data.TTS;
+  /* velocità del Narratore: da 0.7x a 2.0x a passi di 0.05 (Fase 10; vale per tutte le letture, Riascolta e Prova voce compresi) */
   const RATE_MIN = 0.7,
-    RATE_MAX = 1.6,
+    RATE_MAX = 2,
     RATE_PRESETS = [
       [0.85, 'Lenta'],
       [1, 'Normale'],
       [1.2, 'Vivace'],
-      [1.4, 'Rapida']
+      [1.4, 'Svelta'],
+      [2, 'Rapida']
     ];
   const cleanRate = value => {
     const num = Number(value);
     if (!Number.isFinite(num)) return 1;
     return Math.round(Math.min(RATE_MAX, Math.max(RATE_MIN, num)) * 20) / 20;
   };
-  const prefs = { on: true, preset: 'epico', engine: 'auto', vol: 90, elKey: '', elVoice: '', rate: 1 };
+  const prefs = { on: true, preset: 'brando', engine: 'auto', vol: 90, elKey: '', elVoice: '', rate: 1 };
   try {
     const j = JSON.parse(store.get(STORAGE_KEY));
     if (j && typeof j === 'object') {
       prefs.on = j.on !== false;
-      if (PRESETS.some(presetDef => presetDef.id === j.preset)) prefs.preset = j.preset;
+      const savedPreset = LEGACY_PRESETS[j.preset] || j.preset;
+      if (PRESETS.some(presetDef => presetDef.id === savedPreset)) prefs.preset = savedPreset;
       if (ENGINES.some(engine => engine[0] === j.engine)) prefs.engine = j.engine;
       prefs.vol = clampInt(j.vol, 90, 0, 100);
       prefs.elKey = clampStr(j.elKey, 200).trim();
@@ -49,7 +51,10 @@ const VoceBardo = (() => {
     }
   } catch (err) {}
   const save = () => store.set(STORAGE_KEY, JSON.stringify(prefs));
-  const preset = () => PRESETS.find(presetDef => presetDef.id === prefs.preset) || PRESETS[0];
+  /* durante «Ascolta anteprima» di un profilo vale quel profilo, senza cambiare la scelta salvata */
+  let previewId = '';
+  const preset = () => PRESETS.find(presetDef => presetDef.id === (previewId || prefs.preset)) || PRESETS[0];
+  const speed = () => Math.min(2.4, prefs.rate * (preset().rm || 1));
   const sleep = delayMs => new Promise(resolve => setTimeout(resolve, delayMs));
 
   /* ---------- stato ---------- */
@@ -793,7 +798,7 @@ const VoceBardo = (() => {
       const context = voiceContext(),
         source = context.createBufferSource();
       source.buffer = buf;
-      source.playbackRate.value = prefs.rate;
+      source.playbackRate.value = speed();
       source.connect(voiceGain);
       srcNode = source;
       source.onended = () => {
@@ -830,8 +835,9 @@ const VoceBardo = (() => {
         utterance.lang = voiceObj.lang;
       } else utterance.lang = 'it-IT';
       const known = voiceObj && (presetInfo.g === 'm' ? MALE_RE.test(voiceObj.name) : FEMALE_RE.test(voiceObj.name));
-      utterance.rate = prefs.rate;
-      utterance.pitch = known ? 1 : presetInfo.g === 'm' ? 0.75 : 1.1;
+      utterance.rate = speed();
+      /* timbro del profilo: intonazione propria, corretta se la voce del browser non è del sesso giusto */
+      utterance.pitch = Math.max(0.5, Math.min(1.6, (presetInfo.pitch || 1) * (known ? 1 : presetInfo.g === 'm' ? 0.85 : 1.06)));
       utterance.volume = prefs.vol / 100;
       used = 'Voce del browser' + (voiceObj ? ' · ' + voiceObj.name.replace(/^Microsoft\s+/, '') : '');
       let done = false,
@@ -946,6 +952,7 @@ const VoceBardo = (() => {
 
   /* ---------- comandi ---------- */
   function stop() {
+    previewId = '';
     generation++;
     running = false;
     queue.forEach(item => {
@@ -1105,8 +1112,18 @@ const VoceBardo = (() => {
     else unlock();
     notify();
   }
+  /* «Ascolta anteprima»: la frase d'esempio con il timbro del profilo indicato, senza sceglierlo */
+  function previewProfile(id) {
+    if (!PRESETS.some(presetDef => presetDef.id === id)) return false;
+    speakText(SAMPLE);
+    previewId = id;
+    notify();
+    return true;
+  }
   function setPreset(id) {
+    id = LEGACY_PRESETS[id] || id;
     if (PRESETS.some(presetDef => presetDef.id === id)) {
+      previewId = '';
       prefs.preset = id;
       save();
       notify();
@@ -1132,7 +1149,7 @@ const VoceBardo = (() => {
     /* la frase già in riproduzione da un motore neurale accelera subito; quella del browser dalla prossima */
     if (srcNode) {
       try {
-        srcNode.playbackRate.value = prefs.rate;
+        srcNode.playbackRate.value = speed();
       } catch (err) {}
     }
     save();
@@ -1193,6 +1210,7 @@ const VoceBardo = (() => {
     speakAuto,
     setOn,
     setPreset,
+    previewProfile,
     setEngine,
     setVol,
     setRate,
@@ -1207,6 +1225,7 @@ const VoceBardo = (() => {
       return {
         on: prefs.on,
         preset: prefs.preset,
+        preview: previewId,
         engine: prefs.engine,
         vol: prefs.vol,
         rate: prefs.rate,

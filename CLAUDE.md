@@ -152,10 +152,10 @@ prima di passare al checkpoint successivo.
 - La suite è `strumenti-audit/runtime_fase5.py` (`FASE5_ONLY=mobile,desktop`).
 
 ## 10. Fase 6: voce, aspetto e regia IA
-- **Velocità del Narratore** (`js/media/voice.js`, `VoceBardo.setRate`, `st.rate`, salvata in `cr_voce`): da 0.7 a 1.6
-  a passi di 0.05. Vale per ogni lettura (`utterance.rate` del browser, `playbackRate` dei motori neurali), quindi anche
+- **Velocità del Narratore** (`js/media/voice.js`, `VoceBardo.setRate`, `st.rate`, salvata in `cr_voce`): da 0.7 a 2.0
+  (Fase 10) a passi di 0.05. Vale per ogni lettura (`utterance.rate` del browser, `playbackRate` dei motori neurali), quindi anche
   per «Riascolta» e «Prova voce». I comandi stanno in `#vrate` (Menu ≡ → Regia IA & Voce/Musica): `#vrs` (`data-vo="rate"`),
-  `#vrv`, i preset `[data-vrate]` e `#vrtest` (`data-vo="test"`, interrompe la lettura in corso).
+  `#vrv`, i preset `[data-vrate]` (fino a «2.0x Rapida») e `#vrtest` (`data-vo="test"`, interrompe la lettura in corso).
 - **Aspetto & Colori** (`js/ui/theme-customizer.js`, `UI.Theme`, chiave `localStorage` `cronache_tema`): si carica nel
   `<head>` subito dopo `js/core/namespace.js`, così il tema è già sull'`<html>` prima del primo disegno. Temi `taverna`
   (nessuna sostituzione: sono i valori di `css/theme.css`), `gothic`, `forest`, `arcane`, `parchment_day` (chiaro) e

@@ -87,36 +87,17 @@ const OLD_DEFAULT_MODELS = {
 const LIGHT_MODEL_RE = /(?:^|[^a-z])(?:lite|mini|nano|small)|(?:^|[^\d.])(?:20b|8b|9b)/i;
 
 /* ----- configurazione della voce del Narratore (TTS): preset vocali, motori, modelli Gemini TTS, ElevenLabs ----- */
+/* 6 profili del Narratore (Fase 10): voce Gemini, sesso per le voci del browser, intonazione (pitch) e passo (rm, moltiplica
+   la velocità scelta) per dare a ognuno il suo timbro; «stile» guida Gemini TTS. I vecchi id restano validi (LEGACY). */
 const PRESETS = [
-  {
-    id: 'epico',
-    g: 'm',
-    nome: 'Uomo — Narratore Epico',
-    gem: 'Charon',
-    stile: 'profonda, solenne ed epica, da grande narratore di saghe'
-  },
-  {
-    id: 'oscuro',
-    g: 'm',
-    nome: 'Uomo — Bardo Oscuro',
-    gem: 'Fenrir',
-    stile: 'roca, cupa e inquietante, quasi sussurrata nei momenti di tensione'
-  },
-  {
-    id: 'cantastorie',
-    g: 'f',
-    nome: 'Donna — Cantastorie',
-    gem: 'Aoede',
-    stile: 'calda, vivace ed espressiva, da cantastorie di taverna'
-  },
-  {
-    id: 'oracolo',
-    g: 'f',
-    nome: 'Donna — Oracolo',
-    gem: 'Kore',
-    stile: 'ferma, solenne e profetica, con un tono misterioso e ultraterreno'
-  }
+  { id: 'brando', g: 'm', nome: 'Brando', tratto: 'deciso e cinematografico', gem: 'Alnilam', pitch: 0.92, rm: 1, stile: 'decisa, profonda e cinematografica, da trailer di una grande saga' },
+  { id: 'selene', g: 'f', nome: 'Selene', tratto: 'morbida e mistica', gem: 'Achernar', pitch: 1.08, rm: 0.94, stile: 'morbida, avvolgente e mistica, come una sacerdotessa che sussurra alla luna' },
+  { id: 'corvo', g: 'm', nome: 'Corvo', tratto: 'ruvido e misterioso', gem: 'Algenib', pitch: 0.78, rm: 0.95, stile: 'ruvida, roca e misteriosa, quasi sussurrata nei momenti di tensione' },
+  { id: 'alba', g: 'f', nome: 'Alba', tratto: 'chiara e calda', gem: 'Sulafat', pitch: 1.12, rm: 1.04, stile: 'chiara, calda e vivace, da cantastorie di taverna' },
+  { id: 'vespera', g: 'f', nome: 'Vespera', tratto: 'enigmatica e magica', gem: 'Kore', pitch: 0.97, rm: 0.97, stile: 'enigmatica, solenne e magica, con un tono profetico e ultraterreno' },
+  { id: 'bram', g: 'm', nome: 'Bram', tratto: 'calmo, da cronista', gem: 'Charon', pitch: 1, rm: 1, stile: 'calma, misurata e limpida, da cronista che legge un antico diario' }
 ];
+const LEGACY_PRESETS = { epico: 'brando', oscuro: 'corvo', cantastorie: 'alba', oracolo: 'vespera' };
 const ENGINES = [
   ['auto', 'Auto (consigliato)'],
   ['gemini', 'Solo Gemini TTS'],
@@ -151,6 +132,7 @@ Object.assign(C.Data, {
 /* configurazione TTS: in VoceBardo diventerà  const { PRESETS, ENGINES, GEM_MODELS, EL_MODEL, EL_DEFAULT_VOICES, MERGE_MAX, MIN_LEN, SAMPLE } = Cronache.Data.TTS; */
 C.Data.TTS = {
   PRESETS,
+  LEGACY_PRESETS,
   ENGINES,
   GEM_MODELS,
   EL_MODEL,
