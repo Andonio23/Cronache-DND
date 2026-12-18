@@ -1,6 +1,6 @@
 # CLAUDE.md — Regole architetturali inderogabili
 
-Repository: `Cronache-DND/` (l'app) + `strumenti-audit/` (verifiche automatiche).
+Repository: `Cronache-DND/` (l'app, marchio **GRIMORIO** dalla Fase 10, §14) + `strumenti-audit/` (verifiche automatiche).
 
 ## 1. Namespace unico
 - Tutto il codice pubblica su **un solo oggetto globale**: `window.Cronache` (layer `Core`, `Data`, `Engine`, `AI`, `Media`, `UI`, `Net`).
@@ -283,3 +283,46 @@ prima di passare al checkpoint successivo.
   in `js/net/sync.js`); ai dispositivi arriva solo ciò che il Master pubblica in cronaca.
 - La suite è `strumenti-audit/runtime_fase9.py` (`FASE9_ONLY=libreria,pdf,fedelta,isolamento`): il PDF di prova (7 pagine,
   indice, capitoli, sillabazione) lo genera il test; `isolamento` riusa `table`, `everything` e `wire` di `runtime_fase3.py`.
+
+## 14. Fase 10: Rebranding «GRIMORIO» e rinnovamento cinematografico, sonoro e interattivo
+- **Marchio**: il prodotto si chiama **GRIMORIO** (`js/core/brand.js`, `Core.BRAND`); cartella, repository, namespace
+  `window.Cronache`, id e chiavi `localStorage` esistenti **non** si rinominano (GitHub Pages e salvataggi). Le nuove chiavi
+  di preferenza usano il prefisso `grimorio_` (`grimorio_dadi3d`, `grimorio_suono`, `grimorio_scena`).
+- **Nessuna risorsa esterna**: grafica solo Canvas/SVG/gradienti CSS, audio solo Web Audio API sintetizzato, niente font,
+  immagini o suoni scaricati. Ogni animazione rispetta `prefers-reduced-motion` (versione ferma) e si sospende con la scheda
+  nascosta (`visibilitychange`) o fuori vista (`IntersectionObserver`).
+- **Home cinematografica** (`js/ui/home-fx.js`, 10A): 4 portali sulla Taverna, Storia in evidenza `#hfeat`. **Auto-retry
+  silenzioso** in `AI.askAI` (`AI.isTransient`, `AI.retryCount`, `AI.friendlyError`): mai messaggi tecnici al giocatore.
+- **Dadi 3D** (`js/ui/dice-3d.js`, `UI.Dice3D`, overlay `#d3d`, interruttore `#d3dt` nel Menu ≡ → Impostazioni): poliedri
+  d4–d20 che atterrano sulla faccia vera, sequenza in 3 tempi (dado → bonus di `Engine.d20Info` → verdetto con NAT 20/1).
+  `Engine.showDice` emette sempre `diceShow` `{dice, label, res, info}`; `info.pg` marca i tiri dei personaggi.
+- **Sound Engine** (`js/engine/sound-engine.js`, `Engine.SoundEngine`, pannello `#sed` → `#sep`): 6 paesaggi sonori con
+  dissolvenza, auto «battaglia» negli scontri, effetti dell'interfaccia. **Voce**: 6 profili (`Data.PRESETS`, vecchi id in
+  `LEGACY_PRESETS`), velocità fino a 2.0x (§10).
+- **Palco della scena** (`js/ui/scene-stage.js`, `UI.SceneStage`, `#stage` tra `#cbn` e `#log`): 8 biomi Canvas (taverna,
+  foresta, cripta, montagna, corte, porto, battaglia, arcano) con parallasse, tremolio e particelle; il bioma viene dal
+  luogo nuovo o dall'ultima parola-chiave della narrazione (nel dubbio resta quello di prima), «battaglia» durante uno
+  scontro. Comprimi/espandi `[data-stage=toggle]` (e `#stgm` nel Menu ≡ su telefono, dove compresso non occupa righe).
+  «✦ Illustra» (`[data-stage=illustra]`) solo con un provider e fuori da «0 IA»: `AI.askAI` in JSON, composizione ripulita
+  (bioma, ora, meteo, elementi da un elenco fisso, titolo senza HTML), mai bloccante.
+- **Dialoghi dei PNG** (`UI.npcSpeaker`, `UI.npcCardHtml`, `UI.npcPortrait` in `js/ui/codex.js`): card `.npcd` solo quando
+  una battuta tra virgolette ha accanto il nome di un PNG noto e un verbo di parola; mai un PG; l'atteggiamento solo sul Master.
+- **Mappa del Mondo** (`js/ui/world-map.js`, `UI.WorldMap`, interruttore `#wmw` / `#wmt` in `#mpan`): pergamena SVG con
+  segnaposto `[data-wmpin]` dalle scene del copione (solo Master) e dai luoghi del Codex; «🧭 Viaggia» passa da
+  `UI.sendAction`, «📜 Vai alla scena» da `AI.gotoScene`. Uno scontro riporta alla Scacchiera Tattica.
+- **Paper-doll** (`render-sheet.js`, `.pd`): 7 slot `[data-pd]` sincronizzati con l'inventario; si equipaggia con gli stessi
+  `[data-inveq]` / `[data-invuse]`. **Aspetto Fisico** in archetipi, wizard e scheda, nel contesto del Narratore dal 1° turno.
+- **Codex Vivo** (`js/ui/codex.js`, `UI.Codex`, dialogo `#cxd`, aperto da ogni `[data-codex]`): Persone, Luoghi, Missioni,
+  Oggetti con ricerca `#cxq`; si costruisce **solo** dalla narrazione pubblica (`Net.publicNarration` + `AI.extractStory`),
+  mai da `storyMemory`, `secretPlot` o note del Master.
+- **Schermo Tavolo TV** (`js/ui/table-tv.js`, `UI.TableTv`): con `body[data-remote="display"]` palco grande sempre aperto,
+  cronaca a caratteri grandi, iniziativa su una riga senza comandi, banner `#tvnpc` della battuta del PNG. **Dado
+  condiviso**: il Master manda `DICE` (costruito campo per campo in `diceMessage`, `js/net/sync.js`) solo per i tiri dei
+  personaggi: dadi, etichetta, bonus, totale, CD di prove e TS, esito degli attacchi **senza la CA**; mai i tiri del Narratore.
+  In ricezione passa dallo stesso filtro ed emette `remoteDice`: lo Schermo Tavolo lo mostra sempre come d20 gigante (fermo
+  con movimento ridotto), un Giocatore solo con i Dadi 3D accesi.
+- **Isolamento invariato**: `secretPlot`, `clocks`, `scriptCampaign` (con `dmNotes`, libro e PDF), `storyMemory` e i blocchi
+  `<regia>` restano solo sul Master.
+- La suite è `strumenti-audit/runtime_fase10.py` (`FASE10_ONLY=home,dadi,suono,scena,mondo,tavolo,layout,retry`): `tavolo`
+  riusa `table`, `everything` e `wire` di `runtime_fase3.py`; `layout` prova 390×844, 768×1024, 1024×768 e 1440×900
+  (nessuno sbordo, nessuna sovrapposizione, comandi ≥ 44×44px).

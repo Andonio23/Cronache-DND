@@ -533,12 +533,53 @@ Events.on('intent', intent => {
 });
 /* il Codex Vivo (js/ui/codex.js) legge la narrazione con la stessa ripulitura che va ai dispositivi */
 Net.publicNarration = publicNarration;
+
+/* ===================================================================== Fase 10: il dado condiviso
+   Un tiro di un personaggio (Engine.showDice con info.pg) arriva a tutti come dado 3D: solo i dadi, l'etichetta del tiro,
+   i bonus, il totale e la CD di prove e tiri salvezza (che il Giocatore vede già sulla carta). Mai la CA dei mostri
+   (degli attacchi resta solo «Colpito» / «Mancato»), mai i tiri del Narratore. Lo stesso filtro vale in ricezione. */
+const SHARED_SIDES = [4, 6, 8, 10, 12, 20, 100];
+function diceMessage(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const dice = (Array.isArray(raw.dice) ? raw.dice : [])
+    .slice(0, 4)
+    .filter(die => die && SHARED_SIDES.includes(+die.s))
+    .map(die => ({ s: +die.s, v: clampInt(Math.abs(die.v), 1, 1, 100), x: die.x === true }));
+  if (!dice.length) return null;
+  const src = raw.info && typeof raw.info === 'object' ? raw.info : null,
+    attack = src && src.target === 'CA';
+  const info = src
+    ? {
+        natural: clampInt(src.natural, 1, 1, 20),
+        mods: (Array.isArray(src.mods) ? src.mods : [])
+          .slice(0, 4)
+          .filter(mod => Array.isArray(mod))
+          .map(mod => [clampStr(mod[0], 24), clampInt(mod[1], 0, -30, 30)]),
+        total: clampInt(src.total, 0, -30, 60),
+        ...(!attack && src.dc != null ? { dc: clampInt(src.dc, 10, 1, 40) } : {}),
+        ...(typeof src.success === 'boolean' && (attack || src.dc != null) ? { success: src.success } : {}),
+        ...(src.okText ? { okText: clampStr(src.okText, 30) } : {}),
+        ...(src.koText ? { koText: clampStr(src.koText, 30) } : {})
+      }
+    : null;
+  return { t: 'DICE', dice, label: clampStr(raw.label, 120), res: info ? '' : clampStr(raw.res, 40), info };
+}
+Events.on('diceShow', shown => {
+  if (Core.lobby.role !== 'host' || !Core.game.started || Core.game.remote) return;
+  if (!shown || !shown.info || !(shown.info.pg >= 0)) return; /* solo i tiri dei personaggi */
+  const msg = diceMessage(shown);
+  if (!msg) return;
+  Core.lobby.peers.filter(peer => peer.online).forEach(peer => Net.sendTo(peer.id, msg));
+});
 Events.on('net:message', ({ peer, msg }) => {
   if (Core.lobby.role === 'host') {
     if (peer) onRequest(peer, msg);
   } else if (isRemoteRole()) {
     if (msg.t === 'STATE') applyState(msg);
-    else if (msg.t === 'REJECT') Events.emit('remoteReject', { text: clampStr(msg.text, 300), input: clampStr(msg.input, 2000) });
+    else if (msg.t === 'DICE') {
+      const dice = diceMessage(msg);
+      if (dice) Events.emit('remoteDice', dice);
+    } else if (msg.t === 'REJECT') Events.emit('remoteReject', { text: clampStr(msg.text, 300), input: clampStr(msg.input, 2000) });
   }
 });
 Events.on('net:left', ({ role }) => {

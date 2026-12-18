@@ -833,7 +833,7 @@ dialog label {
 .cbx li .cd {
   grid-column: 3;
   grid-row: 1;
-  min-width: 30px;
+  min-width: 44px;
 }
 .hq {
   display: grid;
@@ -2031,7 +2031,7 @@ body.asdrag * {
   font-size: calc(var(--fs) - 1.5px);
 }
 .iva .cd {
-  min-width: 28px;
+  min-width: 44px;
   padding: 3px 6px;
 }
 .ive[aria-pressed="true"] {
@@ -6287,4 +6287,222 @@ path.pdz.on[fill="none"] {
   .wmpulse {
     animation: none;
   }
+}
+
+/* =====================================================================================
+   FASE 10D — Schermo Tavolo TV cinematografico (js/ui/table-tv.js)
+   Palco della scena grande e sempre aperto, cronaca leggibile da lontano, striscia d'iniziativa
+   orizzontale, d20 gigante (.d3d.big) e banner del dialogo dei PNG. Solo body[data-remote='display'].
+   ===================================================================================== */
+body[data-remote='display'] .stage,
+body[data-remote='display'] .stage.col {
+  height: clamp(120px, 26vh, 300px);
+}
+body[data-remote='display'] .stage .stgk {
+  display: none;
+}
+body[data-remote='display'] .stage .stgo,
+body[data-remote='display'] .stage.col .stgo {
+  top: auto;
+  right: 18px;
+  bottom: 16px;
+  transform: none;
+}
+body[data-remote='display'] .stage .stgb {
+  font-size: clamp(22px, 3vh, 34px);
+}
+body[data-remote='display'] .stage .stgn {
+  font-size: clamp(20px, 3.4vh, 36px);
+}
+body[data-remote='display'] .stage .stgp,
+body[data-remote='display'] .stage.col .stgp {
+  display: block;
+  font-size: clamp(14px, 1.9vh, 20px);
+}
+body[data-remote='display'] #log {
+  font-size: clamp(18px, 2.3vh, 26px);
+  line-height: 1.55;
+}
+body[data-remote='display'] #log .m {
+  max-width: min(64ch, 100%);
+}
+/* striscia d'iniziativa: una riga di «gettoni», il turno attivo in evidenza */
+body[data-remote='display'] .trk ol {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  max-height: none;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+}
+body[data-remote='display'] .trk li {
+  flex: 0 0 auto;
+  grid-template-columns: auto auto;
+  align-items: center;
+  max-width: 22ch;
+  padding: 6px 12px;
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--panel2) 80%, transparent);
+}
+body[data-remote='display'] .trk li.on {
+  border-color: var(--acc);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--acc) 35%, transparent);
+}
+body[data-remote='display'] .trk li small {
+  grid-column: 1 / -1;
+}
+body[data-remote='display'] .trk .inic {
+  display: none;
+}
+/* d20 gigante */
+body[data-remote='display'] .d3d.big .d3box {
+  width: min(1100px, 96vw);
+}
+body[data-remote='display'] .d3d.big .d3l {
+  font-size: clamp(20px, 3vh, 32px);
+}
+body[data-remote='display'] .d3d.big .d3c {
+  height: min(60vh, 620px);
+}
+/* banner del dialogo */
+.tvnpc {
+  display: none;
+}
+body[data-remote='display'] .tvnpc:not([hidden]) {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: min(900px, calc(100vw - 32px));
+  padding: 12px 20px 12px 12px;
+  border: 1px solid color-mix(in srgb, var(--acc) 55%, var(--line));
+  border-radius: 18px 5px 18px 5px;
+  background: color-mix(in srgb, var(--panel) 90%, transparent);
+  box-shadow: 0 18px 50px color-mix(in srgb, var(--shade) 60%, transparent);
+  transform: translateX(-50%);
+  animation: tvin 0.5s ease-out;
+  pointer-events: none;
+}
+body[data-remote='display'] .tvnpc.out {
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+@keyframes tvin {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 24px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+.tvnpc .tvp {
+  flex: none;
+  width: clamp(64px, 10vh, 96px);
+  height: clamp(64px, 10vh, 96px);
+  border: 2px solid color-mix(in srgb, var(--acc) 60%, var(--line));
+  border-radius: 50%;
+  background: var(--panel2);
+}
+.tvt {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.tvt b {
+  font: 600 clamp(18px, 2.6vh, 28px) var(--cin);
+  letter-spacing: 0.05em;
+  color: var(--gold2);
+}
+.tvt small {
+  color: var(--mute);
+  font-size: clamp(13px, 1.7vh, 18px);
+}
+.tvt q {
+  font: italic clamp(18px, 2.4vh, 26px) / 1.35 var(--serif);
+  color: var(--ink);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  body[data-remote='display'] .tvnpc:not([hidden]) {
+    animation: none;
+  }
+}
+@media (max-width: 700px) {
+  body[data-remote='display'] .stage,
+  body[data-remote='display'] .stage.col {
+    height: clamp(96px, 18vh, 160px);
+  }
+}
+
+/* ----- polish Fase 10: ogni comando in partita ≥ 44×44px anche su tablet e desktop ----- */
+.hbx,
+.vseg button,
+.qac {
+  min-height: 44px;
+}
+.tabs #aswide {
+  flex: 0 0 44px;
+}
+.cd {
+  min-width: 44px;
+  min-height: 44px;
+}
+.cbr {
+  padding-block: 0;
+}
+.cbr button {
+  min-height: 44px;
+}
+.cbr .cbv {
+  width: 44px;
+  min-width: 44px;
+}
+:is(#req, .trk, .cbx, #minit) button,
+.inic button {
+  min-height: 44px;
+}
+.inid input[data-inidie] {
+  min-height: 44px;
+}
+/* in TV la cronaca si legge da lontano: colonna un po' più larga accanto alla mappa */
+body[data-remote='display'] #play {
+  grid-template-columns: clamp(340px, 34vw, 640px) minmax(0, 1fr);
+}
+@media (max-width: 700px) {
+  body[data-remote='display'] #play {
+    grid-template-columns: 1fr;
+  }
+}
+/* con le dita (tablet in orizzontale) anche i comandi in cronaca arrivano a 44px; col mouse restano compatti */
+@media (pointer: coarse) {
+  #log .m button,
+  #mctl button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+/* barra laterale stretta (300px): il ⇔ da 44px non deve tagliare le 5 schede, che stringono il carattere */
+aside .tabs {
+  container: tabs / inline-size;
+}
+@container tabs (max-width: 360px) {
+  .tabs button[data-t] {
+    padding-inline: 2px;
+    font-size: calc(var(--fs) - 2px);
+    letter-spacing: 0;
+  }
+}
+/* durante uno scontro il promemoria della tastiera lascia la riga alla cronaca (resta ≥ 60% anche con chip da 44px) */
+body.vsmap .aux:not(:has(#mctl, #flush:not([hidden]))) {
+  display: none;
 }

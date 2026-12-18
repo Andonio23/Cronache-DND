@@ -74,8 +74,9 @@ const state = {
 };
 /* durante uno scontro il palco si ritira da solo (la scena è la mappa); «▸» lo riapre fino alla fine dello scontro */
 let combatFold = true;
-const inCombat = () => !!(Core.game && Core.game.started && Core.game.combat && Core.game.combat.active);
-const folded = () => (inCombat() ? combatFold : state.collapsed);
+/* sui dispositivi lo scontro si legge dal tracker che manda il Master (game.combat resta privato) */
+const inCombat = () => !!(Core.game && Core.game.started && (Core.game.remote ? Core.game.tracker && Core.game.tracker.active : Core.game.combat && Core.game.combat.active));
+const folded = () => (Core.lobby && Core.lobby.role === 'display' ? false : inCombat() ? combatFold : state.collapsed);
 let frames = 0,
   running = false,
   raf = 0,
@@ -701,8 +702,7 @@ function scan() {
     state.manual = false;
     layers = null;
   }
-  const combat = !!(game.combat && game.combat.active);
-  if (combat) {
+  if (inCombat()) {
     if (state.biome !== 'battaglia') {
       state.before = state.biome;
       setBiome('battaglia', { keepIllus: false });
@@ -736,8 +736,9 @@ function scan() {
 }
 Events.on('state', scan);
 Events.on('combatEnd', scan);
+/* la cronaca remota ha una lunghezza massima: a ogni aggiornamento si rilegge la coda (gli strati restano) */
 Events.on('remote', () => {
-  state.seenGame = null;
+  state.seenLog = -1;
   scan();
 });
 

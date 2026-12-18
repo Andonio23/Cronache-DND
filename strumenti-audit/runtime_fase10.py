@@ -18,11 +18,15 @@ e) scena: palco animato (biomi dal testo e dal luogo, meteo, battaglia negli sco
 f) mondo: interruttore Mappa del Mondo | Scacchiera Tattica, segnaposto «Sei qui»/Scoperto/Sconosciuto, anteprima,
    «Viaggia» e «Vai alla scena» del Master, ritorno alla scacchiera in uno scontro; paper-doll a 7 slot sincronizzato con
    l'inventario; Codex Vivo dal Menu ≡ e dalla scheda con ricerca istantanea e nessun segreto del Master;
+g) tavolo: Schermo Tavolo TV (palco grande sempre aperto, cronaca a caratteri grandi, iniziativa su una riga senza comandi,
+   banner del dialogo), dado condiviso DICE solo per i tiri dei personaggi e senza la CA dei mostri, nessun segreto del
+   Master (secretPlot, clocks, scriptCampaign con dmNotes e PDF) su Giocatore e Schermo Tavolo, né nel DOM né sul filo;
+h) layout: 390×844, 768×1024, 1024×768 e 1440×900 senza sbordi né sovrapposizioni, comandi ≥ 44×44px;
 d) retry: un errore di rete transitorio seguito da una risposta valida non mostra errori (auto-retry silenzioso, una sola
    volta); due errori di fila danno un messaggio chiaro senza gergo e il pulsante «Riprova»; lo scheletro di attesa compare
    mentre il Narratore scrive.
 uso: python -I runtime_fase10.py <index_progetto.html> <out.json> [cartella_screenshot]
-(FASE10_ONLY=home,dadi,suono,scena,mondo,retry per un solo scenario)
+(FASE10_ONLY=home,dadi,suono,scena,mondo,tavolo,layout,retry per un solo scenario)
 """
 import json, os, sys, asyncio
 if os.path.isdir('/opt/pw-browsers'): os.environ.setdefault('PLAYWRIGHT_BROWSERS_PATH', '/opt/pw-browsers')
@@ -31,6 +35,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from runtime_test import INIT
 from runtime_play import SEED, sse
 from runtime_fase1 import Run
+import runtime_fase3 as F3
 
 PROJ, OUT = sys.argv[1], sys.argv[2]
 SHOTS = sys.argv[3] if len(sys.argv) > 3 else None
@@ -585,6 +590,163 @@ async def world_run(pw, run):
 
 
 
+# ======================= g) Schermo Tavolo TV, dado condiviso, isolamento dei segreti =======================
+TV_SECRETS = ['SEGRETO-ANTAGONISTA', 'SEGRETO-SCOPO', 'SEGRETO-INDIZIO', 'SEGRETO-SVOLTA', 'SEGRETO-OROLOGIO', 'SEGRETO-DMNOTES',
+              'SEGRETO-SCENA-DUE', 'SEGRETO-NOMEFILE.pdf', 'SEGRETO-TRAMA', 'SEGRETO-CRONACA', 'SEGRETO-PNG']
+TV_BOOK = {
+    'id': 'libro', 'custom': True, 'title': 'Le Nebbie di Valdorn', 'subtitle': 'PDF di 6 pagine', 'category': 'Libro / PDF', 'synopsis': 'Libro: 2 capitoli.',
+    'book': {'name': 'SEGRETO-NOMEFILE.pdf', 'kind': 'pdf', 'pages': 6, 'parser': 'pdf.js'},
+    'scenes': [
+        {'id': 'cap1', 'title': 'Capitolo 1: La cripta', 'readAloud': 'La cripta è fredda.', 'text': 'La cripta è fredda e silenziosa.', 'dmNotes': 'SEGRETO-DMNOTES: il sarcofago è vuoto.',
+         'pageStart': 1, 'pageEnd': 3},
+        {'id': 'cap2', 'title': 'Capitolo 2: SEGRETO-SCENA-DUE', 'readAloud': 'Apertura.', 'text': 'La torre.', 'pageStart': 4, 'pageEnd': 6}]}
+TV_CAMPAIGN = {**F3.TABLE, 'master': {k: v for k, v in F3.TABLE['master'].items() if k != 'init'},
+               'scriptCampaign': {'module': TV_BOOK, 'currentSceneIndex': 0, 'completedScenes': [], 'strictScript': True},
+               'secretPlot': {'antagonist': 'SEGRETO-ANTAGONISTA', 'goal': 'SEGRETO-SCOPO', 'currentAct': 1, 'clues': ['SEGRETO-INDIZIO'], 'sown': [], 'twist': 'SEGRETO-SVOLTA'},
+               'clocks': [{'name': 'SEGRETO-OROLOGIO', 'current': 2, 'max': 6}]}
+TV_LINE = 'Un vecchio di nome Ilvar ti afferra il braccio. «Non fidarti di chi porta la corona», sussurra Ilvar.'
+
+
+def dice_sent(bridge, page, code):
+    names = {me for (c, me), p in bridge.pages.items() if p is page and c == code}
+    out = []
+    for m in bridge.log:
+        if m['to'] in names and '"t":"DICE"' in m['data']:
+            try: out.append(json.loads(m['data']))
+            except Exception: pass
+    return out
+
+
+async def tv_run(pw, run):
+    browser = await pw.chromium.launch(args=['--allow-file-access-from-files'])
+    bridge = F3.Bridge()
+    try:
+        ctxs, host, play, tv, code, ready = await F3.table(run, browser, bridge, campaign=TV_CAMPAIGN)
+        run.check('Master, Giocatore e Schermo Tavolo collegati su una partita con copione, trama segreta e orologi', ready)
+        if not ready: return
+        st = await host.evaluate("({ sp: Cronache.Core.game.secretPlot.antagonist, ck: Cronache.Core.game.clocks.length, sc: Cronache.Core.game.scriptCampaign.module.scenes[0].dmNotes })")
+        run.check('controprova: il Master ha trama segreta, orologi e note del copione', st == {'sp': 'SEGRETO-ANTAGONISTA', 'ck': 1, 'sc': 'SEGRETO-DMNOTES: il sarcofago è vuoto.'}, st)
+        await host.evaluate(f"""(() => {{ Cronache.Core.game.world.place = 'Cripta di Valdorn'; Cronache.UI.addEntry({{ r: 'dm', t: {json.dumps(TV_LINE)} }}); Cronache.Core.emitState(); }})()""")
+        await F3.until(tv, "document.querySelector('#log').textContent.includes('porta la corona')", 8000)
+        await tv.wait_for_timeout(500)
+        st = await tv.evaluate("""(() => { const s = document.querySelector('#stage'), r = s.getBoundingClientRect(), b = document.querySelector('#tvnpc'),
+                log = document.querySelector('#log');
+            return { stage: !s.hidden && r.height >= 110, open: !s.classList.contains('col'), title: s.querySelector('.stgn').textContent, cmds: [...s.querySelectorAll('.stgk button')].filter(x => x.getClientRects().length).length,
+                     biome: Cronache.UI.SceneStage.biome, font: parseFloat(getComputedStyle(log).fontSize),
+                     banner: !b.hidden && b.getClientRects().length > 0, who: b.querySelector('b')?.textContent, line: b.querySelector('q')?.textContent || '', svg: !!b.querySelector('svg'),
+                     att: !!document.querySelector('#log .npca') }; })()""")
+        run.check('Schermo Tavolo: palco della scena grande e sempre aperto (cripta), senza comandi, cronaca a caratteri grandi',
+                  st['stage'] and st['open'] and st['title'] == 'Cripta di Valdorn' and st['cmds'] == 0 and st['biome'] == 'cripta' and st['font'] >= 18, st)
+        run.check('banner del dialogo sullo Schermo Tavolo: ritratto, nome e battuta del PNG, nessun atteggiamento segreto',
+                  st['banner'] and st['who'] == 'Ilvar' and 'porta la corona' in st['line'] and st['svg'] and not st['att'], st)
+        await F3.shot(tv, 'f10-tv-scena')
+        # dado condiviso: tiro del Master per un PG, richiesta del Giocatore, attacco contro una CA, tiro del Narratore
+        await host.evaluate("void Cronache.UI.freeRoll({ pg: 0, ref: 'ini' })")
+        ok = await F3.until(tv, "Cronache.UI.TableTv.received >= 1 && Cronache.UI.Dice3D.last && Cronache.UI.Dice3D.last.big", 8000)
+        st = await tv.evaluate("({ last: Cronache.UI.TableTv.last, d3: Cronache.UI.Dice3D.last, shown: !document.querySelector('#d3d').hidden })")
+        run.check('il tiro del Master per un personaggio arriva allo Schermo Tavolo come d20 gigante (fermo con movimento ridotto)',
+                  ok and st['last']['dice'][0]['s'] == 20 and 'Iniziativa' in st['last']['label'] and st['d3']['big'] and st['d3']['physical'] and st['last']['info']['total'] == st['last']['info']['natural'] + sum(m[1] for m in st['last']['info']['mods']), st)
+        await F3.until(tv, "document.querySelector('#d3d').hidden", 9000)
+        await play.evaluate("void Cronache.UI.freeRoll({ pg: 1, ref: 'ini' })")
+        ok = await F3.until(tv, "Cronache.UI.TableTv.received >= 2", 8000)
+        st = await tv.evaluate("Cronache.UI.TableTv.last.label")
+        pl = await play.evaluate("({ got: Cronache.UI.TableTv.received, shown: Cronache.UI.TableTv.shown })")
+        run.check('il tiro chiesto dal Giocatore arriva a tutti; sul Giocatore con movimento ridotto non si apre il dado 3D',
+                  ok and 'Borin' in st and pl['got'] >= 2 and pl['shown'] == 0, [st, pl])
+        n0 = len(dice_sent(bridge, tv, code))
+        await host.evaluate("""(async () => {
+            await Cronache.Engine.showDice([{ s: 20, v: 9 }], 'Ser Aria · Spada lunga', 'colpito', true,
+              { natural: 9, mods: [['FOR', 3], ['Competenza', 2]], total: 14, dc: 13, target: 'CA', success: true, okText: 'Colpito', koText: 'Mancato', pg: 0 });
+            await Cronache.Engine.showDice([{ s: 20, v: 17 }], 'Orco Nascosto · Ascia', '22', true, null);
+            await Cronache.Engine.showDice([{ s: 20, v: 4 }], 'Orco Nascosto · Ascia', '9', true, { natural: 4, mods: [['Bonus', 5]], total: 9, dc: 15, target: 'CA' });
+        })()""")
+        await F3.until(tv, f"Cronache.UI.TableTv.received >= 3", 6000)
+        await tv.wait_for_timeout(400)
+        sent = dice_sent(bridge, tv, code)[n0:]
+        attack = sent[0] if sent else {}
+        run.check('attacco: al tavolo arrivano dado, bonus ed esito «Colpito», mai la CA del bersaglio; i tiri del Narratore non partono',
+                  len(sent) == 1 and attack.get('info', {}).get('success') is True and 'dc' not in attack.get('info', {}) and 'Orco' not in json.dumps(sent) and '13' not in json.dumps(attack.get('info', {})),
+                  sent)
+        await F3.until(tv, "document.querySelector('#d3d').hidden", 9000)
+        # scontro: striscia d'iniziativa pulita
+        await host.evaluate("Cronache.Engine.startEncounter([{ name: 'Goblin', mod: 2 }])")
+        await F3.until(tv, "Cronache.Core.game.tracker && Cronache.Core.game.tracker.active", 8000)
+        await tv.wait_for_timeout(400)
+        st = await tv.evaluate("""(() => { const ol = document.querySelector('#trk ol'), lis = [...ol.querySelectorAll('li')];
+            return { flex: getComputedStyle(ol).display, rows: new Set(lis.map(li => Math.round(li.getBoundingClientRect().top))).size, n: lis.length,
+                     ctrl: [...document.querySelectorAll('#trk button, #trk input')].filter(x => x.getClientRects().length).length,
+                     stage: Cronache.UI.SceneStage.biome, open: !document.querySelector('#stage').classList.contains('col'),
+                     over: document.documentElement.scrollWidth - innerWidth }; })()""")
+        run.check('scontro sullo Schermo Tavolo: iniziativa in una sola riga, nessun comando, palco «battaglia» aperto, nessuno sbordo',
+                  st['flex'] == 'flex' and st['rows'] == 1 and st['n'] >= 3 and st['ctrl'] == 0 and st['stage'] == 'battaglia' and st['open'] and st['over'] <= 0, st)
+        await F3.shot(tv, 'f10-tv-scontro')
+        # isolamento: niente segreti del Master sui dispositivi, né nello stato né nel DOM né sul filo
+        for name, page in (('Giocatore', play), ('Schermo Tavolo', tv)):
+            found = await F3.everything(page)
+            extra = await page.evaluate("""(() => { const g = Cronache.Core.game;
+                const sm = g.storyMemory;
+                return { keys: ['secretPlot', 'clocks', 'scriptCampaign', 'regiaPlan'].filter(k => k in g).concat(sm && (sm.summary || sm.npcs.length || sm.locations.length || sm.activeQuests.length) ? ['storyMemory'] : []), codex: JSON.stringify(Cronache.UI.Codex.build()),
+                         pins: Cronache.UI.WorldMap.pins().filter(p => p.kind === 'scena').length }; })()""")
+            leaks = [x for x in TV_SECRETS if x in found or x in extra['codex']]
+            run.check(f'{name}: nessun segreto del Master (trama segreta, orologi, note del copione, scene future, PDF) nello stato, nel DOM, nel Codex o nella mappa del mondo',
+                      not leaks and not extra['keys'] and not extra['pins'] and 'dmNotes' not in found, [leaks, extra['keys'], extra['pins']])
+            wire = F3.wire(bridge, page, code)
+            run.check(f'{name}: sul filo nessun segreto e nessun campo privato (dmNotes, secretPlot, clocks, scriptCampaign)',
+                      len(wire) > 200 and not [x for x in TV_SECRETS if x in wire] and not any(k in wire for k in ('dmNotes', 'secretPlot', '"clocks"', 'scriptCampaign')),
+                      [x for x in TV_SECRETS if x in wire])
+    finally:
+        await browser.close()
+
+
+# ======================= h) layout: nessuna sovrapposizione né sbordo, comandi da 44px =======================
+LAYOUT_JS = """(() => {
+  const vis = el => { if (!el || el.hidden) return null; const r = el.getBoundingClientRect(); const cs = getComputedStyle(el);
+      return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' ? r : null; };
+  const zones = ['.top', '#cbn', '#stage', '#log', '.bar', '#mtab'].map(s => [s, vis(document.querySelector(s))]).filter(z => z[1]);
+  const overlaps = [];
+  for (let i = 0; i < zones.length; i++) for (let j = i + 1; j < zones.length; j++) {
+    const a = zones[i][1], b = zones[j][1];
+    const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+    if (w > 1 && h > 1) overlaps.push(zones[i][0] + '×' + zones[j][0] + ' ' + Math.round(h) + 'px');
+  }
+  const scope = document.querySelector('#play');
+  const small = [...scope.querySelectorAll('button, [role=button], select, a[href]')].filter(el => {
+      const r = vis(el); if (!r) return false;
+      if (matchMedia('(pointer: fine)').matches && el.closest('#log .m')) return false;
+      if (el.closest('#d3d, .slot, .sl, [data-slot], .mgrid, #mbox, .mbox, details:not([open]) > :not(summary), .wms, svg')) return false;
+      const box = el.closest('[hidden], [aria-hidden=true]'); if (box) return false;
+      const cs = getComputedStyle(el); if (cs.pointerEvents === 'none') return false;
+      const inView = r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+      return inView && (r.width < 43.5 || r.height < 43.5);
+    }).map(el => (el.id ? '#' + el.id : el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\\s+/)[0] : '')) + ' ' + Math.round(el.getBoundingClientRect().width) + '×' + Math.round(el.getBoundingClientRect().height));
+  const wide = [...document.querySelectorAll('#play *')].filter(el => { const r = vis(el); return r && r.right > innerWidth + 1 && r.left < innerWidth - 1 && getComputedStyle(el).position !== 'fixed' && !el.closest('[style*=overflow], .trk ol, .qa, #qa, .mbox, #mbox, .tabs, .wms, svg, #log'); })
+      .slice(0, 6).map(el => (el.id ? '#' + el.id : el.tagName.toLowerCase() + '.' + String(el.className).split(' ')[0]) + ' ' + Math.round(el.getBoundingClientRect().right));
+  return { overflow: document.documentElement.scrollWidth - innerWidth, overlaps, small: [...new Set(small)].slice(0, 12), wide };
+})()"""
+
+
+async def layout_run(pw, run):
+    for w, h in ((390, 844), (768, 1024), (1024, 768), (1440, 900)):
+        touch = w <= 1024
+        browser, ctx, page = await setup(pw, run, viewport=(w, h), touch=touch)
+        try:
+            await quick(page)
+            await add_dm(page, TAVERN, 'Locanda del Cinghiale')
+            res = {}
+            for view, prep in (('storia', None), ('scheda', "document.querySelector('.tabs [data-t=a]')?.click(); document.querySelector('#mtab [data-mt=eroe], #mtab button:nth-child(2)')?.click()"),
+                               ('scontro', "Cronache.UI.Drawer && Cronache.UI.Drawer.close && Cronache.UI.Drawer.close(); Cronache.Engine.startEncounter([{ name: 'Goblin', mod: 2 }])")):
+                if prep:
+                    await ev(page, f"(() => {{ {prep} }})()")
+                    await page.wait_for_timeout(500)
+                res[view] = await ev(page, LAYOUT_JS)
+                if view == 'storia': await shot(page, f'f10-layout-{w}x{h}')
+            bad = {k: v for k, v in res.items() if v['overflow'] > 0 or v['overlaps'] or v['small'] or v['wide']}
+            run.check(f'{w}×{h}: nessuno sbordo orizzontale, nessuna sovrapposizione tra intestazione, palco, cronaca e composer, comandi ≥ 44×44px (storia, scheda, scontro)',
+                      not bad, bad)
+        finally:
+            await browser.close()
+
+
 # ======================= d) auto-retry silenzioso e attese pulite =======================
 async def retry_run(pw, run):
     browser, ctx, page = await setup(pw, run, plan=['ABORT', 'La porta cigola e si apre su un corridoio buio. Cosa fai?', '502', '502', 'Il silenzio torna. Cosa fai?'], delay=0.6)
@@ -613,7 +775,7 @@ async def retry_run(pw, run):
     await browser.close()
 
 
-SCENARIOS = [('home', home_run), ('dadi', dice_run), ('suono', sound_run), ('scena', stage_run), ('mondo', world_run), ('retry', retry_run)]
+SCENARIOS = [('home', home_run), ('dadi', dice_run), ('suono', sound_run), ('scena', stage_run), ('mondo', world_run), ('tavolo', tv_run), ('layout', layout_run), ('retry', retry_run)]
 
 
 async def main():
