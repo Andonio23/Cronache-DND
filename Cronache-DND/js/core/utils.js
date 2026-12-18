@@ -50,6 +50,10 @@ const isNumeric = value =>
 const clampNum = (value, fallback, min, max) => Math.min(max, Math.max(min, isNumeric(value) ? +value : fallback)),
   clampInt = (value, fallback, min, max) => Math.round(clampNum(value, fallback, min, max)),
   clampStr = (value, maxLen) => (typeof value === 'string' ? value.slice(0, maxLen) : '');
+/* chiave API incollata «sporca» (Fase 11E): nessuna chiave contiene spazi, a capo, tabulazioni o caratteri invisibili,
+   quindi si tolgono tutti (non solo ai bordi) prima di salvarla e prima di ogni invio: niente più 400 da un incolla */
+const cleanApiKey = (value, maxLen = 300) =>
+  typeof value === 'string' ? value.replace(/[\s\u200B-\u200D\u2060\uFEFF]+/g, '').slice(0, maxLen) : '';
 const normText = value =>
   String(value ?? '')
     .toLowerCase()
@@ -106,6 +110,7 @@ Object.assign(Core, {
   clampNum,
   clampInt,
   clampStr,
+  cleanApiKey,
   normText,
   signed,
   signedSpaced,

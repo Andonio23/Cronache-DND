@@ -394,3 +394,40 @@ Prima di **ogni** commit si rilegge il proprio `git diff` (`git diff --stat` + i
    CRLF/LF originali e non toccare `vendor/` fuori necessità.
 5. **Test a due velocità:** `verifica.py` + `smoke_check.py` + check del micro-step ad ogni intervento (`audit_progetto.py`
    completo alle milestone).
+
+## 19. Fase 11E: adapter, diagnostica e chiusura della Fase 11 (`v11.0-beta.1`)
+- **Tre adapter, un contratto ciascuno** (chi li usa non sa cosa c'è dietro; il contratto completo è in testa a ogni file):
+  - `storageAdapter` = `Core.storage` (`js/core/storage-adapter.js`, §16): archivi `camps` / `pgs` / `kv`, preferenze, spazio.
+  - `aiAdapter` = `AI.adapter` (`js/ai/adapter.js`, prima di `js/media/voice.js`): facciata `complete(sys, msgs, opts)` (=
+    `AI.askAI`), `listModels(provider)`, `synthesizeSpeech({ engine: 'gemini' | 'eleven', text, signal, previousText })`
+    (= `Media.VoceBardo.synthesize`); trasporto `request({ kind: 'text' | 'models' | 'tts', service: 'gemini' | 'openai' |
+    'locale' | 'elevenlabs', url, method, headers, body, signal }) → Response`, sostituibile (es. un proxy backend) con
+    `setTransport({ name, request(req, fallback) })` e ripristinabile con `setTransport(null)`. Contiene l'**unico
+    `fetch()`** dell'app: un nuovo provider o motore vocale chiama `AI.adapter.request`, mai `fetch`. Le richieste
+    `locale` (AI sul PC) passano sempre dal predefinito. Rotazione, auto-retry, «0 IA», Regola Ferrea e timeout restano in
+    `js/ai/client.js`.
+  - `netAdapter` = `Net.adapter` (`js/net/adapter.js`, tra `js/net/transport.js` e `js/net/lobby.js`): `open(opts)` con
+    l'interfaccia dei trasporti di §4 (controlla `{ kind, send, close }`), `use(t)` / `use(null)` (predefinito
+    `Net.autoTransport`), `name`, `custom`. `Net.setTransport` è il suo alias; `js/net/sync.js` resta l'unico filtro.
+- **Chiavi API**: `Core.cleanApiKey` (`js/core/utils.js`) toglie spazi, a capo, tabulazioni e caratteri invisibili al
+  salvataggio, al caricamento e prima di ogni invio. I campi `[data-f=key]` e `[data-vo=elkey]` sono `type="password"` con
+  `autocomplete="new-password"`, `autocapitalize="off"`, `autocorrect="off"`, `spellcheck="false"`: ogni nuovo campo per una
+  chiave fa lo stesso.
+- **Diagnostica** (`js/core/diagnostics.js`, `Core.Diagnostics`, nel `<head>` dopo `js/ui/theme-customizer.js`): registro
+  **solo in memoria** (al massimo 30 voci) di `error` / `unhandledrejection` e di `note(kind, { op, service, status, type })`
+  degli adapter (elenco chiuso di campi: mai URL, intestazioni, corpi o testi dei provider). `redact(testo)` è la
+  sanitizzazione unica: chiavi del dispositivo (stesse fonti dell'ultima barriera di `js/core/backup.js`), stringhe simili a
+  chiavi, URL ridotti all'origine o al percorso relativo, percorsi del disco, codici stanza, e-mail, nomi della partita,
+  testo tra virgolette e frammenti di testo della partita. `report()` compone un elenco chiuso di campi tecnici e ripassa
+  tutto da `redact`.
+- **«🐞 Segnala problema»** (`#rpb` accanto a `#appver`, Menu ≡ → Impostazioni & Esporta; dialogo `#rpd` con anteprima
+  `#rpp` in sola lettura, `#rpcopy`, `#rpdl` → `grimorio-report-AAAA-MM-GG.txt`, stato `#rpst`; comandi in
+  `js/ui/backup-panel.js`, `UI.openReport`): copia o scarica esattamente l'anteprima, nessun invio automatico. Nel report
+  **mai** chiavi, `dmNotes`, `secretPlot`, `clocks`, `regiaPlan`, `scriptCampaign`, testo o nome dei PDF, cronaca, note,
+  nomi, titoli, `sessionStorage`, codici stanza o URL con query. Un nuovo campo entra solo se tecnico e non identificante.
+- **Fuoco della mappa**: `mapOpen` (`js/ui/render-map.js`) affida al cassetto il primo comando visibile
+  (`#mtab [data-mt=mappa]`, `#cbn [data-vsmap]`, `#sbt`, `#cmenu`), mai `#mapb` (solo stato nel DOM fino alla 11F).
+- **Strumenti**: la catena storica `audit_cronache.py` (+ `compare_js.js`, `compare_css.js`, `cascade_check.py`) è in
+  `strumenti-audit/archivio/` (vedi il suo README); `strumenti-audit/gen_icons.py` rigenera le icone di §17.
+- La verifica è `strumenti-audit/check_fase11e.py`. La Fase 11 si chiude con il tag `v11.0-beta.1` (`APP_VERSION` e
+  `SW_VERSION` restano `11.0.0-beta.1`).

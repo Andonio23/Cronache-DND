@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Audit di Cronache-DND senza il file unico originale (dopo l'aggiunta di nuove funzioni, come la
-Mappa Tattica, il confronto 1:1 di audit_cronache.py non è più applicabile per definizione).
+Mappa Tattica, il confronto 1:1 di archivio/audit_cronache.py non è più applicabile per definizione).
 Riesegue tutti gli altri controlli sul solo progetto:
   0. verifica.py del progetto (file referenziati, sintassi, id, nessun import/export)
   2. namespace window.Cronache e ordine degli script (ns_check.js, binding_check.js, ESLint)
@@ -34,7 +34,7 @@ Riesegue tutti gli altri controlli sul solo progetto:
 uso: python audit_progetto.py [<cartella Cronache-DND> [<cartella output report>]]
    (senza argomenti: ../Cronache-DND accanto a questa cartella e report in strumenti-audit/report)
 Funziona su Linux, macOS e Windows (forza la modalità UTF-8 di Python anche nei sotto-processi).
-Richiede le stesse dipendenze di audit_cronache.py (npm install, playwright + chromium).
+Richiede: npm install in questa cartella, playwright per Python con Chromium.
 """
 import json, os, re, sys, shutil, subprocess, tempfile, urllib.parse, urllib.request
 

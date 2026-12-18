@@ -456,7 +456,7 @@ function renderProviders() {
           .filter(model => AI.COOLDOWN[AI.modelKey(provider, model)] > now)
           .map(model => `${model} (${Math.ceil((AI.COOLDOWN[AI.modelKey(provider, model)] - now) / 1000)} s)`),
         dead = AI.providerModels(provider).filter(model => AI.DEAD.has(AI.modelKey(provider, model)));
-      return `<div class="pv${provider.custom ? ' pvl' : ''}"><label class="ck"><input type="checkbox" data-i="${i}" data-f="on" ${provider.on ? 'checked' : ''}><b>${escapeHtml(provider.name)}</b>${AI.providerPaused(provider, now) ? '<small style="display:inline;color:var(--bad)"> · in pausa</small>' : ''}</label>${provider.custom ? `<label class="f"><span>Endpoint compatibile OpenAI</span><input data-i="${i}" data-f="url" maxlength="300" inputmode="url" spellcheck="false" value="${escapeHtml(provider.url)}" placeholder="http://localhost:1234/v1" aria-label="Endpoint dell'AI locale"></label><small>LM Studio: <code>http://localhost:1234/v1</code> · Ollama: <code>http://localhost:11434/v1</code>. Avvia il server sul tuo PC con CORS abilitato (in LM Studio: «Enable CORS»; in Ollama: variabile OLLAMA_ORIGINS=*). Nessun dato lascia il tuo computer.</small>` : ''}${provider.local && !provider.custom ? '' : `<input type="password" autocomplete="off" placeholder="${Core.uiPrefs.ack ? (provider.custom ? 'Chiave API (facoltativa)' : 'Chiave API') : 'Prima spunta la conferma qui sopra'}" data-i="${i}" data-f="key" value="${escapeHtml(provider.key)}" ${Core.uiPrefs.ack ? '' : 'disabled'}${provider.custom ? ' aria-label="Chiave API facoltativa dell\'AI locale"' : ''}>`}<input data-i="${i}" data-f="model" maxlength="300" value="${escapeHtml(provider.model)}" aria-label="Modelli"><div class="row"><button type="button" data-plist="${i}">Elenca modelli</button><button type="button" data-ptest="${i}">Testa</button></div><div class="pvr" data-pres="${i}" aria-live="polite">${providerExtra(i)}</div><label class="ck"><input type="checkbox" data-i="${i}" data-f="bg" ${provider.bg ? 'checked' : ''}><span>Usalo per primo per i riassunti in background</span></label>${list.length ? `<small style="color:var(--bad)">In pausa per limite di richieste: ${escapeHtml(list.join(', '))}</small>` : ''}${dead.length ? `<small style="color:var(--bad)">Non disponibili in questa sessione: ${escapeHtml(dead.join(', '))}</small>` : ''}</div>`;
+      return `<div class="pv${provider.custom ? ' pvl' : ''}"><label class="ck"><input type="checkbox" data-i="${i}" data-f="on" ${provider.on ? 'checked' : ''}><b>${escapeHtml(provider.name)}</b>${AI.providerPaused(provider, now) ? '<small style="display:inline;color:var(--bad)"> · in pausa</small>' : ''}</label>${provider.custom ? `<label class="f"><span>Endpoint compatibile OpenAI</span><input data-i="${i}" data-f="url" maxlength="300" inputmode="url" spellcheck="false" value="${escapeHtml(provider.url)}" placeholder="http://localhost:1234/v1" aria-label="Endpoint dell'AI locale"></label><small>LM Studio: <code>http://localhost:1234/v1</code> · Ollama: <code>http://localhost:11434/v1</code>. Avvia il server sul tuo PC con CORS abilitato (in LM Studio: «Enable CORS»; in Ollama: variabile OLLAMA_ORIGINS=*). Nessun dato lascia il tuo computer.</small>` : ''}${provider.local && !provider.custom ? '' : `<input type="password" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="300" placeholder="${Core.uiPrefs.ack ? (provider.custom ? 'Chiave API (facoltativa)' : 'Chiave API') : 'Prima spunta la conferma qui sopra'}" data-i="${i}" data-f="key" value="${escapeHtml(provider.key)}" ${Core.uiPrefs.ack ? '' : 'disabled'}${provider.custom ? ' aria-label="Chiave API facoltativa dell\'AI locale"' : ''}>`}<input data-i="${i}" data-f="model" maxlength="300" value="${escapeHtml(provider.model)}" aria-label="Modelli"><div class="row"><button type="button" data-plist="${i}">Elenca modelli</button><button type="button" data-ptest="${i}">Testa</button></div><div class="pvr" data-pres="${i}" aria-live="polite">${providerExtra(i)}</div><label class="ck"><input type="checkbox" data-i="${i}" data-f="bg" ${provider.bg ? 'checked' : ''}><span>Usalo per primo per i riassunti in background</span></label>${list.length ? `<small style="color:var(--bad)">In pausa per limite di richieste: ${escapeHtml(list.join(', '))}</small>` : ''}${dead.length ? `<small style="color:var(--bad)">Non disponibili in questa sessione: ${escapeHtml(dead.join(', '))}</small>` : ''}</div>`;
     })
     .join('');
 }
@@ -824,7 +824,8 @@ document.addEventListener('input', event => {
         target.classList.toggle('bad', !url);
         if (!url || !provider.custom) return;
         provider.url = url;
-      } else provider[target.dataset.f] = target.type === 'checkbox' ? target.checked : target.value.trim();
+      } else if (target.dataset.f === 'key') provider.key = Core.cleanApiKey(target.value);
+      else provider[target.dataset.f] = target.type === 'checkbox' ? target.checked : target.value.trim();
       if (target.dataset.f === 'key' || target.dataset.f === 'model' || target.dataset.f === 'url') {
         AI.clearProviderState(provider.name);
         if (PTEST[provider.name] && !PTEST[provider.name].busy) {
@@ -852,7 +853,11 @@ document.addEventListener('input', event => {
 });
 document.addEventListener('change', event => {
   const target = event.target;
-  if (target.dataset.hp && Core.game.started) UI.renderQuickSheet();
+  /* chiave API incollata «sporca» (Fase 11E): finito l'inserimento il campo mostra la chiave ripulita già salvata */
+  if (target.dataset.f === 'key' || target.dataset.vo === 'elkey') {
+    const clean = Core.cleanApiKey(target.value);
+    if (target.value !== clean) target.value = clean;
+  } else if (target.dataset.hp && Core.game.started) UI.renderQuickSheet();
   else if (target.dataset.cadv) {
     const found = Core.game.pend.find(card => card.id === target.dataset.cadv);
     if (found) {
@@ -1285,7 +1290,7 @@ $('#kfile').onchange = async event => {
         return;
       }
       const found = Core.providers.find(provider => provider.name === key.name);
-      if (found) found.key = key.key;
+      if (found) found.key = Core.cleanApiKey(key.key);
     });
     Core.save();
     renderProviders();
@@ -1443,7 +1448,7 @@ $('#kfile').onchange = async event => {
     () => `<div class="vl"><small>Profilo del Narratore</small><div class="vprof" role="radiogroup" aria-label="Profilo vocale del Narratore">${profileCards()}</div></div>
  <label class="vl"><small>Motore vocale</small><select data-vo="engine" aria-label="Motore vocale">${voice.ENGINES.map(engine => `<option value="${engine[0]}">${escapeHtml(engine[1])}</option>`).join('')}</select></label>
  <label><small>Volume voce <b data-vo="volv" style="color:var(--acc)"></b></small><input type="range" min="0" max="100" step="1" data-vo="vol" aria-label="Volume della voce"></label>
- <label class="vl"><small>Chiave API ElevenLabs (facoltativa)</small><input type="password" data-vo="elkey" autocomplete="new-password" spellcheck="false" maxlength="200" placeholder="Incolla qui la chiave" aria-label="Chiave API ElevenLabs"></label>
+ <label class="vl"><small>Chiave API ElevenLabs (facoltativa)</small><input type="password" data-vo="elkey" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="200" placeholder="Incolla qui la chiave" aria-label="Chiave API ElevenLabs"></label>
  <label class="vl"><small>Voice ID ElevenLabs (facoltativo)</small><input type="text" data-vo="elvoice" autocomplete="off" spellcheck="false" maxlength="60" placeholder="Vuoto: voce predefinita" aria-label="Voice ID ElevenLabs"></label>
  <div class="ba-row"><button type="button" data-vo="test">▶ Prova la voce</button><small data-vo="used"></small></div>
  <small data-vo="msg" role="status"></small>

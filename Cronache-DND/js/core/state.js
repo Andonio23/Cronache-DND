@@ -943,7 +943,7 @@ const normalizeModelList = value =>
       text = clampStr(found.model, 300).trim();
     return {
       ...provider,
-      key: clampStr(found.key, 300).trim(),
+      key: Core.cleanApiKey(found.key, 300),
       model:
         !text || (OLD_DEFAULT_MODELS[provider.name] || []).includes(normalizeModelList(text)) ? provider.model : text,
       on: typeof found.on === 'boolean' ? found.on : provider.on,

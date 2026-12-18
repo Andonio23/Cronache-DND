@@ -1036,13 +1036,20 @@ function selectAsideTab(tab) {
   $$('[data-t]').forEach(elem => elem.setAttribute('aria-selected', String(elem.dataset.t === tab)));
 }
 const mapTabSelected = () => $('[data-t="m"]')?.getAttribute('aria-selected') === 'true';
+/* chi riceve il fuoco quando il cassetto della mappa si chiude: il comando VISIBILE che apre la mappa (Fase 11E).
+   #mapb resta nel DOM solo come stato ed è sempre nascosto: non deve mai riceverlo. */
+const shownControl = elem => !!elem && elem.isConnected && !elem.closest('[hidden]') && elem.getClientRects().length > 0;
+const mapOpener = opener =>
+  [opener, $('#mtab [data-mt="mappa"]'), $('#cbn [data-vsmap]'), $('#sbt'), $('#cmenu')].find(
+    elem => shownControl(elem) && elem.id !== 'mapb'
+  ) || null;
 /* apre il pannello della mappa: scheda "Mappa" e, sotto gli 860 px, il cassetto laterale */
 function mapOpen(fromUser, opener) {
   selectAsideTab('m');
   lastTab = 'm';
   if (fromUser) userClosed = false;
   setBadge(false);
-  if (mobileQuery.matches && UI.Drawer.current !== 'sb') UI.Drawer.open('sb', opener || $('#mapb') || $('#sbt'));
+  if (mobileQuery.matches && UI.Drawer.current !== 'sb') UI.Drawer.open('sb', mapOpener(opener));
   renderMap();
 }
 /* il programma segnala una novità: 'new' = mappa nuova, 'combat' = inizia uno scontro, '' = solo ridisegno */

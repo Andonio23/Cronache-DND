@@ -6457,6 +6457,55 @@ body.vsmap .aux:not(:has(#mctl, #flush:not([hidden]))) {
 .appver [data-brand="version"] {
   color: var(--gold2);
 }
+/* ================= Fase 11E · «Segnala problema»: report tecnico sanitizzato (Menu ≡ → Impostazioni & Esporta) ================= */
+.approw {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  min-width: 0;
+}
+.approw .appver {
+  margin-left: auto;
+}
+#rpb {
+  flex: 1 1 170px;
+  min-height: 44px;
+  text-align: left;
+}
+.rpd {
+  width: min(640px, 96vw);
+}
+.rpd .rpn,
+.rpd .rpst {
+  display: block;
+  color: var(--mute);
+  overflow-wrap: anywhere;
+}
+.rpd .rpst:empty {
+  display: none;
+}
+.rpd .rpp {
+  display: block;
+  box-sizing: border-box;
+  min-height: 38dvh;
+  max-height: 52dvh;
+  margin: 10px 0 8px;
+  font: calc(var(--fs) - 2px)/1.45 var(--sans);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--bg) 72%, var(--panel2));
+}
+.rpd .row button {
+  flex: 1 1 150px;
+  min-height: 44px;
+}
+#rpx {
+  min-width: 44px;
+  min-height: 44px;
+}
 /* ================= Fase 11D · App installabile: banner di aggiornamento e «Installa GRIMORIO» (js/core/pwa.js) ================= */
 /* in alto al centro, sotto l'intestazione: non copre composer, barra a schede né comandi dello scontro */
 .pwaup {

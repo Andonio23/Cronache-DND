@@ -6,7 +6,7 @@
    Il Master è l'unica autorità: ogni richiesta degli altri viene controllata qui.
    Lo stato visibile è Core.lobby; ogni cambiamento emette Events 'lobby'. I messaggi che la
    lobby non gestisce passano a js/net/sync.js con Events 'net:message'.
-   I trasporti sono in js/net/transport.js.
+   I trasporti sono in js/net/transport.js; ogni collegamento si apre dal netAdapter (js/net/adapter.js).
    ===================================================================================== */
 (function (C) {
 'use strict';
@@ -17,8 +17,7 @@ const SESSION_KEY = 'cronache_lobby';
 const MAX_DEVICES = 12;
 const ROOM_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; /* senza I, L, O, 0, 1: si confondono */
 const timing = { beat: 3000, timeout: 12000 };
-let injected = null,
-  link = null,
+let link = null,
   beatTimer = null,
   lastHeard = 0,
   epoch = 0,
@@ -77,10 +76,8 @@ function clearSession() {
 }
 
 /* ================= collegamento ================= */
-const transport = () => injected || Net.autoTransport;
-const setTransport = value => {
-  injected = value;
-};
+/* ogni collegamento passa dal netAdapter (js/net/adapter.js, Fase 11E); setTransport resta il gancio dei test */
+const setTransport = value => Net.adapter.use(value);
 const setTiming = value => Object.assign(timing, value);
 const send = (to, msg) => {
   if (!link) return;
@@ -298,7 +295,7 @@ async function hostRoom(code) {
   writeSession();
   changed();
   try {
-    const opened = await transport().open({
+    const opened = await Net.adapter.open({
       code: lobby.roomCode,
       id: 'host',
       isHost: true,
@@ -371,7 +368,7 @@ async function connect() {
   link = null;
   lastHeard = Date.now();
   try {
-    const opened = await transport().open({
+    const opened = await Net.adapter.open({
       code: lobby.roomCode,
       id: selfId,
       isHost: false,

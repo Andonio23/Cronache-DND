@@ -45,7 +45,7 @@ const VoceBardo = (() => {
       if (PRESETS.some(presetDef => presetDef.id === savedPreset)) prefs.preset = savedPreset;
       if (ENGINES.some(engine => engine[0] === j.engine)) prefs.engine = j.engine;
       prefs.vol = clampInt(j.vol, 90, 0, 100);
-      prefs.elKey = clampStr(j.elKey, 200).trim();
+      prefs.elKey = Core.cleanApiKey(j.elKey, 200);
       prefs.elVoice = clampStr(j.elVoice, 60).trim();
       if (j.rate !== undefined) prefs.rate = cleanRate(j.rate);
     }
@@ -399,7 +399,9 @@ const VoceBardo = (() => {
     return bytes;
   };
 
-  /* ---------- rete ---------- */
+  /* ---------- rete ----------
+     Ogni richiesta TTS passa dall'aiAdapter (js/ai/adapter.js, Fase 11E): stesso punto d'uscita del testo, così un
+     futuro proxy sostituisce solo il trasporto. opt.service = 'gemini' | 'elevenlabs'. */
   async function fetchT(url, opt, sig, timeoutMs) {
     const ctl = new AbortController(),
       onAbort = () => ctl.abort();
@@ -413,7 +415,7 @@ const VoceBardo = (() => {
       ctl.abort();
     }, timeoutMs);
     try {
-      return await fetch(url, { ...opt, signal: ctl.signal });
+      return await AI.adapter.request({ ...opt, kind: 'tts', url, signal: ctl.signal });
     } catch (err) {
       if (sig && sig.aborted) throw err;
       const netErr = new Error(timedOut ? 'tempo scaduto' : 'connessione non riuscita');
@@ -461,9 +463,9 @@ const VoceBardo = (() => {
   const gKey = () => {
     try {
       const found = Core.providers.find(
-        provider => provider && provider.type === 'gemini' && String(provider.key || '').trim()
+        provider => provider && provider.type === 'gemini' && Core.cleanApiKey(provider.key)
       );
-      return found ? String(found.key).trim() : '';
+      return found ? Core.cleanApiKey(found.key) : '';
     } catch (err) {
       return '';
     }
@@ -528,7 +530,12 @@ const VoceBardo = (() => {
       for (let att = 0; att < 2; att++) {
         const response = await fetchT(
           url,
-          { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(makeBody(classic)) },
+          {
+            service: 'gemini',
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(makeBody(classic))
+          },
           sig,
           30000
         );
@@ -610,6 +617,7 @@ const VoceBardo = (() => {
     let response = await fetchT(
       url,
       {
+        service: 'elevenlabs',
         method: 'POST',
         headers: { 'xi-api-key': key, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
         body: body(true)
@@ -621,6 +629,7 @@ const VoceBardo = (() => {
       response = await fetchT(
         url,
         {
+          service: 'elevenlabs',
           method: 'POST',
           headers: { 'xi-api-key': key, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
           body: body(false)
@@ -630,6 +639,16 @@ const VoceBardo = (() => {
       );
     if (!response.ok) throw await httpErr(response, 'ElevenLabs');
     return toBuffer(new Uint8Array(await response.arrayBuffer()), 'audio/mpeg');
+  }
+  /* sintesi diretta di un brano per AI.adapter.synthesizeSpeech (Fase 11E): motore 'gemini' o 'eleven', profilo
+     attivo, nessuna coda né riproduzione; restituisce un AudioBuffer (stessi limiti, errori e ripieghi della coda) */
+  function synthesize({ engine, text, signal, previousText } = {}) {
+    const sig = signal || new AbortController().signal,
+      clean = String(text || '').trim();
+    if (!clean) return Promise.reject(new Error('testo vuoto'));
+    if (engine === 'gemini') return gemini(clean, sig, preset());
+    if (engine === 'eleven' || engine === 'elevenlabs') return eleven(clean, sig, preset(), previousText);
+    return Promise.reject(new Error('motore vocale sconosciuto: usa gemini o eleven'));
   }
 
   /* ---------- voci del browser ---------- */
@@ -1156,7 +1175,7 @@ const VoceBardo = (() => {
     notify();
   }
   function setElKey(key) {
-    prefs.elKey = clampStr(key, 200).trim();
+    prefs.elKey = Core.cleanApiKey(key, 200);
     engineCooldown.eleven = 0;
     save();
     notify();
@@ -1220,6 +1239,7 @@ const VoceBardo = (() => {
     setElKey,
     setElVoice,
     forgetKeys,
+    synthesize,
     onChange: listener => listeners.push(listener),
     get st() {
       return {

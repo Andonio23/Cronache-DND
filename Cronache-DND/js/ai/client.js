@@ -144,6 +144,10 @@ async function readSSE(res, onData, tick) {
     } catch (err) {}
   }
 }
+/* Fase 11E: ogni richiesta esce dall'aiAdapter (js/ai/adapter.js), mai da fetch diretto; la chiave si ripulisce
+   (Core.cleanApiKey) anche qui, prima di ogni invio, nel caso arrivi «sporca» da un salvataggio vecchio */
+const apiKey = provider => Core.cleanApiKey(provider && provider.key);
+const serviceOf = provider => (provider.type === 'gemini' ? 'gemini' : provider.local ? 'locale' : 'openai');
 /* OpenRouter chiede di identificare l'app chiamante */
 function openRouterHeaders(provider, headers) {
   if (/openrouter\.ai/i.test(provider.url || '')) {
@@ -175,30 +179,33 @@ async function callModelOnce(provider, model, sys, msgs, opts) {
   try {
     let response;
     if (provider.type === 'gemini')
-      response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(provider.key)}`,
-        {
-          method: 'POST',
-          signal: ctl.signal,
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: sys }] },
-            contents: msgs.map(npc => ({
-              role: npc.role === 'assistant' ? 'model' : 'user',
-              parts: [{ text: npc.content }]
-            })),
-            generationConfig: {
-              temperature: opts.temperature,
-              ...(opts.json ? { responseMimeType: 'application/json' } : {})
-            }
-          })
-        }
-      );
+      response = await AI.adapter.request({
+        kind: 'text',
+        service: 'gemini',
+        url: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey(provider))}`,
+        method: 'POST',
+        signal: ctl.signal,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: sys }] },
+          contents: msgs.map(npc => ({
+            role: npc.role === 'assistant' ? 'model' : 'user',
+            parts: [{ text: npc.content }]
+          })),
+          generationConfig: {
+            temperature: opts.temperature,
+            ...(opts.json ? { responseMimeType: 'application/json' } : {})
+          }
+        })
+      });
     else {
       const headers = { 'Content-Type': 'application/json' };
-      if (provider.key) headers.Authorization = 'Bearer ' + provider.key;
+      if (apiKey(provider)) headers.Authorization = 'Bearer ' + apiKey(provider);
       openRouterHeaders(provider, headers);
-      response = await fetch(provider.url + '/chat/completions', {
+      response = await AI.adapter.request({
+        kind: 'text',
+        service: serviceOf(provider),
+        url: provider.url + '/chat/completions',
         method: 'POST',
         signal: ctl.signal,
         headers: headers,
@@ -323,7 +330,7 @@ function friendlyError(err) {
 async function askAI(sys, msgs, opts = {}) {
   /* «0 IA — Solo Libro» (Fase 9, js/ai/script.js): nessuna richiesta parte verso i provider, anche con una chiave salvata */
   if (AI.bookOnly()) throw new Error('Modalità «0 IA — Solo Libro»: nessuna chiamata all’IA. Cambiala nel Menu ≡ → Regia IA per usare il Narratore IA.');
-  let active = Core.providers.filter(provider => provider.on && (provider.key || provider.local));
+  let active = Core.providers.filter(provider => provider.on && (apiKey(provider) || provider.local));
   if (!active.length) throw new Error('Nessun provider attivo: apri Impostazioni e inserisci almeno una chiave.');
   if (opts.background) active = [...active.filter(provider => provider.bg), ...active.filter(provider => !provider.bg)];
   const now = Date.now(),
@@ -435,18 +442,24 @@ async function listModels(provider) {
   const ctl = new AbortController(),
     timer = setTimeout(() => ctl.abort(), 20000);
   const getJson = async (url, headers) => {
-    const response = await fetch(url, { headers: headers || {}, signal: ctl.signal });
+    const response = await AI.adapter.request({
+      kind: 'models',
+      service: serviceOf(provider),
+      url,
+      headers: headers || {},
+      signal: ctl.signal
+    });
     if (!response.ok) await throwHttpError(response);
     return response.json();
   };
   try {
     if (provider.type === 'gemini') {
-      if (!provider.key) throw new Error('inserisci prima la chiave API');
+      if (!apiKey(provider)) throw new Error('inserisci prima la chiave API');
       const out = [];
       let tok = '';
       do {
         const j = await getJson(
-          `https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000&key=${encodeURIComponent(provider.key)}${tok ? '&pageToken=' + encodeURIComponent(tok) : ''}`
+          `https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000&key=${encodeURIComponent(apiKey(provider))}${tok ? '&pageToken=' + encodeURIComponent(tok) : ''}`
         );
         (j.models || []).forEach(model => {
           if ((model.supportedGenerationMethods || []).includes('generateContent') && model.name)
@@ -460,7 +473,7 @@ async function listModels(provider) {
        se il server non lo espone si prova l'elenco nativo di Ollama */
     if (provider.custom) {
       const headers = {};
-      if (provider.key) headers.Authorization = 'Bearer ' + provider.key;
+      if (apiKey(provider)) headers.Authorization = 'Bearer ' + apiKey(provider);
       let list = [];
       try {
         const j = await getJson(provider.url + '/models', headers);
@@ -485,9 +498,9 @@ async function listModels(provider) {
       };
     }
     const isOR = /openrouter\.ai/i.test(provider.url);
-    if (!provider.key && !isOR) throw new Error('inserisci prima la chiave API');
+    if (!apiKey(provider) && !isOR) throw new Error('inserisci prima la chiave API');
     const headers = {};
-    if (provider.key) headers.Authorization = 'Bearer ' + provider.key;
+    if (apiKey(provider)) headers.Authorization = 'Bearer ' + apiKey(provider);
     openRouterHeaders(provider, headers);
     const j = await getJson(provider.url + '/models', headers);
     let list = (Array.isArray(j.data) ? j.data : Array.isArray(j) ? j : [])

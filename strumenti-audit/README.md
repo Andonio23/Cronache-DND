@@ -8,9 +8,13 @@ Rieseguono i 5 controlli descritti in `docs/AUDIT.md` (spostato fuori dalla cart
   Chromium headless via `file://` (Home GRIMORIO senza errori, portali, Avventura Rapida, un'azione in cronaca, un d20,
   Menu ≡ aperto e chiuso, nessuno sbordo a 390×844) e controllo che `git status` non cambi. Circa 7 secondi, nessun file
   scritto, codice di uscita 0 solo con 0 errori.
-- **Check del micro-step (a parte):** `python strumenti-audit/check_fase11b.py` (storage, backup, Wake Lock) e
+- **Check del micro-step (a parte):** `python strumenti-audit/check_fase11b.py` (storage, backup, Wake Lock),
   `python strumenti-audit/check_fase11d.py` (app installabile su un server HTTP locale: manifest e icone, Service Worker,
-  precache senza PDF.js, offline reale, banner di aggiornamento a 390×844, zero richieste esterne, parità di versione).
+  precache senza PDF.js, offline reale, banner di aggiornamento a 390×844, zero richieste esterne, parità di versione) e
+  `python strumenti-audit/check_fase11e.py` (aiAdapter e netAdapter con trasporti sostitutivi, chiavi API ripulite,
+  «Segnala problema» senza segreti, fuoco del cassetto della mappa, 390×844).
+- **Icone dell'app:** `python strumenti-audit/gen_icons.py` rigenera i PNG di `Cronache-DND/assets/icons/`
+  dall'emblema `Core.APP_BRAND.crestSvg` (solo quando l'emblema cambia; non fa parte dei controlli).
 - **Completa (a fine milestone / prima di una beta al tavolo):** `python strumenti-audit/audit_progetto.py` — tutti i
   controlli statici e tutte le suite runtime descritte qui sotto.
 
@@ -20,15 +24,15 @@ Preparazione (una volta sola, in questa cartella):
     pip install playwright
     python -m playwright install chromium
 
-Esecuzione:
+## Audit storico rispetto al file originale (archiviato)
 
-    python audit_cronache.py ../Cronache-DND percorso/di/cronache.html report
+Il confronto 1:1 con il file unico originale (`audit_cronache.py`, con `compare_js.js`, `compare_css.js` e
+`cascade_check.py`) è in `archivio/` dalla Fase 11E: richiede `cronache.html`, che non è nel repository, e dopo la Mappa
+Tattica segnalerebbe per definizione ogni funzione nuova. Come rieseguirlo è spiegato in `archivio/README.md`.
 
-Stampa gli errori per punto e scrive `report/audit.json`. Il codice di uscita è 0 se tutti i controlli danno 0 errori.
+## Audit del progetto (dopo nuove funzioni)
 
-## Audit senza il file originale (dopo nuove funzioni)
-
-Dopo l'aggiunta della Mappa Tattica il progetto non è più una copia 1:1 del file unico, quindi il punto 1 di `audit_cronache.py` segnala, come previsto, le nuove dichiarazioni, il nuovo markup e le nuove regole CSS. Per verificare il progetto così com'è:
+Per verificare il progetto così com'è:
 
     python audit_progetto.py ../Cronache-DND report
 

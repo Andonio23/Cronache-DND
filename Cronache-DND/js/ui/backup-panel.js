@@ -4,6 +4,9 @@
    #bkfile), spazio occupato e protezione dalla pulizia automatica (#stqt, #stpers). La logica dei dati sta in
    js/core/backup.js e js/core/storage-adapter.js; qui solo i comandi e i messaggi.
    Il #bak delle Impostazioni e «Importa file» (UI.importFile, per un file «grimorio-backup») usano le stesse funzioni.
+   Fase 11E: «🐞 Segnala problema» (#rpb → dialogo #rpd): anteprima integrale (#rpp) del report di Core.Diagnostics
+   (js/core/diagnostics.js), «Copia report» (#rpcopy) e «Scarica .txt» (#rpdl) copiano o scaricano ESATTAMENTE il testo
+   mostrato. Nessun invio automatico: il report non lascia mai il dispositivo da solo.
    ===================================================================================== */
 (function (C) {
 'use strict';
@@ -125,6 +128,76 @@ async function askPersist() {
   renderStorageInfo();
 }
 
+/* ---------- «Segnala problema» (Fase 11E) ---------- */
+let reportText = '',
+  reportSeq = 0;
+const reportStatus = text => {
+  const elem = $('#rpst');
+  if (elem) elem.textContent = text;
+};
+const reportButtons = enabled =>
+  ['#rpcopy', '#rpdl'].forEach(sel => {
+    const button = $(sel);
+    if (button) button.disabled = !enabled;
+  });
+async function openReport() {
+  const dialog = $('#rpd'),
+    area = $('#rpp');
+  if (!dialog || !area) return '';
+  const seq = ++reportSeq;
+  reportText = '';
+  area.value = 'Preparo il report…';
+  reportButtons(false);
+  reportStatus('');
+  if (!dialog.open) dialog.showModal();
+  let text;
+  try {
+    text = await Core.Diagnostics.report();
+  } catch (err) {
+    text = 'GRIMORIO — Segnala problema\nVersione app: v' + Core.APP_VERSION + '\nReport non disponibile su questo browser.';
+  }
+  if (seq !== reportSeq) return reportText;
+  reportText = text;
+  area.value = text;
+  area.scrollTop = 0;
+  reportButtons(true);
+  return text;
+}
+async function copyReport() {
+  if (!reportText) return false;
+  let copied = false;
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(reportText);
+      copied = true;
+    }
+  } catch (err) {}
+  if (!copied) {
+    const area = $('#rpp');
+    try {
+      area.focus();
+      area.select();
+      copied = document.execCommand('copy');
+    } catch (err) {}
+  }
+  reportStatus(copied ? 'Report copiato negli appunti: incollalo dove ti serve.' : 'Copia non riuscita: seleziona il testo qui sopra e copialo a mano.');
+  return copied;
+}
+function downloadReport() {
+  if (!reportText) return false;
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([reportText], { type: 'text/plain;charset=utf-8' }));
+  link.download = Core.Backup.fileName().replace('grimorio-backup-', 'grimorio-report-') + '.txt'; // stessa data locale del backup
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+  reportStatus('Report scaricato come file .txt.');
+  return true;
+}
+
+$('#rpb')?.addEventListener('click', openReport);
+$('#rpx')?.addEventListener('click', () => $('#rpd').close());
+$('#rpcopy')?.addEventListener('click', copyReport);
+$('#rpdl')?.addEventListener('click', downloadReport);
 $('#bkexp')?.addEventListener('click', exportFullBackup);
 $('#bkimp')?.addEventListener('click', () => $('#bkfile').click());
 $('#bkfile')?.addEventListener('change', event => {
@@ -137,5 +210,5 @@ $('#cmenu')?.addEventListener('click', () => setTimeout(renderStorageInfo, 0));
 Events.on('booted', renderStorageInfo);
 
 /* ----- esportazione nel namespace ----- */
-Object.assign(UI, { exportFullBackup, restoreBackup, restoreFromFile, renderStorageInfo });
+Object.assign(UI, { exportFullBackup, restoreBackup, restoreFromFile, renderStorageInfo, openReport });
 })(window.Cronache);
