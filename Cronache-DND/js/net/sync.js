@@ -531,6 +531,8 @@ Events.on('intent', intent => {
   const { type, ...data } = intent;
   Net.sendToHost({ ...data, t: INTENTS[type] || 'DICE_ROLL' });
 });
+/* il Codex Vivo (js/ui/codex.js) legge la narrazione con la stessa ripulitura che va ai dispositivi */
+Net.publicNarration = publicNarration;
 Events.on('net:message', ({ peer, msg }) => {
   if (Core.lobby.role === 'host') {
     if (peer) onRequest(peer, msg);

@@ -396,11 +396,71 @@ let genController = null;
 const abortGeneration = () => {
   if (genController) genController.abort();
 };
+/* ================= Fase 10: card di dialogo dei PNG ================= */
+/* chi parla in un messaggio del Narratore: un nome noto vicino a una battuta tra virgolette e a un verbo di parola
+   («…», sussurra Doran / Doran: «…»). Nel dubbio niente; mai un personaggio dei giocatori. Nomi noti: il diario
+   (game.world.npcs), la memoria e la scena del copione sul Master (solo i nomi), il Codex pubblico ovunque, e i nomi
+   che la frase stessa presenta. Ruolo e atteggiamento si mostrano solo se il dispositivo li conosce già. */
+const SPEECH_VERBS =
+  'dic[eo]|disse|sussurr\\w*|mormor\\w*|rispond\\w*|rispose|ringhi\\w*|esclam\\w*|chied\\w*|chiese|grid\\w*|borbott\\w*|sibil\\w*|replic\\w*|aggiung\\w*|annunci\\w*|ruggisc\\w*|bisbigli\\w*|urla\\w*|comment\\w*|spieg\\w*|ammett\\w*|insist\\w*|tuon\\w*|ride|sorrid\\w*|ordin\\w*|avvert\\w*|prosegu\\w*|incalz\\w*|sbott\\w*|implor\\w*|conferm\\w*';
+const QUOTE_RE = /[«“"]([^«»“”"\n]{2,400})[»”"]/g;
+function knownNpcs() {
+  const game = Core.game,
+    out = new Map();
+  const add = (name, role, attitude) => {
+    name = String(name || '').trim();
+    if (name.length < 2 || name.length > 60) return;
+    const key = normText(name),
+      old = out.get(key) || { n: name, r: '', a: '' };
+    old.r = old.r || role || '';
+    old.a = old.a || attitude || '';
+    out.set(key, old);
+  };
+  if (!game.remote) {
+    (game.world.npcs || []).forEach(npc => add(npc.name, npc.role, npc.attitude));
+    (game.storyMemory && Array.isArray(game.storyMemory.npcs) ? game.storyMemory.npcs : []).forEach(npc => add(npc.n, npc.r));
+    const scene = AI.currentScene && AI.scriptActive && AI.scriptActive() ? AI.currentScene() : null;
+    (scene && scene.npcs ? scene.npcs : []).forEach(npc => add(npc.name, ''));
+  }
+  if (UI.Codex) UI.Codex.build().persone.forEach(npc => add(npc.n, npc.r));
+  return out;
+}
+function npcSpeaker(text) {
+  if (!text || !Core.game || !Core.game.started) return null;
+  const plain = String(text).replace(/\*\*?/g, '');
+  if (!/[«“"]/.test(plain)) return null;
+  const known = knownNpcs();
+  if (AI.extractStory) AI.extractStory(plain, Core.game).npcs.forEach(npc => !known.has(normText(npc.n)) && known.set(normText(npc.n), { n: npc.n, r: npc.r || '', a: '' }));
+  const pcs = Core.game.pl.map(pg => normText(pg.nome)).filter(Boolean);
+  const names = [...known.values()].filter(npc => !pcs.some(pc => pc === normText(npc.n) || pc.split(' ')[0] === normText(npc.n).split(' ')[0]));
+  if (!names.length) return null;
+  const verb = new RegExp(`\\b(?:${SPEECH_VERBS})\\b`, 'i');
+  for (const match of plain.matchAll(QUOTE_RE)) {
+    const before = plain.slice(Math.max(0, match.index - 90), match.index),
+      after = plain.slice(match.index + match[0].length, match.index + match[0].length + 70);
+    for (const npc of names) {
+      const esc = npc.n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const nameRe = new RegExp(`(^|[^\\p{L}])${esc}(?![\\p{L}])`, 'iu');
+      /* «…», sussurra (il vecchio) Doran — Doran sussurra: «…» — Doran: «…» */
+      const afterHit = nameRe.test(after) && verb.test(after.slice(0, (after.search(nameRe) >= 0 ? after.search(nameRe) : 0) + npc.n.length + 30));
+      const tail = before.slice(-60),
+        beforeHit = nameRe.test(tail) && (verb.test(tail.slice(tail.search(nameRe))) || new RegExp(`${esc}\\s*:\\s*$`, 'iu').test(before));
+      if (afterHit || beforeHit)
+        return { n: npc.n, r: npc.r, a: Core.game.remote ? '' : npc.a && npc.a !== 'sconosciuto' ? npc.a : '', line: match[1].trim().slice(0, 240) };
+    }
+  }
+  return null;
+}
+const ATTITUDE_LABEL = { amichevole: 'Amichevole', neutrale: 'Neutrale', ostile: 'Ostile' };
+function npcCardHtml(speaker) {
+  if (!speaker) return '';
+  return `<div class="npcd" data-npc="${escapeHtml(speaker.n)}">${UI.npcPortrait ? UI.npcPortrait(speaker.n, 'npcp') : ''}<div class="npcm"><b>${escapeHtml(speaker.n)}</b>${speaker.r ? `<small>${escapeHtml(speaker.r)}</small>` : ''}</div>${ATTITUDE_LABEL[speaker.a] ? `<span class="npca a-${speaker.a}" title="Atteggiamento verso il gruppo">${ATTITUDE_LABEL[speaker.a]}</span>` : ''}</div>`;
+}
 const entryHtml = entry =>
   entry.nx
     ? UI.narrativeCardHtml(entry)
     : entry.r === 'dm'
-    ? `<div class="m ${entry.aside ? 'aside' : 'dm'}">${formatNarrator(entry.t, entry.aside)}<div class="rlw"><button type="button" class="rl" data-vo-replay aria-label="Riascolta questo messaggio del Narratore">▶ Riascolta</button></div></div>`
+    ? `<div class="m ${entry.aside ? 'aside' : 'dm'}">${entry.aside ? '' : npcCardHtml(npcSpeaker(entry.t))}${formatNarrator(entry.t, entry.aside)}<div class="rlw"><button type="button" class="rl" data-vo-replay aria-label="Riascolta questo messaggio del Narratore">▶ Riascolta</button></div></div>`
     : entry.r === 'pg'
       ? `<div class="m pg">${entry.n ? `<b class="who">${escapeHtml(entry.n)}</b>` : ''}${entry.qs ? '<small class="qtag">Domanda · il turno continua</small>' : ''}${miniMarkdown(entry.t)}</div>`
       : UI.systemHtml(entry.t);
@@ -1165,6 +1225,8 @@ async function freeRoll(request) {
 
 /* ----- esportazione nel namespace ----- */
 Object.assign(UI, {
+  npcSpeaker,
+  npcCardHtml,
   logSystem,
   cardConditions,
   cardAdvantage,

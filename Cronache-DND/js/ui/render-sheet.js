@@ -12,7 +12,7 @@
 'use strict';
 const { AI, Core, Data, Engine, UI } = C;
 const { ABILITIES, ABILITY_NAMES, ALIGNMENTS, ARMORS, BACKGROUNDS, CLASSES, CONDITIONS, RACES, SKILLS, SKILL_BY_ID, WEAPONS } = Data;
-const { $, $$, clampInt, clampNum, escapeHtml, getPath, isNumeric, newId, prefersReducedMotion, setPath, signed, signedSpaced } = Core;
+const { $, $$, clampInt, clampNum, escapeHtml, getPath, isNumeric, newId, normText, prefersReducedMotion, setPath, signed, signedSpaced } = Core;
 const { abilityMod, averageHp, hasJackOfAllTrades, initiativeTotal, pgSubtitle, profBonus, saveTotal, skillTotal } = Engine;
 
 
@@ -71,6 +71,93 @@ function portraitHtml(character) {
   );
   return `<span class="hpt" aria-hidden="true"><svg class="arav" viewBox="0 0 64 64" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="32" cy="32" r="29" opacity=".55"/><circle cx="32" cy="32" r="25.5" opacity=".9"/></g><text x="32" y="39" text-anchor="middle" fill="currentColor" font-size="19" font-family="Cinzel, Georgia, serif">${initials}</text></svg></span>`;
 }
+/* ================= Fase 10: paper-doll dell'equipaggiamento ================= */
+/* 7 slot cliccabili intorno alla sagoma: ogni slot mostra l'oggetto indossato e apre la scelta tra gli oggetti
+   dell'inventario adatti, con gli stessi [data-inveq] / [data-invuse] dell'inventario (js/ui/render-inventory.js):
+   equipaggiare da qui o dall'elenco è la stessa cosa e aggiorna CA, attacchi e danni. */
+const PD_SLOTS = [
+  ['testa', 'Testa', '⛑'],
+  ['amuleto', 'Amuleto', '📿'],
+  ['mano', 'Mano principale', '⚔'],
+  ['secondaria', 'Mano secondaria', '🛡'],
+  ['corpo', 'Armatura / Corpo', '🥋'],
+  ['anelli', 'Anelli', '💍'],
+  ['zaino', 'Zaino', '🎒']
+];
+const PD_RE = {
+  testa: /\b(elm|cappucc|cappell|corona|diadem|cerchiett|maschera|occhial|copricapo|cappa del)/,
+  amuleto: /\b(amulet|collan|ciondol|medaglion|talisman|pendent|simbolo sacro|monile)/,
+  anelli: /\banell/
+};
+let pdOpen = '';
+function dollSlots(character) {
+  const inv = character.inv || [],
+    slots = Object.fromEntries(PD_SLOTS.map(slot => [slot[0], []])),
+    shield = inv.some(item => item.tipo === 'scudo' && item.eq),
+    armed = inv.filter(item => item.tipo === 'arma' && item.eq);
+  for (const item of inv) {
+    const name = normText(item.nome);
+    let slot = item.tipo === 'armatura' ? 'corpo' : item.tipo === 'scudo' ? 'secondaria' : item.tipo === 'arma' ? 'mano' : '';
+    if (!slot) slot = ['testa', 'amuleto', 'anelli'].find(key => PD_RE[key].test(name)) || 'zaino';
+    if (slot === 'mano' && item.eq && !shield && armed.indexOf(item) === 1) slot = 'secondaria';
+    slots[slot].push(item);
+  }
+  return slots;
+}
+const pdCandidates = (slots, key) =>
+  key === 'mano' ? slots.mano.concat(slots.secondaria.filter(item => item.tipo === 'arma')) : key === 'secondaria' ? slots.secondaria.concat(slots.mano.filter(item => !item.eq)) : key === 'zaino' ? slots.zaino : slots[key];
+function paperDollHtml(character) {
+  const slots = dollSlots(character),
+    worn = key => (key === 'zaino' ? null : slots[key].find(item => item.eq));
+  const button = ([key, label, icon]) => {
+    const item = worn(key),
+      count = key === 'zaino' ? slots.zaino.reduce((sum, entry) => sum + (entry.eq ? 0 : entry.qty), 0) : 0;
+    const value = key === 'zaino' ? (count ? `${count} oggett${count === 1 ? 'o' : 'i'}` : 'vuoto') : item ? item.nome : '—';
+    return `<button type="button" class="pds${item || count ? ' on' : ''}" data-pd="${key}" aria-expanded="${pdOpen === key}" aria-label="${escapeHtml(label)}: ${escapeHtml(value)}"><span class="pdi" aria-hidden="true">${icon}</span><span class="pdt"><small>${escapeHtml(label)}</small><b>${escapeHtml(value)}</b></span></button>`;
+  };
+  const on = key => (worn(key) ? ' on' : '');
+  const figure = `<svg class="pdf" viewBox="0 0 80 150" aria-hidden="true"><circle class="pdz${on('testa')}" cx="40" cy="18" r="12"/><path class="pdz${on('amuleto')}" d="M33 32 Q40 42 47 32" fill="none"/><path class="pdz${on('corpo')}" d="M24 36 Q40 30 56 36 L58 84 L22 84Z"/><path class="pdz${on('mano')}" d="M22 38 L10 78 L16 80 L26 50Z"/><path class="pdz${on('secondaria')}" d="M58 38 L70 78 L64 80 L54 50Z"/><circle class="pdz${on('anelli')}" cx="13" cy="84" r="3.5"/><path class="pdz" d="M25 86 L37 86 L36 144 L26 144Z M43 86 L55 86 L54 144 L44 144Z"/></svg>`;
+  let chooser = '';
+  if (pdOpen) {
+    const [key, label] = PD_SLOTS.find(slot => slot[0] === pdOpen) || [];
+    const list = key ? pdCandidates(slots, key) : [];
+    chooser = `<div class="pdc" role="region" aria-label="${escapeHtml(label || '')}"><b>${escapeHtml(label || '')}</b>${
+      list.length
+        ? list
+            .map(
+              item =>
+                `<div class="pdr${item.eq ? ' on' : ''}"><span>${escapeHtml(item.nome)}${item.qty > 1 ? ` ×${item.qty}` : ''}</span>${
+                  item.tipo === 'consumabile'
+                    ? `<button type="button" data-invuse="${item.id}">Usa</button>`
+                    : `<button type="button" data-inveq="${item.id}" aria-pressed="${item.eq}">${item.eq ? 'Rimuovi' : key === 'zaino' && item.tipo === 'oggetto' && !PD_RE.testa.test(normText(item.nome)) ? 'Tieni pronto' : 'Equipaggia'}</button>`
+                }</div>`
+            )
+            .join('')
+        : `<small>Nessun oggetto adatto nell'inventario: aggiungilo qui sotto.</small>`
+    }</div>`;
+  }
+  return `<div class="pd" data-invscope="mini">${PD_SLOTS.slice(0, 3).map(button).join('')}${figure}${PD_SLOTS.slice(3, 6).map(button).join('')}${button(PD_SLOTS[6])}${chooser}</div>`;
+}
+document.addEventListener('click', event => {
+  const slot = event.target.closest('[data-pd]');
+  if (!slot) return;
+  pdOpen = pdOpen === slot.dataset.pd ? '' : slot.dataset.pd;
+  renderQuickSheet();
+  const again = $(`#mini [data-pd="${pdOpen}"]`);
+  if (again) again.focus();
+});
+/* Aspetto Fisico in una riga, modificabile dalla scheda completa */
+function appearanceLine(character) {
+  const parts = [
+    character.capelli && 'capelli ' + character.capelli,
+    character.occhi && 'occhi ' + character.occhi,
+    character.corporatura && 'corporatura ' + character.corporatura,
+    character.cicatrici && character.cicatrici,
+    character.tratti && character.tratti
+  ].filter(Boolean);
+  const text = parts.length ? parts.join(' · ') : character.aspetto || '';
+  return `<div class="hasp"><small>Aspetto Fisico</small><span>${text ? escapeHtml(text.slice(0, 220)) : '<i>Non descritto: il Narratore immagina il tuo aspetto.</i>'}</span><button type="button" class="lnk" data-mini="ed" aria-label="Modifica l'Aspetto Fisico nella scheda completa">✎ Modifica</button></div>`;
+}
 function renderQuickSheet() {
   UI.updateCombatBadge();
   UI.renderTopBar();
@@ -105,7 +192,7 @@ function renderQuickSheet() {
     weapons = Engine.weaponList(character);
   /* Fase 5: tre card tattili. 1. Identità & Vita · 2. Parametri & Caratteristiche (abilità dentro il box della
      caratteristica) · 3. Azioni, Armi & Incantesimi; poi l'inventario. Ogni tiro resta un [data-qroll]. */
-  miniEl.innerHTML = `<section class="hc hcid" aria-label="Identità e punti ferita"><div class="mh">${portraitHtml(character)}<div class="mhn"><span class="mn">${escapeHtml(Core.pgName(Core.game.cur))}</span><small>${escapeHtml(pgSubtitle(character))}${character.isp ? ' · ispirazione' : ''}</small></div><div class="mhb"><button type="button" data-cmpopen title="Compendio rapido: incantesimi, condizioni e azioni">📖 Compendio</button><button data-mini="ed">Scheda completa</button></div></div>${AI.missingFields(character).length ? `<button class="lnk" data-mini="ed">⚠ Scheda incompleta: ${AI.missingFields(character).length} voci da completare</button>` : ''}
+  miniEl.innerHTML = `<section class="hc hcid" aria-label="Identità e punti ferita"><div class="mh">${portraitHtml(character)}<div class="mhn"><span class="mn">${escapeHtml(Core.pgName(Core.game.cur))}</span><small>${escapeHtml(pgSubtitle(character))}${character.isp ? ' · ispirazione' : ''}</small></div><div class="mhb"><button type="button" data-cmpopen title="Compendio rapido: incantesimi, condizioni e azioni">📖 Compendio</button><button type="button" data-codex title="Codex Vivo: persone, luoghi, missioni e oggetti">📚 Codex</button><button data-mini="ed">Scheda completa</button></div></div>${appearanceLine(character)}${AI.missingFields(character).length ? `<button class="lnk" data-mini="ed">⚠ Scheda incompleta: ${AI.missingFields(character).length} voci da completare</button>` : ''}
  <div class="hpv${hpState}"><div class="hpn"><small>Punti ferita</small><b>${character.pf}</b><span>/ ${character.pfmax}</span>${character.pft ? `<em>+${character.pft} temporanei</em>` : ''}</div><div class="hp" role="meter" aria-label="Punti ferita" aria-valuemin="0" aria-valuemax="${character.pfmax}" aria-valuenow="${character.pf}"><i id="hpb" style="width:${ratio}%"></i></div></div>
  <div class="hq" role="group" aria-label="Punti ferita rapidi"><button class="dmg" data-hpd="-5">−5</button><button class="dmg" data-hpd="-1">−1</button><button class="heal" data-hpd="1">+1</button><button class="heal" data-hpd="5">+5</button></div>
  <div class="row hpr"><label><small>PF attuali</small><input type="number" min="0" max="${character.pfmax}" data-hp="pf" value="${character.pf}"></label><label><small>Temporanei</small><input type="number" min="0" max="999" data-hp="pft" value="${character.pft}"></label></div>
@@ -133,6 +220,7 @@ function renderQuickSheet() {
    })
    .join('') || '<small>Nessuna arma: aggiungila dalla scheda completa.</small>'}</div>
  ${text || Engine.spellAbility(character) ? `<h3>Incantesimi</h3>${UI.spellButtonsHtml(character)}<div class="mlist">${Engine.spellAbility(character) ? `<div><span>CD / attacco</span><b>${Engine.spellSaveDC(character)} / ${signed(Engine.spellAttackBonus(character))}</b></div>` : ''}${text}</div>${text ? '<small>Tocca un cerchio pieno per spendere uno slot, uno vuoto per ripristinarlo.</small>' : ''}` : ''}</section>
+ <section class="hc hcpd" aria-labelledby="hch4"><h3 id="hch4" class="hch">Equipaggiamento</h3>${Core.game.remote && Core.game.you < 0 ? '' : paperDollHtml(character)}</section>
  <section class="hc hcinv">${UI.inventoryHtml(character, 'mini')}</section>`;
   typed();
   if (prev != null && prev !== hpValue) hpEffect(miniEl, hpValue - prev);

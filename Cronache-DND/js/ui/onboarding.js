@@ -71,6 +71,7 @@ function renderPreview() {
   $('#archp').innerHTML = `<div class="aph">${arch.avatar}<div><small class="apr">${escapeHtml(arch.origine)} · livello 1</small><h2>${escapeHtml(arch.titolo)}</h2><span class="apn">${escapeHtml(pg.nome)}</span></div></div>
  <p class="apt">${escapeHtml(arch.tratto)}</p>
  <div class="kp"><div><small>CA</small><b>${Engine.armorClass(pg)}</b></div><div><small>PF</small><b>${pg.pfmax}</b></div><div><small>Iniz.</small><b>${signed(Engine.initiativeTotal(pg))}</b></div><div><small>Ruolo</small><b class="aps">${escapeHtml(arch.ruolo)}</b></div></div>
+ ${pg.aspetto ? `<small class="apl apa"><b>Aspetto Fisico:</b> ${escapeHtml(pg.aspetto)}</small>` : ''}
  <small class="apl"><b>Armi:</b> ${escapeHtml(pg.att.map(attack => attack.nome).join(', '))}${spells ? `<br><b>Magia:</b> ${escapeHtml(spells)}` : ''}</small>
  <button type="button" class="pri apgo" id="qgo" data-qgo="${arch.id}">Entra nell'Avventura</button>
  <small class="apk">${noKey ? 'Senza una chiave IA il Narratore risponde offline, in breve; aggiungi la chiave gratuita in Impostazioni per la narrazione completa.' : 'Il Narratore IA è pronto: la scena parte subito.'} L’eroe viene salvato anche tra i tuoi personaggi.</small>`;

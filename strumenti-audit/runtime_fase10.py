@@ -12,11 +12,17 @@ b) dadi: d4–d20 atterrano esattamente sulla faccia estratta; sequenza in 3 bat
 c) suono: Sound Engine Web Audio (6 paesaggi, crossfade, volume salvato, auto-atmosfera battaglia ↔ ambiente, bioma dal
    testo, 10 effetti) senza errori; 6 profili voce con nome e «Ascolta anteprima» (timbro proprio, scelta invariata),
    velocità 2.0x salvata in localStorage, vecchi preset convertiti;
+e) scena: palco animato (biomi dal testo e dal luogo, meteo, battaglia negli scontri, comprimi/espandi salvato, fermo con
+   prefers-reduced-motion), «✦ Illustra» con composizione JSON ripulita, card di dialogo dei PNG (ritratto deterministico,
+   ruolo, mai un PG, nel dubbio niente), Aspetto Fisico nell'archetipo e nella scheda;
+f) mondo: interruttore Mappa del Mondo | Scacchiera Tattica, segnaposto «Sei qui»/Scoperto/Sconosciuto, anteprima,
+   «Viaggia» e «Vai alla scena» del Master, ritorno alla scacchiera in uno scontro; paper-doll a 7 slot sincronizzato con
+   l'inventario; Codex Vivo dal Menu ≡ e dalla scheda con ricerca istantanea e nessun segreto del Master;
 d) retry: un errore di rete transitorio seguito da una risposta valida non mostra errori (auto-retry silenzioso, una sola
    volta); due errori di fila danno un messaggio chiaro senza gergo e il pulsante «Riprova»; lo scheletro di attesa compare
    mentre il Narratore scrive.
 uso: python -I runtime_fase10.py <index_progetto.html> <out.json> [cartella_screenshot]
-(FASE10_ONLY=home,dadi,suono,retry per un solo scenario)
+(FASE10_ONLY=home,dadi,suono,scena,mondo,retry per un solo scenario)
 """
 import json, os, sys, asyncio
 if os.path.isdir('/opt/pw-browsers'): os.environ.setdefault('PLAYWRIGHT_BROWSERS_PATH', '/opt/pw-browsers')
@@ -77,6 +83,11 @@ async def setup(pw, run, plan=None, viewport=(1366, 900), motion='reduce', init_
             return
         body = req.post_data or ''
         low = body[:8000].lower()
+        if "sei l'illustratore" in low:
+            run.illus = getattr(run, 'illus', 0) + 1
+            text = json.dumps({'bioma': 'montagna', 'ora': 'notte', 'meteo': 'neve', 'elementi': ['luna', 'torre', 'drago'], 'titolo': 'Passo del Corvo <b>'})
+            await route.fulfill(status=200, headers={'content-type': 'text/event-stream', 'access-control-allow-origin': '*'}, body=sse(text))
+            return
         if 'archivista' in low or 'lungo termine' in low or '"response_format"' in body or 'prepara la trama segreta' in body.lower():
             run.other += 1
             text = json.dumps({'place': 'Locanda del Cinghiale', 'time': 'sera', 'quests': [], 'npcs': [], 'foes': [], 'chronicle': 'Gli eroi arrivano.'})
@@ -395,6 +406,185 @@ async def sound_run(pw, run):
 
 
 
+TAVERN = ('Entri nella Locanda del Cinghiale: il fuoco scoppietta nel camino. Il vecchio oste Doran asciuga un boccale e ti squadra. '
+          '«Cerchi una stanza o guai?», borbotta Doran. Si parla della Torre di Vetrospino, a nord.')
+
+
+async def add_dm(page, text, place=None):
+    await ev(page, f"""(() => {{ const g = Cronache.Core.game; {f"g.world.place = {json.dumps(place)};" if place else ''}
+        Cronache.UI.addEntry({{ r: 'dm', t: {json.dumps(text)} }}); Cronache.Core.emitState(); }})()""")
+    await page.wait_for_timeout(250)
+
+
+# ======================= e) palco della scena, Illustra, card dei PNG, Aspetto Fisico =======================
+async def stage_run(pw, run):
+    browser, ctx, page = await setup(pw, run, motion='no-preference')
+    await page.click('#ptq')
+    await page.click('#archg [data-arch="mistico"]')
+    st = await ev(page, "({ apa: document.querySelector('#archp .apa')?.textContent || '' })")
+    run.check('Aspetto Fisico dell\'archetipo nell\'anteprima della Taverna', st['apa'].startswith('Aspetto Fisico:') and len(st['apa']) > 30, st)
+    await page.click('#qgo')
+    await page.wait_for_timeout(900)
+    await skip_tour(page)
+    await add_dm(page, TAVERN, 'Locanda del Cinghiale')
+    await page.wait_for_timeout(600)
+    st = await ev(page, """(() => { const s = document.querySelector('#stage'), r = s.getBoundingClientRect(), log = document.querySelector('#log').getBoundingClientRect();
+        return { shown: !s.hidden && r.height > 60, above: r.bottom <= log.top + 1, biome: Cronache.UI.SceneStage.biome, running: Cronache.UI.SceneStage.running, frames: Cronache.UI.SceneStage.frames,
+                 title: s.querySelector('.stgn').textContent, sub: s.querySelector('.stgp').textContent,
+                 small: [...s.querySelectorAll('button')].filter(b => b.getClientRects().length && (b.getBoundingClientRect().height < 43.5 || b.getBoundingClientRect().width < 43.5)).length }; })()""")
+    run.check('palco animato sopra la cronaca: bioma «taverna» dal luogo, titolo e ora, canvas vivo, comandi ≥ 44px',
+              st['shown'] and st['above'] and st['biome'] == 'taverna' and st['running'] and st['frames'] > 3 and st['title'] == 'Locanda del Cinghiale' and 'sera' not in st['sub'] and not st['small'], st)
+    await shot(page, 'f10-05-palco')
+    await add_dm(page, 'Lasciate il villaggio: il sentiero entra nel bosco fitto mentre comincia a piovere.')
+    st = await ev(page, "({ biome: Cronache.UI.SceneStage.biome, weather: Cronache.UI.SceneStage.weather })")
+    await add_dm(page, 'Lui annuisce e tace.')
+    st2 = await ev(page, "Cronache.UI.SceneStage.biome")
+    run.check('il bioma segue la narrazione (foresta, pioggia) e nel dubbio resta quello di prima', st == {'biome': 'foresta', 'weather': 'pioggia'} and st2 == 'foresta', [st, st2])
+    det = await ev(page, """['Scendete nella cripta tra i sarcofagi', 'Il vento gela il valico di montagna', 'La nave attracca al molo del porto',
+        'Il re vi riceve nella sala del trono', 'Un portale di cristallo arcano pulsa', 'Lui sorride.'].map(t => Cronache.UI.SceneStage.detect(t).biome)""")
+    run.check('8 biomi riconosciuti dal testo (cripta, montagna, porto, corte, arcano…) e nessuno senza indizi', det == ['cripta', 'montagna', 'porto', 'corte', 'arcano', ''], det)
+    await ev(page, "Cronache.Engine.startEncounter([{ name: 'Lupo', mod: 2 }])")
+    await page.wait_for_timeout(300)
+    st = await ev(page, "({ biome: Cronache.UI.SceneStage.biome, col: Cronache.UI.SceneStage.collapsed })")
+    await ev(page, "Cronache.Engine.endCombat()")
+    await page.wait_for_timeout(300)
+    st2 = await ev(page, "({ biome: Cronache.UI.SceneStage.biome, col: Cronache.UI.SceneStage.collapsed })")
+    run.check('scontro: il palco passa a «battaglia» e si ritira; alla fine torna la foresta', st == {'biome': 'battaglia', 'col': True} and st2 == {'biome': 'foresta', 'col': False}, [st, st2])
+    await page.click('#stage [data-stage=toggle]')
+    f0 = await ev(page, 'Cronache.UI.SceneStage.frames')
+    await page.wait_for_timeout(400)
+    st = await ev(page, "({ col: Cronache.UI.SceneStage.collapsed, running: Cronache.UI.SceneStage.running, saved: localStorage.getItem('grimorio_scena'), h: Math.round(document.querySelector('#stage').getBoundingClientRect().height), frames: Cronache.UI.SceneStage.frames })")
+    run.check('«▾» comprime il palco (striscia da 44px), ferma l\'animazione e salva la scelta', st['col'] and not st['running'] and st['saved'] == '0' and st['h'] == 44 and st['frames'] - f0 <= 1, st)
+    await page.click('#stage [data-stage=toggle]')
+    await page.emulate_media(reduced_motion='reduce')
+    await page.wait_for_timeout(300)
+    f1 = await ev(page, 'Cronache.UI.SceneStage.frames')
+    await page.wait_for_timeout(500)
+    st = await ev(page, "({ running: Cronache.UI.SceneStage.running, frames: Cronache.UI.SceneStage.frames })")
+    run.check('con prefers-reduced-motion il palco resta un quadro fermo', not st['running'] and st['frames'] == f1, st)
+    await page.emulate_media(reduced_motion='no-preference')
+    # «✦ Illustra»
+    st = await ev(page, "({ shown: !document.querySelector('#stage [data-stage=illustra]').hidden })")
+    await page.click('#stage [data-stage=illustra]')
+    for _ in range(40):
+        await page.wait_for_timeout(150)
+        if await ev(page, '!!Cronache.UI.SceneStage.illustration'): break
+    st2 = await ev(page, "({ ill: Cronache.UI.SceneStage.illustration, biome: Cronache.UI.SceneStage.biome, title: document.querySelector('#stage .stgn').innerHTML, busy: Cronache.UI.busy, log: Cronache.Core.game.log.length })")
+    run.check('«✦ Illustra» (con chiave): composizione dell\'IA ripulita (elementi solo dall\'elenco, niente HTML) e disegnata senza bloccare il gioco',
+              st['shown'] and getattr(run, 'illus', 0) == 1 and st2['ill'] == {'bioma': 'montagna', 'ora': 'notte', 'meteo': 'neve', 'elementi': ['luna', 'torre'], 'titolo': 'Passo del Corvo'}
+              and st2['biome'] == 'montagna' and '<b>' not in st2['title'] and not st2['busy'], st2)
+    await shot(page, 'f10-06-illustra')
+    # card di dialogo dei PNG
+    await add_dm(page, TAVERN)
+    st = await ev(page, """(() => { const c = [...document.querySelectorAll('#log .m.dm')].at(-1).querySelector('.npcd');
+        return c && { name: c.querySelector('b').textContent, role: c.querySelector('small')?.textContent, svg: !!c.querySelector('svg.npcp'),
+                      same: Cronache.UI.npcPortrait('Doran') === Cronache.UI.npcPortrait('Doran'), diff: Cronache.UI.npcPortrait('Doran') !== Cronache.UI.npcPortrait('Mirna') }; })()""")
+    run.check('card di dialogo: «…», borbotta Doran → ritratto SVG deterministico, nome e ruolo (oste)',
+              st == {'name': 'Doran', 'role': 'oste', 'svg': True, 'same': True, 'diff': True}, st)
+    pg = await ev(page, "Cronache.Core.game.pl[0].nome.split(' ')[0]")
+    cases = await ev(page, f"""[{json.dumps('«Andiamo», dice ' + pg + ' con un sorriso.')}, 'Il vento ulula tra le rovine. «Chi va là?» Nessuno risponde.',
+        'Una donna di nome Mirna ti osserva. «Hai bisogno di una lama?», chiede Mirna.'].map(t => {{ const s = Cronache.UI.npcSpeaker(t); return s ? s.n : ''; }})""")
+    run.check('mai un personaggio dei giocatori, nessuna card senza chi parla; un PNG nuovo presentato nella frase sì', cases == ['', '', 'Mirna'], cases)
+    await browser.close()
+
+
+# ======================= f) mappa del mondo, paper-doll, Codex Vivo =======================
+async def world_run(pw, run):
+    browser, ctx, page = await setup(pw, run)
+    await quick(page)
+    await add_dm(page, TAVERN, 'Locanda del Cinghiale')
+    # paper-doll
+    await ev(page, "document.querySelector('.tabs [data-t=a]').click()")
+    st = await ev(page, """(() => { const pd = document.querySelector('#mini .pd');
+        return { slots: [...pd.querySelectorAll('[data-pd]')].map(b => b.dataset.pd), small: [...pd.querySelectorAll('[data-pd]')].filter(b => b.getBoundingClientRect().height < 43.5 || b.getBoundingClientRect().width < 43.5).length,
+                 corpo: pd.querySelector('[data-pd=corpo] b').textContent, mano: pd.querySelector('[data-pd=mano] b').textContent, svg: !!pd.querySelector('svg.pdf') }; })()""")
+    run.check('paper-doll a 7 slot (Testa, Amuleto, Mano principale, Mano secondaria, Armatura, Anelli, Zaino) con sagoma SVG, slot ≥ 44px',
+              st['slots'] == ['testa', 'amuleto', 'mano', 'secondaria', 'corpo', 'anelli', 'zaino'] and not st['small'] and st['svg'] and st['corpo'] != '—' and st['mano'] != '—', st)
+    weapon = st['mano']
+    await page.click('#mini [data-pd=mano]')
+    st = await ev(page, f"""(() => {{ const c = document.querySelector('#mini .pdc'); const row = [...c.querySelectorAll('.pdr')].find(r => r.querySelector('span').textContent.startsWith({json.dumps(weapon)}));
+        return {{ open: document.querySelector('#mini [data-pd=mano]').getAttribute('aria-expanded'), rows: c.querySelectorAll('.pdr').length, btn: row && row.querySelector('[data-inveq]').textContent }}; }})()""")
+    await ev(page, f"""[...document.querySelectorAll('#mini .pdc .pdr')].find(r => r.querySelector('span').textContent.startsWith({json.dumps(weapon)})).querySelector('[data-inveq]').click()""")
+    await page.wait_for_timeout(250)
+    st2 = await ev(page, f"""({{ eq: Cronache.Core.currentPg().inv.find(i => i.nome === {json.dumps(weapon)}).eq, att: Cronache.Core.currentPg().att.some(a => a.nome === {json.dumps(weapon)}),
+        list: [...document.querySelectorAll('#mini .ivr')].find(r => r.querySelector('b').textContent.startsWith({json.dumps(weapon)})).classList.contains('ivon'),
+        open: !!document.querySelector('#mini .pdc'), log: Cronache.Core.game.log.at(-1).t }})""")
+    run.check('slot cliccabile: «Mano principale» apre la scelta e «Rimuovi» è lo stesso comando dell\'inventario (attacco tolto, elenco aggiornato)',
+              st['open'] == 'true' and st['rows'] >= 1 and st['btn'] == 'Rimuovi' and not st2['eq'] and not st2['att'] and not st2['list'] and st2['open'] and 'ripone' in st2['log'], [st, st2])
+    await ev(page, f"""[...document.querySelectorAll('#mini .pdc .pdr')].find(r => r.querySelector('span').textContent.startsWith({json.dumps(weapon)})).querySelector('[data-inveq]').click()""")
+    await page.wait_for_timeout(250)
+    run.check('ri-equipaggiare dalla paper-doll rimette l\'arma tra gli attacchi', await ev(page, f"Cronache.Core.currentPg().att.some(a => a.nome === {json.dumps(weapon)})"))
+    st = await ev(page, "({ asp: document.querySelector('#mini .hasp span').textContent, edit: !!document.querySelector('#mini .hasp [data-mini=ed]') })")
+    run.check('Aspetto Fisico nella scheda Eroe, con «✎ Modifica» verso la scheda completa', len(st['asp']) > 20 and st['edit'], st)
+    # Codex Vivo
+    await ev(page, """(() => { const g = Cronache.Core.game; g.secretPlot = { antagonist: 'Vescovo Cenerino', goal: 'risvegliare il drago', currentAct: 1, clues: ['sigillo spezzato'], sown: [], twist: 'il re è complice' };
+        g.storyMemory.npcs.push({ n: 'Ombra Nascosta', r: 'spia', t: 1, d: 'tradire il gruppo', a: 'ostile' }); g.master.note = 'Nota privata del Master'; })()""")
+    await page.click('#mini [data-codex]')
+    await page.wait_for_timeout(250)
+    st = await ev(page, """(() => { const d = document.querySelector('#cxd'); return { open: d.open, sec: Cronache.UI.Codex.section,
+        counts: Object.fromEntries([...d.querySelectorAll('[data-cxs]')].map(b => [b.dataset.cxs, +b.querySelector('.cxc').textContent])),
+        people: [...d.querySelectorAll('.cxi b')].map(b => b.textContent) }; })()""")
+    run.check('Codex Vivo dalla scheda Eroe: 4 sezioni (Persone, Luoghi, Missioni, Oggetti), Doran tra le Persone',
+              st['open'] and st['sec'] == 'persone' and set(st['counts']) == {'persone', 'luoghi', 'missioni', 'oggetti'} and 'Doran' in st['people'] and st['counts']['oggetti'] >= 3, st)
+    await page.fill('#cxq', 'vetro')
+    await page.wait_for_timeout(150)
+    st = await ev(page, "({ groups: [...document.querySelectorAll('#cxl .cxu')].map(u => u.dataset.cxk), items: [...document.querySelectorAll('#cxl .cxi b')].map(b => b.textContent), n: document.querySelector('#cxn').textContent })")
+    run.check('ricerca istantanea in tutte le sezioni («vetro» → Vetrospino tra i Luoghi)', st['groups'] == ['luoghi'] and any('Vetrospino' in i for i in st['items']) and '1 risultato' in st['n'], st)
+    await page.fill('#cxq', '')
+    whole = await ev(page, "JSON.stringify(Cronache.UI.Codex.build()) + document.querySelector('#cxd').innerText")
+    leaks = [w for w in ('Vescovo Cenerino', 'risvegliare il drago', 'sigillo spezzato', 'il re è complice', 'Ombra Nascosta', 'tradire il gruppo', 'Nota privata') if w in whole]
+    run.check('il Codex usa solo dati pubblici: nessuna trama segreta, profilo dei PNG o nota del Master', not leaks, leaks)
+    await page.click('#cxx')
+    await open_menu(page)
+    await page.click('#camps [data-codex]')
+    await page.wait_for_timeout(250)
+    run.check('il Codex si apre anche dal Menu ≡ (Regole & Tour)', await ev(page, "document.querySelector('#cxd').open && !document.body.classList.contains('cl')"))
+    await page.click('#cxx')
+    # mappa del mondo
+    await ev(page, "document.querySelector('.tabs [data-t=m]').click()")
+    st = await ev(page, "({ view: Cronache.UI.WorldMap.view, tact: document.querySelector('#mempty').getClientRects().length > 0, wmap: document.querySelector('#wmap').getClientRects().length })")
+    await page.click('#wmw')
+    await page.wait_for_timeout(200)
+    st2 = await ev(page, """({ view: Cronache.UI.WorldMap.view, wmap: document.querySelector('#wmap').getClientRects().length > 0, tact: document.querySelector('#mempty').getClientRects().length + document.querySelector('#mmain').getClientRects().length,
+        pins: Cronache.UI.WorldMap.pins().map(p => p.name + ':' + p.status), svg: !!document.querySelector('#wmap svg.wms') })""")
+    run.check('interruttore «Mappa del Mondo | Scacchiera Tattica»: la scacchiera resta la scelta iniziale, il mondo mostra la pergamena SVG',
+              st == {'view': 'tattica', 'tact': True, 'wmap': 0} and st2['view'] == 'mondo' and st2['wmap'] and not st2['tact'] and st2['svg'], [st, st2])
+    run.check('segnaposto dai luoghi pubblici: «Sei qui» sul luogo attuale, «Scoperto» per quelli solo nominati',
+              'Cinghiale:qui' in st2['pins'] and 'Vetrospino:scoperto' in st2['pins'], st2['pins'])
+    await ev(page, "document.querySelector('#wmap .wmli[data-wmpin=\"pl:vetrospino\"]').click()")
+    st = await ev(page, "({ pv: document.querySelector('#wmap .wmpv')?.innerText || '', go: !!document.querySelector('#wmap [data-wmtravel]') })")
+    await shot(page, 'f10-07-mondo')
+    n0 = await ev(page, 'Cronache.Core.game.log.length')
+    await ev(page, "document.querySelector('#wmap [data-wmtravel]').click()")
+    await page.wait_for_timeout(300)
+    await idle(page)
+    st2 = await ev(page, f"Cronache.Core.game.log.slice({n0}).map(e => e.r + ':' + e.t.slice(0, 60))")
+    run.check('anteprima del segnaposto e «🧭 Viaggia» del Master: l\'azione parte verso il Narratore', 'Vetrospino' in st['pv'] and st['go'] and any(e.startswith('pg:Ci mettiamo in viaggio verso Vetrospino') for e in st2), [st, st2])
+    await ev(page, "Cronache.Engine.startEncounter([{ name: 'Goblin', mod: 2 }])")
+    await page.wait_for_timeout(300)
+    run.check('uno scontro riporta alla Scacchiera Tattica', await ev(page, "Cronache.UI.WorldMap.view === 'tattica' && document.querySelector('#wmt').getAttribute('aria-selected') === 'true'"))
+    await ev(page, "Cronache.Engine.endCombat()")
+    # con un copione: le scene sul sentiero
+    await ev(page, "Cronache.UI.startScript(Cronache.Data.CAMPAIGNS[0])")
+    await page.wait_for_timeout(800)
+    await skip_tour(page)
+    await ev(page, "document.querySelector('.tabs [data-t=m]').click()")
+    await page.click('#wmw')
+    await page.wait_for_timeout(200)
+    st = await ev(page, "Cronache.UI.WorldMap.pins().filter(p => p.kind === 'scena').map(p => p.status + ':' + p.name)")
+    titles = await ev(page, "Cronache.Data.CAMPAIGNS[0].scenes.map(s => s.title)")
+    ok = st and st[0] == 'qui:' + titles[0] and st[1] == 'scoperto:' + titles[1] and all(x == 'sconosciuto:???' for x in st[2:])
+    svg = await ev(page, "document.querySelector('#wmap svg').textContent")
+    run.check('copione: scene in ordine sul sentiero, «Sei qui» sulla prima, la seconda «Scoperta», le altre «???» (titoli futuri nascosti sulla mappa)',
+              ok and not any(t in svg for t in titles[2:]), st)
+    await ev(page, "document.querySelector('#wmap .wmli[data-wmpin=\"sc:1\"]').click()")
+    await ev(page, "document.querySelector('#wmap [data-wmgo=\"1\"]').click()")
+    await page.wait_for_timeout(500)
+    run.check('«📜 Vai alla scena» del Master porta il copione alla scena scelta', await ev(page, "Cronache.Core.game.scriptCampaign.currentSceneIndex") == 1)
+    await browser.close()
+
+
+
 # ======================= d) auto-retry silenzioso e attese pulite =======================
 async def retry_run(pw, run):
     browser, ctx, page = await setup(pw, run, plan=['ABORT', 'La porta cigola e si apre su un corridoio buio. Cosa fai?', '502', '502', 'Il silenzio torna. Cosa fai?'], delay=0.6)
@@ -423,7 +613,7 @@ async def retry_run(pw, run):
     await browser.close()
 
 
-SCENARIOS = [('home', home_run), ('dadi', dice_run), ('suono', sound_run), ('retry', retry_run)]
+SCENARIOS = [('home', home_run), ('dadi', dice_run), ('suono', sound_run), ('scena', stage_run), ('mondo', world_run), ('retry', retry_run)]
 
 
 async def main():
