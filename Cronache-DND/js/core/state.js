@@ -836,8 +836,8 @@ let campaignIndex = [],
   providers;
 async function loadCampaign(id) {
   try {
-    await Core.CronacheDB.idle();
-    let stored = await Core.CronacheDB.get('camps', id);
+    await Core.storage.idle();
+    let stored = await Core.storage.get('camps', id);
     if (!stored) return null;
     if (typeof stored === 'string') stored = JSON.parse(stored);
     const campaign = cleanCampaign(stored);
@@ -850,8 +850,8 @@ async function loadCampaign(id) {
 let rosterSaveTimer;
 function saveRoster() {
   clearTimeout(rosterSaveTimer);
-  roster.forEach((character, i) => Core.CronacheDB.put('pgs', character.id, { ...character, _o: i }));
-  for (const id of knownRosterIds) if (!roster.some(character => character.id === id)) Core.CronacheDB.del('pgs', id);
+  roster.forEach((character, i) => Core.storage.put('pgs', character.id, { ...character, _o: i }));
+  for (const id of knownRosterIds) if (!roster.some(character => character.id === id)) Core.storage.del('pgs', id);
   knownRosterIds = new Set(roster.map(character => character.id));
 }
 const saveRosterSoon = () => {
@@ -860,7 +860,7 @@ const saveRosterSoon = () => {
 };
 async function boot() {
   try {
-    await Core.CronacheDB.open();
+    await Core.storage.open();
     await Core.migrateLegacy();
   } catch (entry) {
     console.warn('archivio', entry);
@@ -869,14 +869,14 @@ async function boot() {
     );
   }
   try {
-    const keys = new Set(await Core.CronacheDB.keys('camps'));
-    campaignIndex = cleanIndex(await Core.CronacheDB.get('kv', 'idx')).filter(meta => keys.has(meta.id));
+    const keys = new Set(await Core.storage.keys('camps'));
+    campaignIndex = cleanIndex(await Core.storage.get('kv', 'idx')).filter(meta => keys.has(meta.id));
     for (const id of keys)
       if (isValidId(id) && !campaignIndex.some(meta => meta.id === id)) {
         const loaded2 = await loadCampaign(id);
         if (loaded2) campaignIndex.push({ ...campaignMeta(loaded2), ts: 0 });
       }
-    roster = (await Core.CronacheDB.all('pgs'))
+    roster = (await Core.storage.all('pgs'))
       .filter(entry => entry[1] && typeof entry[1] === 'object')
       .sort((left, right) => (+left[1]._o || 0) - (+right[1]._o || 0))
       .slice(0, 50)
@@ -886,7 +886,7 @@ async function boot() {
         return rosterPg;
       });
     knownRosterIds = new Set(roster.map(rosterPg => rosterPg.id));
-    if (!(await Core.CronacheDB.get('kv', 'pgmig'))) {
+    if (!(await Core.storage.get('kv', 'pgmig'))) {
       if (!roster.length)
         for (const meta of campaignIndex) {
           const loaded2 = await loadCampaign(meta.id);
@@ -904,14 +904,14 @@ async function boot() {
             });
         }
       saveRoster();
-      Core.CronacheDB.put('kv', 'pgmig', '1');
+      Core.storage.put('kv', 'pgmig', '1');
     }
-    const cur = await Core.CronacheDB.get('kv', 'cur'),
+    const cur = await Core.storage.get('kv', 'cur'),
       id = campaignIndex.some(meta => meta.id === cur) ? cur : UI.sortedCampaigns()[0]?.id,
       loaded = id && (await loadCampaign(id));
     if (loaded) game = loaded;
     else if (id) campaignIndex = campaignIndex.filter(meta => meta.id !== id);
-    Core.CronacheDB.put('kv', 'idx', campaignIndex);
+    Core.storage.put('kv', 'idx', campaignIndex);
   } catch (entry) {
     console.warn('archivio', entry);
     UI.showError(
@@ -925,9 +925,7 @@ async function boot() {
   UI.currentView = 'home';
   UI.route();
   Events.emit('booted');
-  try {
-    if (game.started || roster.length) navigator.storage?.persist?.();
-  } catch (entry) {}
+  if (game.started || roster.length) Core.storage.persist();
 }
 /* endpoint di un server compatibile OpenAI: solo http(s), senza barra finale */
 const cleanEndpoint = value => {
@@ -969,9 +967,9 @@ function saveData() {
   else if (game.started) {
     if (!game.id) game.id = newId();
     campaignIndex = [campaignMeta(game), ...campaignIndex.filter(meta => meta.id !== game.id)];
-    Core.CronacheDB.put('camps', game.id, game);
-    Core.CronacheDB.put('kv', 'idx', campaignIndex);
-    Core.CronacheDB.put('kv', 'cur', game.id);
+    Core.storage.put('camps', game.id, game);
+    Core.storage.put('kv', 'idx', campaignIndex);
+    Core.storage.put('kv', 'cur', game.id);
   }
   emitState();
 }

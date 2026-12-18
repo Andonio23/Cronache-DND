@@ -6506,3 +6506,42 @@ aside .tabs {
 body.vsmap .aux:not(:has(#mctl, #flush:not([hidden]))) {
   display: none;
 }
+/* ================= Fase 11B · Backup & Ripristino, spazio, schermo acceso e versione (Menu ≡ → Impostazioni & Esporta) ================= */
+.bkp {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.bkp .row > button {
+  min-height: 44px;
+  text-align: left;
+}
+.bknote,
+.stqt,
+.appver {
+  color: var(--mute);
+  overflow-wrap: anywhere;
+}
+.bknote {
+  border-left: 2px solid color-mix(in srgb, var(--acc) 55%, transparent);
+  padding-left: 8px;
+}
+.stqt:empty {
+  display: none;
+}
+#stpers {
+  min-height: 44px;
+  text-align: left;
+}
+#wlt .wlst {
+  max-width: 9.5em;
+  overflow-wrap: anywhere;
+}
+.appver {
+  justify-self: end;
+  font-size: calc(var(--fs) - 2px);
+  letter-spacing: 0.04em;
+}
+.appver [data-brand="version"] {
+  color: var(--gold2);
+}

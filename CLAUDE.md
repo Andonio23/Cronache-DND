@@ -285,7 +285,7 @@ prima di passare al checkpoint successivo.
   indice, capitoli, sillabazione) lo genera il test; `isolamento` riusa `table`, `everything` e `wire` di `runtime_fase3.py`.
 
 ## 14. Fase 10: Rebranding «GRIMORIO» e rinnovamento cinematografico, sonoro e interattivo
-- **Marchio**: il prodotto si chiama **GRIMORIO** (`js/core/brand.js`, `Core.BRAND`); cartella, repository, namespace
+- **Marchio**: il prodotto si chiama **GRIMORIO** (`js/core/brand.js`, `Core.APP_BRAND`, con `Core.applyBrand`); cartella, repository, namespace
   `window.Cronache`, id e chiavi `localStorage` esistenti **non** si rinominano (GitHub Pages e salvataggi). Le nuove chiavi
   di preferenza usano il prefisso `grimorio_` (`grimorio_dadi3d`, `grimorio_suono`, `grimorio_scena`).
 - **Nessuna risorsa esterna**: grafica solo Canvas/SVG/gradienti CSS, audio solo Web Audio API sintetizzato, niente font,
@@ -340,3 +340,24 @@ prima di passare al checkpoint successivo.
   totale dei segreti del Master (`dmNotes`, `secretPlot`, `clocks`, PDF / libro, chiavi API) anche nei futuri report
   diagnostici: lì solo nomi di chiavi e di campi, mai i valori.
 - **Igiene Git**: `git status` pulito, un commit atomico e `git push origin master` al termine di ogni micro-step.
+
+## 16. Fase 11B: versione unica, storageAdapter, Backup & Ripristino, Wake Lock
+- **Versione**: `APP_VERSION` in `js/core/brand.js` è l'**unica** costante di versione (`Core.APP_VERSION` =
+  `Core.APP_BRAND.version`, oggi `11.0.0-beta.1`); si mostra con `[data-brand="version"]` (`#appver`, Menu ≡ →
+  Impostazioni & Esporta) e la usano backup, futuro Service Worker e «Segnala problema». `index.html` ha
+  `<meta name="robots" content="noindex, nofollow">` fino al lancio pubblico.
+- **`Core.storage`** (`js/core/storage-adapter.js`, dopo `db.js`, prima di `state.js`): unica porta verso `camps` / `pgs` /
+  `kv` (IndexedDB `cronache` v1, schema **invariato**), preferenze `prefs.get|set|del` (anche `Core.store` passa da qui:
+  quota piena o storage bloccato → avviso in italiano, valore in memoria), `estimate()` / `persist()` (null se assenti).
+  Il codice nuovo usa `Core.storage`, mai `Core.CronacheDB` (resta il motore). `freeze()` blocca ogni scrittura durante un
+  ripristino. Il contratto è in testa al file: un adapter cloud sostituisce solo quel modulo.
+- **Backup completo** (`js/core/backup.js`, `Core.Backup`; comandi `#bkexp` / `#bkimp` → `#bkfile`, spazio `#stqt`,
+  `#stpers` in `js/ui/backup-panel.js`): file `grimorio-backup-AAAA-MM-GG.json` con `format: "grimorio-backup"`,
+  `schemaVersion: 1`, `appVersion`, `exportedAt`, `db { camps, pgs, kv }`, `prefs` (`Core.Backup.PREF_KEYS` + `cr_cfg` /
+  `cr_voce` ridotte all'elenco chiuso `CFG_FIELDS` / `VOICE_FIELDS`). **Mai** chiavi API (`key`, `elKey`, URL con
+  credenziali) né `sessionStorage`. Ripristino: `validate` completo prima di scrivere, conferma con riepilogo, una
+  transazione + verifica, chiavi API locali conservate, rollback su errore, poi ricarica. Una nuova preferenza in
+  `localStorage` va aggiunta a `PREF_KEYS` (se non è segreta). `#bak` e «Importa file» usano le stesse funzioni.
+- **Wake Lock** (`js/core/wake-lock.js`, `Core.WakeLock`, interruttore `#wlt`, chiave `grimorio_wakelock`, attivo di
+  default): solo in partita e a scheda visibile, rilasciato in Home; senza `navigator.wakeLock` solo una nota.
+- La verifica è `strumenti-audit/check_fase11b.py` (separata da `smoke_check.py`).

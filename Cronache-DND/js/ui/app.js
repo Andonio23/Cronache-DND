@@ -202,9 +202,9 @@ function renderHome() {
       .join(', ')
       .slice(0, 40);
   $('#hinfo').textContent =
-    Core.CronacheDB.kind === 'idb'
+    Core.storage.kind === 'idb'
       ? ''
-      : Core.CronacheDB.kind === 'ls'
+      : Core.storage.kind === 'ls'
         ? "Attenzione: in questo browser si usa l'archivio di riserva (circa 5 MB). Esporta un backup con regolarità."
         : 'Attenzione: in questo browser il salvataggio automatico non è disponibile. Usa Esporta per non perdere i dati.';
 }
@@ -225,13 +225,13 @@ async function openCampaign(id) {
   }
   if (!campaign) {
     Core.campaignIndex = Core.campaignIndex.filter(meta => meta.id !== id);
-    Core.CronacheDB.put('kv', 'idx', Core.campaignIndex);
+    Core.storage.put('kv', 'idx', Core.campaignIndex);
     renderCampaignList();
     return;
   }
   Core.game = campaign;
   fixLegacy();
-  Core.CronacheDB.put('kv', 'cur', id);
+  Core.storage.put('kv', 'cur', id);
   showError('');
   $('#st').textContent = '';
   navigate('play');
@@ -250,9 +250,9 @@ async function deleteCampaign(id) {
     return;
   }
   armedCampaignDelete = null;
-  Core.CronacheDB.del('camps', id);
+  Core.storage.del('camps', id);
   Core.campaignIndex = Core.campaignIndex.filter(meta => meta.id !== id);
-  Core.CronacheDB.put('kv', 'idx', Core.campaignIndex);
+  Core.storage.put('kv', 'idx', Core.campaignIndex);
   if (Core.game.id === id) {
     Core.game = Core.newSession();
     clearTimeout(Core.saveTimer);
@@ -261,7 +261,7 @@ async function deleteCampaign(id) {
     if (campaign) {
       Core.game = campaign;
       fixLegacy();
-      Core.CronacheDB.put('kv', 'cur', campaign.id);
+      Core.storage.put('kv', 'cur', campaign.id);
     }
     if (currentView === 'play') navigate(campaign ? 'play' : 'home');
     else renderHome();
@@ -538,18 +538,16 @@ const openSettings = message => {
 async function renderDbInfo() {
   const dbinfoEl = $('#dbinfo');
   if (!dbinfoEl) return;
-  const kind = Core.CronacheDB.kind;
+  const kind = Core.storage.kind;
   let text =
     kind === 'idb'
       ? 'Archivio: IndexedDB del browser, senza il limite dei 5 MB.'
       : kind === 'ls'
         ? 'Archivio di riserva: localStorage (circa 5 MB). Esporta backup con regolarità.'
         : 'Archivio non disponibile: i dati restano solo finché la pagina è aperta. Esporta spesso.';
-  try {
-    const estimate = await navigator.storage.estimate();
-    text += ` Spazio usato: ${(estimate.usage / 1048576).toFixed(1)} MB.`;
-    if (await navigator.storage.persisted()) text += ' Protezione contro la cancellazione automatica attiva.';
-  } catch (err) {}
+  const estimate = await Core.storage.estimate();
+  if (estimate) text += ` Spazio usato: ${(estimate.usage / 1048576).toFixed(1)} MB.`;
+  if (estimate && estimate.persisted) text += ' Protezione contro la cancellazione automatica attiva.';
   dbinfoEl.textContent = text;
 }
 function openNewCampaign() {
@@ -696,8 +694,15 @@ async function createCampaign() {
 }
 async function importFile(file) {
   try {
-    if (file.size > 15e6) throw 0;
+    if (file.size > 2e8) throw 0;
     const j = JSON.parse(await file.text());
+    /* backup completo (Fase 11B): stessa conferma e stesso ripristino sicuro del Menu ≡ (può superare i 15 MB) */
+    if (j && j.format === Core.Backup.FORMAT) {
+      if ($('#set').open) $('#set').close();
+      UI.restoreBackup(j);
+      return;
+    }
+    if (file.size > 15e6) throw 0;
     if (j && j.type === 'cronache-backup') {
       let campaignCount = 0,
         pgCount = 0;
@@ -708,7 +713,7 @@ async function importFile(file) {
           const imported = Core.cleanCampaign(item);
           imported.id = newId();
           delete imported.legacy;
-          Core.CronacheDB.put('camps', imported.id, imported);
+          Core.storage.put('camps', imported.id, imported);
           Core.campaignIndex.push(Core.campaignMeta(imported));
           campaignCount++;
         } catch (err) {}
@@ -720,7 +725,7 @@ async function importFile(file) {
         Core.roster.push(character);
         pgCount++;
       }
-      Core.CronacheDB.put('kv', 'idx', Core.campaignIndex);
+      Core.storage.put('kv', 'idx', Core.campaignIndex);
       Core.saveRoster();
       $('#set').close();
       navigate('home');
@@ -1202,18 +1207,8 @@ $('#exp').onclick = () => {
   Core.save();
   downloadJson('cronache-' + Core.game.pl.map((_, i) => Core.pgName(i)).join('-'), Core.game);
 };
-$('#bak').onclick = async () => {
-  Core.save();
-  Core.saveRoster();
-  await Core.CronacheDB.idle();
-  const list = (await Promise.all(Core.campaignIndex.map(meta => Core.loadCampaign(meta.id)))).filter(Boolean);
-  downloadJson('cronache-backup-' + new Date().toISOString().slice(0, 10), {
-    type: 'cronache-backup',
-    v: 2,
-    campaigns: list,
-    pgs: Core.roster
-  });
-};
+/* «Backup completo» delle Impostazioni (raggiungibile anche dalla Home) = «Esporta backup completo» del Menu ≡ (Fase 11B) */
+$('#bak').onclick = () => UI.exportFullBackup();
 $$('.imp').forEach(elem => (elem.onclick = () => $('#imp').click()));
 $('#imp').onchange = event => {
   const file = event.target.files[0];
@@ -1707,7 +1702,7 @@ const ICON =
 })();
 /* non perdere una risposta in corso o un salvataggio non ancora scritto chiudendo la scheda per sbaglio */
 addEventListener('beforeunload', event => {
-  if (UI.busy || Core.CronacheDB.pending()) {
+  if (UI.busy || Core.storage.pending()) {
     event.preventDefault();
     event.returnValue = '';
   }
