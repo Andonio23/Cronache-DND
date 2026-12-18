@@ -40,7 +40,12 @@ for (const f of files.filter(f => !isVendor(f))) {
   }
   if (f.endsWith('.css')) {
     info.cssFiles++;
-    for (const m of code.replace(/url\(\s*(["'])data:[\s\S]*?\1\s*\)/g, '').matchAll(/url\(\s*['"]?([^'")]+)/g)) if (isLocal(m[1])) issues.push({ file: rel(f), problem: 'url() locale: ' + m[1] + (m[1].startsWith('/') ? ' (ASSOLUTO)' : '') });
+    // url() locale ammesso solo relativo e verso un file esistente (font in assets/fonts/, Fase 11D); mai assoluto
+    for (const m of code.replace(/url\(\s*(["'])data:[\s\S]*?\1\s*\)/g, '').matchAll(/url\(\s*['"]?([^'")]+)/g)) {
+      if (!isLocal(m[1])) continue;
+      if (m[1].startsWith('/')) issues.push({ file: rel(f), problem: 'url() locale: ' + m[1] + ' (ASSOLUTO)' });
+      else if (!fs.existsSync(path.join(path.dirname(f), m[1].split(/[?#]/)[0]))) issues.push({ file: rel(f), problem: 'url() verso file inesistente: ' + m[1] });
+    }
     for (const m of code.matchAll(/@import\s+([^;]+)/g)) issues.push({ file: rel(f), problem: '@import ' + m[1] });
   }
   if (f.endsWith('.html')) {

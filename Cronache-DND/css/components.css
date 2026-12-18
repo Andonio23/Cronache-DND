@@ -6457,3 +6457,31 @@ body.vsmap .aux:not(:has(#mctl, #flush:not([hidden]))) {
 .appver [data-brand="version"] {
   color: var(--gold2);
 }
+/* ================= Fase 11D · App installabile: banner di aggiornamento e «Installa GRIMORIO» (js/core/pwa.js) ================= */
+/* in alto al centro, sotto l'intestazione: non copre composer, barra a schede né comandi dello scontro */
+.pwaup {
+  position: fixed;
+  top: calc(var(--top-h) + env(safe-area-inset-top, 0px) + 8px);
+  left: 50%;
+  z-index: 40;
+  width: min(420px, calc(100vw - 16px));
+  transform: translateX(-50%);
+}
+.pwaup .toast p {
+  flex-basis: 160px;
+}
+.pwaup .tacts button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.pwai {
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+}
+.pwaios {
+  color: var(--mute);
+  border-left: 2px solid color-mix(in srgb, var(--acc) 55%, transparent);
+  padding-left: 8px;
+  overflow-wrap: anywhere;
+}

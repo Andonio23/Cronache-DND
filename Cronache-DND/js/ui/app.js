@@ -2,7 +2,7 @@
    CRONACHE — js/ui/app.js
    Applicazione
    Avvio dell'app, toast, aspetto, systemHtml, home e campagne, cassetti, impostazioni e
-   provider, import/export, chiavi cifrate, controlli audio e voce, PWA e tutti i listener
+   provider, import/export, chiavi cifrate, controlli audio e voce e tutti i listener
    degli eventi del DOM.
    Il codice è quello dell'originale, riga per riga; cambiano solo i riferimenti ad altri moduli
    (nome → Layer.nome) e l'import iniziale dei dati statici. Il corpo non è indentato di proposito.
@@ -1635,65 +1635,7 @@ Events.on('state', () => {
 Events.on('lobby', applyVista);
 applyVista();
 
-/* ================= PWA: icona, manifest in linea, uscita sicura ================= */
-const ICON =
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#0c0f12"/><g fill="none" stroke="#d9a441" stroke-width="14" stroke-linejoin="round" stroke-linecap="round"><path d="M256 66 421 161V351L256 446 91 351V161Z"/><path d="M256 130 372 330H140Z"/><path d="M256 66V130M256 130 91 161M256 130 421 161M421 161 372 330M91 161 140 330M421 351 372 330M91 351 140 330M256 446 372 330M256 446 140 330"/></g><text x="256" y="298" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="84" fill="#d9a441">20</text></svg>';
-(() => {
-  const addLink = (rel, href, extra) => {
-    const elem = document.createElement('link');
-    elem.rel = rel;
-    elem.href = href;
-    if (extra) Object.assign(elem, extra);
-    document.head.appendChild(elem);
-  };
-  const svg = 'data:image/svg+xml,' + encodeURIComponent(ICON);
-  addLink('icon', svg, { type: 'image/svg+xml' });
-  const png = size =>
-    new Promise(resolve => {
-      const img = new Image();
-      img.onload = () => {
-        try {
-          const elem = document.createElement('canvas');
-          elem.width = elem.height = size;
-          elem.getContext('2d').drawImage(img, 0, 0, size, size);
-          resolve(elem.toDataURL('image/png'));
-        } catch (err) {
-          resolve(null);
-        }
-      };
-      img.onerror = () => resolve(null);
-      img.src = svg;
-    });
-  (async () => {
-    const [value, value2, value3] = await Promise.all([png(192), png(512), png(180)]);
-    if (value3) addLink('apple-touch-icon', value3);
-    if (!/^https?:$/.test(location.protocol)) return;
-    const base = location.origin + location.pathname,
-      icons = [{ src: svg, sizes: 'any', type: 'image/svg+xml', purpose: 'any' }];
-    if (value) icons.push({ src: value, sizes: '192x192', type: 'image/png', purpose: 'any' });
-    if (value2)
-      icons.push(
-        { src: value2, sizes: '512x512', type: 'image/png', purpose: 'any' },
-        { src: value2, sizes: '512x512', type: 'image/png', purpose: 'maskable' }
-      );
-    const value4 = {
-      id: base,
-      name: Core.APP_BRAND.name,
-      short_name: Core.APP_BRAND.name,
-      description: Core.APP_BRAND.short,
-      lang: 'it',
-      start_url: base,
-      scope: base.slice(0, base.lastIndexOf('/') + 1),
-      display: 'standalone',
-      orientation: 'any',
-      background_color: '#0c0f12',
-      theme_color: '#0c0f12',
-      categories: ['games', 'entertainment'],
-      icons
-    };
-    addLink('manifest', 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(value4)));
-  })();
-})();
+/* ================= uscita sicura (icone, manifest e Service Worker: file statici + js/core/pwa.js, Fase 11D) ================= */
 /* non perdere una risposta in corso o un salvataggio non ancora scritto chiudendo la scheda per sbaglio */
 addEventListener('beforeunload', event => {
   if (UI.busy || Core.storage.pending()) {
@@ -1749,7 +1691,6 @@ Object.assign(UI, {
   importFile,
   growInput,
   keyMessage,
-  ICON,
   flushAll,
   vistaMode,
   applyVista,

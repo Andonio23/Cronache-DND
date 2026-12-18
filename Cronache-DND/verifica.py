@@ -2,10 +2,13 @@
 """Verifica automatica di Cronache-DND (eseguire: python3 verifica.py).
 Controlli: (a) file referenziati da index.html esistenti; (b) sintassi JS (node --check);
 (c) ogni id usato nei JS presente in index.html (o creato dai template JS);
-(d) nessun import/export ES6 né type="module".
+(d) nessun import/export ES6 né type="module";
+(e) app installabile (Fase 11D): sw.js registrato da uno script del progetto ('./sw.js'), SW_VERSION = APP_VERSION di
+    js/core/brand.js, precache con soli file esistenti che copre index.html, manifest e icone, PDF.js escluso
+    (si salva al primo uso), manifest.webmanifest valido con percorsi relativi.
 Le librerie di terzi in vendor/ caricate solo quando servono (PDF.js, Fase 9) sono «referenziate» se uno script
 del progetto ne cita il percorso relativo ('vendor/…js'): devono esistere e passare node --check come le altre."""
-import os, re, subprocess, sys, shutil
+import os, re, subprocess, sys, shutil, json
 from html.parser import HTMLParser
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -14,7 +17,7 @@ errors, warns = [], []
 
 class P(HTMLParser):
     def __init__(s):
-        super().__init__(); s.scripts = []; s.links = []; s.ids = set(); s.modules = []; s.inline = 0; s._in = False
+        super().__init__(); s.scripts = []; s.links = []; s.other = []; s.ids = set(); s.modules = []; s.inline = 0; s._in = False
     def handle_starttag(s, t, a):
         a = dict(a)
         if 'id' in a: s.ids.add(a['id'])
@@ -23,6 +26,7 @@ class P(HTMLParser):
             else: s._in = True; s.inline += 1
             if a.get('type') == 'module': s.modules.append(a.get('src', '<inline>'))
         if t == 'link' and a.get('rel') == 'stylesheet': s.links.append(a['href'])
+        elif t == 'link' and a.get('href'): s.other.append(a['href'])
     def handle_endtag(s, t):
         if t == 'script': s._in = False
 
@@ -43,6 +47,10 @@ lazy = set()
 for r in p.scripts:
     if r in local and not r.startswith('vendor/') and os.path.isfile(os.path.join(ROOT, r)):
         lazy.update(re.findall(r"""['"](vendor/[\w.-]+\.js)['"]""", open(os.path.join(ROOT, r), encoding='utf-8').read()))
+# Service Worker (Fase 11D): non è uno <script> della pagina, lo registra js/core/pwa.js con './sw.js'
+for r in p.scripts:
+    if r in local and os.path.isfile(os.path.join(ROOT, r)) and re.search(r"""['"]\./sw\.js['"]""", open(os.path.join(ROOT, r), encoding='utf-8').read()):
+        lazy.add('sw.js')
 for ref in sorted(lazy):
     ok = os.path.isfile(os.path.join(ROOT, ref))
     print(('  OK   ' if ok else '  MANCA'), ref, '(caricata su richiesta)')
@@ -108,6 +116,57 @@ for r in js_files:
     for m in re.finditer(r'^(import\b|export\b)[^\n]*', src, re.M):
         found += 1; errors.append('%s: %s' % (r, m.group(0)[:80]))
 print('  occorrenze trovate:', found)
+
+# (e) app installabile: Service Worker, precache e manifest
+print('== (e) App installabile (sw.js, precache, manifest)')
+def read(rel):
+    path = os.path.join(ROOT, rel)
+    return open(path, encoding='utf-8').read() if os.path.isfile(path) else ''
+norm = lambda ref: re.sub(r'^\./', '', ref)
+brand_v = re.search(r"""const APP_VERSION = ['"]([^'"]+)['"]""", read('js/core/brand.js'))
+sw = read('sw.js')
+sw_v = re.search(r"""const SW_VERSION = ['"]([^'"]+)['"]""", sw)
+if not sw:
+    errors.append('sw.js mancante')
+elif 'sw.js' not in lazy:
+    errors.append("sw.js non registrato: nessuno script del progetto cita './sw.js'")
+if not brand_v or not sw_v:
+    errors.append('versione non trovata (APP_VERSION in js/core/brand.js o SW_VERSION in sw.js)')
+else:
+    ok = brand_v.group(1) == sw_v.group(1)
+    print(('  OK   ' if ok else '  ERRORE'), 'APP_VERSION %s = SW_VERSION %s' % (brand_v.group(1), sw_v.group(1)))
+    if not ok: errors.append('versione disallineata: APP_VERSION %s, SW_VERSION %s' % (brand_v.group(1), sw_v.group(1)))
+block = re.search(r'const PRECACHE = \[(.*?)\];', sw, re.S)
+precache = re.findall(r"""['"]([^'"]+)['"]""", block.group(1)) if block else []
+if sw and not precache: errors.append('sw.js: elenco PRECACHE non trovato')
+for ref in precache:
+    if ref.startswith('/') or re.match(r'^[a-z]+:', ref): errors.append('precache con percorso non relativo: ' + ref)
+    elif ref != './' and not os.path.isfile(os.path.join(ROOT, norm(ref))): errors.append('precache: file inesistente ' + ref)
+    if re.search(r'vendor/pdf(\.worker)?\.min\.js$', ref): errors.append('precache: PDF.js va salvato solo al primo uso, non in installazione: ' + ref)
+cached = {norm(r) for r in precache}
+need = {norm(r) for r in local + p.other if not re.match(r'^(https?:|data:)', r)} | {'index.html'}
+manifest_ref = next((norm(r) for r in p.other if r.endswith('.webmanifest')), None)
+if not manifest_ref: errors.append('index.html: manca <link rel="manifest">')
+else:
+    try:
+        mf = json.loads(read(manifest_ref) or 'null')
+        if not isinstance(mf, dict): raise ValueError('vuoto')
+        for key in ('start_url', 'scope'):
+            if mf.get(key) != './': errors.append('manifest: %s deve essere "./" (trovato %r)' % (key, mf.get(key)))
+        icons = mf.get('icons') or []
+        if not any('maskable' in str(i.get('purpose', '')) for i in icons): errors.append('manifest: manca un\'icona maskable')
+        for icon in icons:
+            src = str(icon.get('src', ''))
+            if src.startswith('/') or re.match(r'^[a-z]+:', src): errors.append('manifest: icona con percorso non relativo ' + src)
+            elif not os.path.isfile(os.path.join(ROOT, norm(src))): errors.append('manifest: icona inesistente ' + src)
+            need.add(norm(src))
+    except ValueError as err:
+        errors.append('manifest.webmanifest non è JSON valido: %s' % err)
+missing_pc = sorted(r for r in need if r not in cached)
+for r in missing_pc: errors.append('precache di sw.js: manca ' + r)
+print('  precache: %d file (%d KB), PDF.js %s; file di index.html e del manifest non in precache: %d'
+      % (len(precache), sum(os.path.getsize(os.path.join(ROOT, norm(r))) for r in precache if r != './' and os.path.isfile(os.path.join(ROOT, norm(r)))) // 1024,
+         'INCLUSO (errore)' if any('vendor/pdf' in r for r in precache) else 'escluso (al primo uso)', len(missing_pc)))
 
 print()
 for w in warns: print('AVVISO:', w)

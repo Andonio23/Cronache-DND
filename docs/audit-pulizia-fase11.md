@@ -153,6 +153,7 @@ Funzionalità: nessuna toccata. Aspetto: 0 differenze di stile calcolato sugli e
 - **Catena storica `audit_cronache.py`** (+ `compare_js.js`, `compare_css.js`, `cascade_check.py`): inutilizzabile senza il
   file unico originale; archiviarla (es. `strumenti-audit/storico/`) aggiornando `README.md`. `jsdecl.js` deve restare.
 - **`Cronache-DND/AUDIT.md`**: spostarlo in `docs/` (aggiornando il README degli strumenti) così non viene pubblicato.
+  → *Fatto nella 11D*: ora è `docs/AUDIT.md`.
 - **`seeded`** di mappa e palco: due generatori diversi con lo stesso nome; rinominarli è sicuro, unificarli cambierebbe i disegni.
 
 ## Spunti tecnici per 11D–11E

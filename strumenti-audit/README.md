@@ -1,6 +1,6 @@
 # Strumenti di audit
 
-Rieseguono i 5 controlli descritti in `Cronache-DND/AUDIT.md`.
+Rieseguono i 5 controlli descritti in `docs/AUDIT.md` (spostato fuori dalla cartella pubblicata nella Fase 11D).
 
 ## Strategia a due velocità (Fase 11+)
 
@@ -8,6 +8,9 @@ Rieseguono i 5 controlli descritti in `Cronache-DND/AUDIT.md`.
   Chromium headless via `file://` (Home GRIMORIO senza errori, portali, Avventura Rapida, un'azione in cronaca, un d20,
   Menu ≡ aperto e chiuso, nessuno sbordo a 390×844) e controllo che `git status` non cambi. Circa 7 secondi, nessun file
   scritto, codice di uscita 0 solo con 0 errori.
+- **Check del micro-step (a parte):** `python strumenti-audit/check_fase11b.py` (storage, backup, Wake Lock) e
+  `python strumenti-audit/check_fase11d.py` (app installabile su un server HTTP locale: manifest e icone, Service Worker,
+  precache senza PDF.js, offline reale, banner di aggiornamento a 390×844, zero richieste esterne, parità di versione).
 - **Completa (a fine milestone / prima di una beta al tavolo):** `python strumenti-audit/audit_progetto.py` — tutti i
   controlli statici e tutte le suite runtime descritte qui sotto.
 

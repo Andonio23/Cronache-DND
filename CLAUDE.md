@@ -362,3 +362,35 @@ prima di passare al checkpoint successivo.
 - **Wake Lock** (`js/core/wake-lock.js`, `Core.WakeLock`, interruttore `#wlt`, chiave `grimorio_wakelock`, attivo di
   default): solo in partita e a scheda visibile, rilasciato in Home; senza `navigator.wakeLock` solo una nota.
 - La verifica è `strumenti-audit/check_fase11b.py` (separata da `smoke_check.py`).
+
+## 17. Fase 11D: app installabile, Service Worker prudente e font locali
+- **Manifest statico** `manifest.webmanifest` (`start_url` e `scope` `"./"`, icone relative) e **icone PNG** in
+  `assets/icons/` (`icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon-180.png`, dall'emblema di
+  `Core.APP_BRAND` su `--bg`); collegati in `index.html` con percorsi `./…`. Niente più manifest o icone generati in JS.
+- **Font locali**: `css/fonts.css` (`@font-face` relativi, `font-display: swap`) con i `.woff2` latin + latin-ext di
+  Cinzel 600/700, Cormorant Garamond 500/600, Figtree 400/600 in `assets/fonts/` (licenza `OFL.txt`). Zero CDN: la CSP ha
+  `style-src 'self' file: 'unsafe-inline'`, `font-src 'self' file:`, `manifest-src 'self' data:`, `worker-src 'self'`.
+- **`sw.js`** (radice dell'app, non è uno `<script>` della pagina): `SW_VERSION` = `APP_VERSION` di `js/core/brand.js`
+  (si cambiano **insieme**: lo controlla `verifica.py`), cache `grimorio-v<versione>`, `PRECACHE` = app shell (ogni file
+  di `index.html`, manifest, icone, font). **Ogni nuovo script, foglio di stile o asset caricato all'avvio va aggiunto a
+  `PRECACHE`** (`verifica.py` segnala quelli mancanti e i file inesistenti). PDF.js resta fuori: cache-first al primo uso.
+  Niente `skipWaiting` automatico; fetch solo GET dello stesso sito (provider IA, ElevenLabs, PeerJS mai intercettati),
+  network-first per HTML/JS/CSS/JSON/manifest, cache-first per font, icone e `vendor/`.
+- **`js/core/pwa.js`** (`Core.Pwa`, dopo `js/ui/app.js`): registra `./sw.js` solo su `https:` o `localhost` /
+  `127.0.0.1` (su `file://` nulla), banner `#pwaup` («Aggiorna» `#pwago` → `SKIP_WAITING` e ricarica solo al
+  `controllerchange`, rinviata se `UI.busy`, `Engine.rolling` o salvataggi in sospeso; «Dopo» `#pwalater`), pulsante
+  `#pwai` «Installa GRIMORIO» solo dopo `beforeinstallprompt` e nota iOS `#pwaios` (Menu ≡ → Impostazioni & Esporta).
+- La verifica è `strumenti-audit/check_fase11d.py` (server HTTP locale, sottocartella e radice `/`, offline reale).
+
+## 18. Revisione Critica del Diff (Obbligatoria prima di ogni Commit)
+Prima di **ogni** commit si rilegge il proprio `git diff` (`git diff --stat` + ispezione riga per riga) con questa checklist:
+1. **Segreti & Isolamento Master:** nessun campo sensibile (`dmNotes`, `secretPlot`, `clocks`, `scriptCampaign`, PDF,
+   chiavi API) può trapelare verso `client`, `display`, backup o log.
+2. **CSP & Zero CDN:** solo percorsi relativi (`./...`), zero nuovi CDN/domini esterni, parità tra `Core.APP_VERSION` e
+   `SW_VERSION` in `sw.js`.
+3. **UI & Temi:** zero nuovi colori esadecimali fissi fuori da `css/theme.css` (canvas sempre via `Core.themeRgb`), target
+   touch `>= 44px` e zero overflow su `390x844`.
+4. **Pulizia incrementale & Fine riga:** nessun codice morto, listener duplicato o `console.log` dimenticato; rispettare
+   CRLF/LF originali e non toccare `vendor/` fuori necessità.
+5. **Test a due velocità:** `verifica.py` + `smoke_check.py` + check del micro-step ad ogni intervento (`audit_progetto.py`
+   completo alle milestone).

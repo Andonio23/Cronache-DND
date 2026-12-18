@@ -6,7 +6,7 @@ Controlli:
   1. `python Cronache-DND/verifica.py` termina con codice 0;
   2. una sola sessione Chromium headless via file:// (stesse convenzioni di runtime_*.py: nessuna rete reale, casualità
      fissata, nessun provider IA, quindi risponde il Narratore offline):
-     - Home senza errori di console né pageerror (si ignorano solo i font remoti bloccati offline);
+     - Home senza errori di console né pageerror (i font sono locali dalla Fase 11D: nessuna richiesta esterna);
      - marchio GRIMORIO e i 4 portali della Taverna;
      - Avventura Rapida con un archetipo;
      - un'azione inviata in cronaca e un d20 dal 🎲 Tiro rapido;
@@ -41,8 +41,8 @@ SEED = r"""
   try { localStorage.setItem('cr_voce', JSON.stringify({ on: false })); } catch (e) {}
 })();
 """
-# avvisi attesi offline: i font di Google bloccati dal test (la pagina ripiega sui font di sistema)
-OFFLINE_NOISE = ('fonts.googleapis', 'fonts.gstatic', 'Failed to load resource', 'net::ERR_')
+# avvisi di rete bloccata attesi offline (dalla Fase 11D nessuna richiesta esterna parte al caricamento)
+OFFLINE_NOISE = ('Failed to load resource', 'net::ERR_')
 LAST = "(Cronache.Core.game.log.at(-1) || {}).t || ''"
 OVERFLOW = "document.documentElement.scrollWidth - innerWidth"
 
@@ -160,10 +160,7 @@ async def browser_session():
             check('390×844: nessuno sbordo orizzontale (scrollWidth <= innerWidth) in partita e sulla Home', play <= 0 and home <= 0, {'partita': play, 'home': home})
 
             check('nessun errore di console o pageerror durante tutta la sessione', not console, console[:5])
-            fonts = [u for u in external if 'fonts.g' in u]
-            other = [u for u in external if 'fonts.g' not in u]
-            check('nessuna richiesta di rete in partita solo-offline (font remoti esclusi)', not other, other[:5])
-            if fonts: print(f'  ..  {len(fonts)} richieste ai font remoti bloccate (attese offline)')
+            check('nessuna richiesta di rete esterna (font locali, zero CDN)', not external, external[:5])
         finally:
             await browser.close()
 

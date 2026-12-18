@@ -6,8 +6,9 @@
    L'emblema usa solo currentColor (e un riempimento a bassa opacità dello stesso colore): segue il tema attivo
    senza colori fissi. Nessuna risorsa esterna.
    Fase 11B: APP_VERSION è l'UNICA costante di versione dell'applicazione (Core.APP_VERSION = Core.APP_BRAND.version):
-   la usano il backup completo (appVersion), il Menu ≡ → Impostazioni & Esporta ([data-brand="version"]) e, da 11C,
-   il Service Worker e «Segnala problema». Per un rilascio si cambia solo questa riga.
+   la usano il backup completo (appVersion), il Menu ≡ → Impostazioni & Esporta ([data-brand="version"]) e il futuro
+   «Segnala problema». Per un rilascio si cambia questa riga INSIEME a SW_VERSION di sw.js (Fase 11D: nome della cache
+   del Service Worker; verifica.py controlla che coincidano).
    ===================================================================================== */
 (function (C) {
 'use strict';
