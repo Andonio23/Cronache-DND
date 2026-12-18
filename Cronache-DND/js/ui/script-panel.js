@@ -62,7 +62,7 @@ function trackerHtml() {
  <div class="scrnav" role="group" aria-label="${book ? 'Capitoli del libro' : 'Scene del copione'}"><button type="button" data-scr="prev" aria-label="${kind} precedente"${i <= 0 ? ' disabled' : ''}>◀ Prec.</button><button type="button" data-scr="intro" class="pri">${book ? '📜 Pubblica Selezione / Intro in Cronaca' : '📜 Narra Intro Scena'}</button><button type="button" data-scr="next" aria-label="${last ? 'Concludi il copione' : kind + ' successiva'}"${script.ended ? ' disabled' : ''}>Succ. ▶</button></div>
  ${scene.encounter ? `<button type="button" data-scr="fight" class="scrf">⚔ Avvia scontro: ${escapeHtml(foesLabel(scene.encounter))}${scene.encounter.mapName ? ' · ' + escapeHtml(scene.encounter.mapName) : ''}</button>` : ''}
  ${details}
- <small class="rgnote">🔒 Solo su questo dispositivo: ${book ? 'il libro non arriva' : 'il copione non arriva'} mai a Giocatori e Schermo Tavolo, che vedono solo ciò che pubblichi in cronaca.${AI.bookOnly() ? ' Modalità «0 IA — Solo Libro»: nessuna chiamata all’IA.' : ' Con una chiave API il Narratore avanza da solo quando la condizione è soddisfatta.'}</small>`;
+ <small class="rgnote">🔒 Solo su questo dispositivo: ${book ? 'il libro non arriva' : 'il copione non arriva'} mai a Giocatori e Schermo Tavolo, che vedono solo ciò che pubblichi in cronaca.${AI.bookOnly() ? ' Modalità «0 IA — Solo Libro»: nessuna chiamata all’IA.' : ' Con una chiave IA il Narratore avanza da solo quando la condizione è soddisfatta.'}</small>`;
 }
 const shown = new Map();
 function renderScriptPanel() {

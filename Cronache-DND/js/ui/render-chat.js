@@ -339,6 +339,8 @@ function formatNarrator(text, aside) {
 }
 const TYPING_BUBBLE = '<div class="m dm typ" aria-label="Il Narratore sta scrivendo"><i></i><i></i><i></i></div>';
 const TYPING_DOTS = '<span class="typ" aria-label="Il Narratore sta scrivendo"><i></i><i></i><i></i></span>';
+/* attesa della narrazione (Fase 10): i tre puntini più uno scheletro di righe che «respira» finché arriva il testo */
+const LIVE_WAIT = TYPING_DOTS + '<span class="skel" aria-hidden="true"><i></i><i></i><i></i></span>';
 /* testo mostrabile durante lo streaming: niente ragionamento interno, niente tag non ancora chiusi, niente grassetto a metà */
 function streamSafe(text) {
   text = AI.stripThinking(text, true);
@@ -352,7 +354,7 @@ function liveBubble(aside, view) {
   $('.typ')?.remove();
   const elem = document.createElement('div');
   elem.className = 'm nw ' + (aside ? 'aside' : 'dm') + ' live';
-  elem.innerHTML = TYPING_DOTS;
+  elem.innerHTML = LIVE_WAIT;
   logEl.appendChild(elem);
   logEl.scrollTop = logEl.scrollHeight;
   let txt = '',
@@ -361,7 +363,7 @@ function liveBubble(aside, view) {
     paintTimer = null;
     const text = streamSafe(view ? view(txt) : txt),
       near = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 160;
-    elem.innerHTML = text ? formatNarrator(text, aside) : TYPING_DOTS;
+    elem.innerHTML = text ? formatNarrator(text, aside) : LIVE_WAIT;
     if (near) logEl.scrollTop = logEl.scrollHeight;
   };
   return {
@@ -373,7 +375,7 @@ function liveBubble(aside, view) {
       txt = '';
       clearTimeout(paintTimer);
       paintTimer = null;
-      elem.innerHTML = TYPING_DOTS;
+      elem.innerHTML = LIVE_WAIT;
     },
     done() {
       clearTimeout(paintTimer);
@@ -600,8 +602,15 @@ async function reply(extra, auto, isQuestion) {
     live && live.done();
     Media.VoceBardo.stop();
     if (Core.game === session) {
-      UI.showError(err.stopped ? 'Generazione interrotta. Premi "Rigenera risposta" per riprovare.' : err.message);
+      /* doppio fallimento (dopo l'auto-retry silenzioso di AI.askAI): messaggio chiaro e «Riprova», nessun gergo */
+      UI.showError(err.stopped ? 'Generazione interrotta. Premi "Rigenera risposta" per riprovare.' : AI.friendlyError(err));
       $('#st').textContent = '';
+      if (!err.stopped && !/Solo Libro/.test(err.message || '') && document.body.dataset.v === 'play')
+        UI.Toast.show(AI.friendlyError(err), {
+          kind: 'err',
+          timeout: 10000,
+          actions: [{ label: 'Riprova', primary: true, run: () => !busy && Core.game === session && reply(extra, auto, isQuestion) }, { label: 'Chiudi' }]
+        });
     }
   } finally {
     genController = null;

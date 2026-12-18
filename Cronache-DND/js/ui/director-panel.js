@@ -70,7 +70,7 @@ function renderSecretDirection() {
   setField($('#sptwist'), sp.twist);
   $('#spsown').textContent = sp.clues.length
     ? `Indizi già seminati: ${sp.sown.length} di ${sp.clues.length}${sp.sown.length ? ' (' + sp.sown.map(i => i + 1).join(', ') + ')' : ''}.`
-    : 'Nessun indizio: con una chiave API il Narratore riempie la scheda alla prima risposta.';
+    : 'Nessun indizio: con una chiave IA il Narratore riempie la scheda alla prima risposta.';
   const clocks = Core.game.clocks || [];
   $('#rgclk').innerHTML = clocks.length
     ? clocks.map(clockRow).join('')
@@ -102,7 +102,7 @@ function editPlot(field, value) {
 async function generatePlot() {
   if (plotBusy || !usable()) return;
   if (!UI.hasProvider()) {
-    plotStatus = '⚠ Serve una chiave API attiva: aprila in Impostazioni. Senza chiave puoi scrivere la scheda a mano.';
+    plotStatus = '⚠ Serve una chiave IA attiva: aggiungila in Impostazioni. Senza chiave puoi scrivere la scheda a mano.';
     return renderSecretDirection();
   }
   plotBusy = true;

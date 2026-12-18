@@ -5099,3 +5099,259 @@ body[data-remote="display"] .hbx {
     flex: 1 1 100%;
   }
 }
+/* ================= Fase 10 · GRIMORIO: marchio, portale d'ingresso cinematografico, attese e transizioni =================
+   Solo variabili del tema (css/theme.css) e color-mix fra di esse; ogni animazione si spegne con prefers-reduced-motion. */
+.hfx {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+#home > .wrap {
+  position: relative;
+  z-index: 3;
+}
+[data-v="home"] #home,
+[data-v="play"] #play,
+[data-v="ed"] #ed {
+  animation: gfade 0.34s ease-out;
+}
+@keyframes gfade {
+  from {
+    opacity: 0;
+  }
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 2.4vw, 22px);
+  margin: 0 0 10px;
+}
+.bcrest {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: clamp(64px, 9vw, 96px);
+  aspect-ratio: 1;
+  color: var(--acc);
+  filter: drop-shadow(0 0 14px color-mix(in srgb, var(--acc) 35%, transparent));
+}
+.bcrest svg,
+.fcrest svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.brand .btxt {
+  min-width: 0;
+}
+.brand h1 {
+  margin: 0;
+  letter-spacing: 0.12em;
+  font-size: clamp(40px, 7vw, 84px);
+}
+.tagl {
+  margin: 2px 0 0;
+  font: italic 600 clamp(17px, 2.2vw, 24px) / 1.2 var(--serif);
+  color: var(--gold2);
+  letter-spacing: 0.03em;
+}
+.hspot {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+#home .hspot .d20 {
+  max-width: 170px;
+}
+.hfeat {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  max-width: 360px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--acc) 38%, var(--line));
+  border-radius: 14px 4px 14px 4px;
+  background:
+    radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--acc) 12%, transparent), transparent 60%),
+    linear-gradient(180deg, color-mix(in srgb, var(--panel) 92%, var(--ink)), var(--panel2));
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--shade) 35%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--gold2) 7%, transparent);
+}
+.hfeat:empty {
+  display: none;
+}
+.hfk {
+  font: 600 11px var(--sans);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--acc);
+}
+.hft {
+  font: 700 calc(var(--fs) + 5px) / 1.2 var(--cin);
+  color: var(--gold2);
+}
+.hfs {
+  margin: 0;
+  font: italic 500 calc(var(--fs) + 2px) / 1.35 var(--serif);
+  color: color-mix(in srgb, var(--ink) 82%, var(--mute));
+}
+.hfeat .scm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.hfeat .scm > span {
+  font-size: 11.5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--mute);
+}
+.hfeat .hfm {
+  color: var(--gold2);
+  border-color: color-mix(in srgb, var(--acc) 30%, var(--line));
+}
+.hfeat button {
+  justify-self: start;
+  min-height: 44px;
+  margin-top: 4px;
+}
+.hfb {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 4px 0 18px;
+}
+.hfb li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--acc) 22%, var(--line));
+  background: color-mix(in srgb, var(--panel) 80%, transparent);
+  color: color-mix(in srgb, var(--ink) 88%, var(--mute));
+  font-size: calc(var(--fs) - 1px);
+  backdrop-filter: blur(3px);
+}
+.paths .pic {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--acc);
+  border: 1px solid color-mix(in srgb, var(--acc) 35%, transparent);
+  background: radial-gradient(circle, color-mix(in srgb, var(--acc) 14%, transparent), transparent 70%);
+}
+.paths .pic svg {
+  width: 26px;
+  height: 26px;
+}
+.paths [data-path] {
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.paths [data-path]:hover:not([aria-selected="true"]) {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--acc) 55%, var(--line));
+}
+.paths [data-path][aria-selected="true"] .pic {
+  color: var(--gold2);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--acc) 35%, transparent);
+}
+#home .foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.fcrest {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  color: var(--acc);
+  opacity: 0.85;
+}
+#home .foot b {
+  font: 600 calc(var(--fs) - 0.5px) var(--cin);
+  letter-spacing: 0.08em;
+  color: var(--gold2);
+}
+/* scheletro di righe nell'attesa del Narratore */
+.skel {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+.skel i {
+  display: block;
+  height: 10px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--ink) 6%, transparent) 0%, color-mix(in srgb, var(--acc) 16%, transparent) 50%, color-mix(in srgb, var(--ink) 6%, transparent) 100%);
+  background-size: 220% 100%;
+  animation: skel 1.4s ease-in-out infinite;
+}
+.skel i:nth-child(2) {
+  width: 86%;
+  animation-delay: 0.15s;
+}
+.skel i:nth-child(3) {
+  width: 62%;
+  animation-delay: 0.3s;
+}
+@keyframes skel {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -120% 0;
+  }
+}
+@media (max-width: 860px) {
+  .hspot .hfeat {
+    max-width: none;
+  }
+  .brand h1 {
+    letter-spacing: 0.08em;
+  }
+  #home .hero {
+    gap: 14px;
+    padding-top: 18px;
+  }
+  #home .orn {
+    display: none;
+  }
+  /* telefono: i badge scorrono su una riga sola, i portali restano a portata di pollice */
+  .hfb {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-bottom: 12px;
+    padding-bottom: 2px;
+  }
+  .hfb li {
+    flex: none;
+  }
+  .hfeat .hfs {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-v="home"] #home,
+  [data-v="play"] #play,
+  [data-v="ed"] #ed,
+  .skel i {
+    animation: none;
+  }
+  .paths [data-path] {
+    transition: none;
+  }
+  .paths [data-path]:hover:not([aria-selected="true"]) {
+    transform: none;
+  }
+}

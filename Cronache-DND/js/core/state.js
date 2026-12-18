@@ -51,6 +51,10 @@ const blankCharacter = () => ({
   occhi: '',
   pelle: '',
   capelli: '',
+  /* Aspetto Fisico (Fase 10): corporatura, cicatrici e tratti distintivi, oltre a occhi e capelli */
+  corporatura: '',
+  cicatrici: '',
+  tratti: '',
   aspetto: '',
   car: Object.fromEntries(ABILITIES.map(ability => [ability, 10])),
   ts: Object.fromEntries(ABILITIES.map(ability => [ability, false])),
@@ -111,6 +115,9 @@ const SHORT_FIELDS = [
   'occhi',
   'pelle',
   'capelli',
+  'corporatura',
+  'cicatrici',
+  'tratti',
   'velocita'
 ];
 const LONG_FIELDS = [

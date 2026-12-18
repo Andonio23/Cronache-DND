@@ -771,7 +771,7 @@ async function importFile(file) {
       $('#st').textContent =
         `${added === 1 ? '1 personaggio aggiunto' : added + ' personaggi aggiunti'} ai tuoi personaggi`;
   } catch (item) {
-    toast('File non valido: scegli una campagna, un personaggio o un backup esportati da Cronache.', 'err');
+    toast('File non valido: scegli una campagna, un personaggio o un backup esportati da GRIMORIO (o da Cronache).', 'err');
   }
 }
 
@@ -1679,9 +1679,9 @@ const ICON =
       );
     const value4 = {
       id: base,
-      name: 'Cronache',
-      short_name: 'Cronache',
-      description: 'D&D 5e con un Narratore IA, nel browser.',
+      name: Core.APP_BRAND.name,
+      short_name: Core.APP_BRAND.name,
+      description: Core.APP_BRAND.short,
       lang: 'it',
       start_url: base,
       scope: base.slice(0, base.lastIndexOf('/') + 1),

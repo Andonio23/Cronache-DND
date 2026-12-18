@@ -1,7 +1,7 @@
 /* =====================================================================================
-   CRONACHE — js/ui/onboarding.js
-   Schermata iniziale «Taverna»: i quattro percorsi (Avventura Rapida, Crea Eroe o Continua,
-   Multigiocatore & Schermo Tavolo, Campagne Pronte & Copioni), la galleria degli 8 Archetipi pronti (data/archetypes.js)
+   GRIMORIO — js/ui/onboarding.js
+   Portale d'ingresso (Fase 10, già «Taverna»): i quattro portali (Avventura Rapida, Campagne & PDF, Crea il tuo Eroe,
+   Tavolo & Amici; gli id e i data-path della Fase 4 restano), la card «Storia in evidenza» (#hfeat), la galleria degli 8 Archetipi pronti (data/archetypes.js)
    e l'avvio in un clic di una partita con l'archetipo scelto: il personaggio entra nei tuoi
    personaggi, la campagna nasce con la regia «Narratore IA» e si apre con l'incipit offline
    dell'archetipo, senza attendere l'IA (che, se c'è un provider, scrive la trama segreta in
@@ -139,7 +139,7 @@ function quickStart(id) {
   if (!arch || starting || UI.busy || Engine.rolling || AI.aiWork) return false;
   UI.showError('');
   if (Core.campaignIndex.length >= 30) {
-    UI.showError('Hai raggiunto il limite di 30 campagne: eliminane una dalla lista «Crea Eroe o Continua».');
+    UI.showError('Hai raggiunto il limite di 30 campagne: eliminane una dalla lista «Crea il tuo Eroe».');
     showPath('c');
     return false;
   }
@@ -435,7 +435,7 @@ function startScript(module, opts = {}) {
   if (!module || starting || UI.busy || Engine.rolling || AI.aiWork) return false;
   UI.showError('');
   if (Core.campaignIndex.length >= 30) {
-    UI.showError('Hai raggiunto il limite di 30 campagne: eliminane una dalla lista «Crea Eroe o Continua».');
+    UI.showError('Hai raggiunto il limite di 30 campagne: eliminane una dalla lista «Crea il tuo Eroe».');
     showPath('c');
     return false;
   }
@@ -478,6 +478,26 @@ function startScript(module, opts = {}) {
   return true;
 }
 
+/* ================= Storia in evidenza (Fase 10): anteprima compatta nella Home ================= */
+/* cambia ogni giorno, tra le 8 Storie Pronte; un clic apre «Campagne & PDF» con la storia già scelta */
+const featuredScript = () => CAMPAIGNS[Math.floor(Date.now() / 86400000) % CAMPAIGNS.length];
+function renderFeatured() {
+  const box = $('#hfeat'),
+    module = featuredScript();
+  if (!box || !module) return;
+  const fights = module.scenes.filter(scene => scene.encounter).length;
+  box.innerHTML = `<small class="hfk">Storia in evidenza</small><b class="hft">${escapeHtml(module.title)}</b><span class="scm"><span class="sck" data-cat="${escapeHtml(module.category)}">${escapeHtml(categoryLabel(module))}</span><span class="hfm">${escapeHtml(module.tone)}</span><span>${sceneCount(module)} · ${fights} scontri</span></span><p class="hfs">${escapeHtml(module.subtitle)}</p><button type="button" class="pri" data-hfeat="${module.id}">📜 Scopri l'avventura</button>`;
+}
+$('#hfeat')?.addEventListener('click', event => {
+  const button = event.target.closest('[data-hfeat]');
+  if (!button) return;
+  showPath('s');
+  showScriptView('lib');
+  filterScripts('tutte');
+  selectScript(button.dataset.hfeat);
+  $('#scp').scrollIntoView({ block: 'nearest', behavior: Core.prefersReducedMotion() ? 'auto' : 'smooth' });
+});
+
 /* ================= multigiocatore dalla home ================= */
 $('#hhost').onclick = () => {
   if (!Core.game.started) {
@@ -498,6 +518,7 @@ $('#htv').onclick = () => {
 renderGallery();
 modeOptions();
 renderScripts();
+renderFeatured();
 showScriptView('lib');
 heroOptions();
 /* la nota sotto «Entra nell'Avventura» cambia quando si aggiunge o si toglie una chiave */
@@ -513,5 +534,5 @@ Events.on('state', () => {
 });
 
 /* ----- esportazione nel namespace ----- */
-Object.assign(UI, { showPath, renderGallery, selectArch, quickStart, renderScripts, selectScript, showScriptView, startScript, filterScripts, readPdf });
+Object.assign(UI, { renderFeatured, showPath, renderGallery, selectArch, quickStart, renderScripts, selectScript, showScriptView, startScript, filterScripts, readPdf });
 })(window.Cronache);

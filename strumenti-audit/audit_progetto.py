@@ -26,7 +26,10 @@ Riesegue tutti gli altri controlli sul solo progetto:
      [AVANZA_SCENA] nel piano <regia>, riquadro «Copione Attivo», isolamento del copione su Giocatore e Schermo Tavolo)
      e della Fase 9 (runtime_fase9.py: 8 Storie Pronte con filtri per tipologia, PDF reale letto da PDF.js in capitoli
      con le pagine, Navigatore Capitoli e pubblicazione di un brano, «0 IA — Solo Libro» senza fetch, «Regola Ferrea»
-     a 0.15 con il solo capitolo attivo, libro assente da Giocatore e Schermo Tavolo), con 0 errori in console
+     a 0.15 con il solo capitolo attivo, libro assente da Giocatore e Schermo Tavolo) e della Fase 10 (runtime_fase10.py:
+     marchio «GRIMORIO», portale d'ingresso con 4 portali e canvas d'atmosfera sospeso fuori dalla Home, Aspetto Fisico
+     nel prompt, auto-retry silenzioso, dadi 3D teatrali, Sound Engine, profili voce fino a 2.0x, palcoscenico, Mappa
+     del Mondo, Paper-Doll, Codex Vivo, Schermo Tavolo TV cinematografico, isolamento e viewport), con 0 errori in console
   5. portabilità (portability.js) e analisi come script classici (acorn)
 uso: python audit_progetto.py [<cartella Cronache-DND> [<cartella output report>]]
    (senza argomenti: ../Cronache-DND accanto a questa cartella e report in strumenti-audit/report)
@@ -181,6 +184,10 @@ def point4():
     py('runtime_fase9.py', os.path.join(PROJ, 'index.html'), f9_out, os.path.join(OUTDIR, 'screenshot-fase9'), check=False)
     f9 = json.load(open(f9_out, encoding='utf-8')) if os.path.exists(f9_out) else {'controlli': [], 'errori': ['runtime_fase9.py non ha prodotto risultati']}
     errs += ['fase 9: ' + e for e in f9['errori']]
+    f10_out = os.path.join(WORK, 'fase10.json')
+    py('runtime_fase10.py', os.path.join(PROJ, 'index.html'), f10_out, os.path.join(OUTDIR, 'screenshot-fase10'), check=False)
+    f10 = json.load(open(f10_out, encoding='utf-8')) if os.path.exists(f10_out) else {'controlli': [], 'errori': ['runtime_fase10.py non ha prodotto risultati']}
+    errs += ['fase 10: ' + e for e in f10['errori']]
     add('4', [
         f"Chromium headless via file://: {sum(f in local_loaded for f in expected)}/{len(expected)} file CSS/JS caricati, window.Cronache con i livelli {rt['project']['has_namespace']}",
         f"{len(rt['project']['states'])} stati dell'interfaccia percorsi senza errori",
@@ -196,8 +203,10 @@ def point4():
         f"Fase 7 (Regia narrativa profonda: piano <regia> filtrato da cronaca DOM, registro, voce e da ogni prefisso dello streaming, anche con tag non chiusi; Orologi di Tensione aperti e fatti avanzare dal piano, scheda segreta riempita senza chiamate in più, indizi seminati, atto, profili di voce dei PNG, «Rigenera» che annulla il piano; secretPlot, clocks e piano assenti da stato, DOM, archivi e messaggi di Giocatore e Schermo Tavolo; prompt con scheda segreta, orologi, PNG in scena, Fail Forward, Anti-Cliché e Anti-Metagioco; pannello «Regia segreta» nel Menu ≡ con orologi ±, «Genera / Rigenera Trama Segreta» in una chiamata, persistenza, dati non fidati ripuliti, target da 44px): {sum(c['ok'] for c in f7['controlli'])}/{len(f7['controlli'])} controlli superati",
         f"Fase 8 (Campagne Pronte Multi-Scena & Narratore Fedele al Copione: quarto percorso della Taverna con le Storie Pronte a scene complete (readAloud, dmNotes, PNG, condizione e scena successiva, scontro SRD, 3 azioni), scelta dell'eroe tra Archetipi e personaggi, avvio nella Scena 1 con introduzione e azioni dedicate anche offline; [AVANZA_SCENA] nel piano <regia> o nel testo porta alla scena successiva senza mai comparire in cronaca, registro, streaming o voce, «Rigenera» lo annulla, l'ultima scena chiude il copione; riquadro «Copione Attivo» nel Menu ≡ con Scena X di Y, note segrete, ◀ Prec. / Succ. ▶, «📜 Narra Intro Scena» e scontro preconfigurato; copione personale incollato e diviso in scene, prompt con il vincolo di fedeltà e la sola scena corrente; scriptCampaign e note assenti da stato, DOM, archivi e messaggi di Giocatore e Schermo Tavolo; telefono 390×844 con target da 44px): {sum(c['ok'] for c in f8['controlli'])}/{len(f8['controlli'])} controlli superati",
         f"Fase 9 (Caricamento PDF completo, «0 IA — Solo Libro», «Regola Ferrea (0 Inventiva)» e 8 Storie Pronte: 2 One-Shot, 2 Campagne Brevi, 2 Campagne Lunghe e 2 Episodiche con autore, ispirazione e licenza, filtri per tipologia nella Taverna, avvio giocabile senza IA anche con una chiave salvata; PDF reale di 7 pagine letto da PDF.js caricato su richiesta e senza Web Worker, barra di avanzamento, capitoli dai titoli con «Cap. N • Pag. a-b», indice escluso, sillabazione ricomposta, lettore di riserva in puro JS, .md e .txt a blocchi da ~3.500 caratteri; Navigatore Capitoli nel Menu ≡ con anteprima, cambio capitolo e «📜 Pubblica Selezione / Intro in Cronaca»; Regola Ferrea a temperatura 0.15 con il solo capitolo attivo e il divieto di inventare, Regia Adattiva normale, nessuna fetch ai provider in 0 IA; libro, capitoli, pagine e nome del file assenti da stato, DOM, archivi e messaggi di Giocatore e Schermo Tavolo; target da 44px e telefono 390×844): {sum(c['ok'] for c in f9['controlli'])}/{len(f9['controlli'])} controlli superati",
+        f"Fase 10 (Rebranding «GRIMORIO» e rinnovamento cinematografico, sonoro e interattivo: marchio centralizzato con emblema runico, portale d'ingresso con 4 portali, canvas d'atmosfera solo sulla Home e fermo con prefers-reduced-motion, Storia in evidenza, Aspetto Fisico nel prompt fin dal primo turno, auto-retry silenzioso e «Riprova» senza gergo, scheletro d'attesa e le altre funzioni dei Checkpoint 10B–10D): {sum(c['ok'] for c in f10['controlli'])}/{len(f10['controlli'])} controlli superati",
         f"Regista Narrativo Naturale (frasi riconosciute e trappole narrative, card «Tira Prova» da un Giocatore remoto, scontro con i due tracker, annulla/CD/bersaglio, intenti IA, fase d'iniziativa con tiro virtuale e dado fisico): {sum(c['ok'] for c in rg['controlli'])}/{len(rg['controlli'])} controlli superati",
     ], errs)
+    json.dump(f10, open(os.path.join(OUTDIR, 'fase10.json'), 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
     json.dump(f9, open(os.path.join(OUTDIR, 'fase9.json'), 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
     json.dump(f8, open(os.path.join(OUTDIR, 'fase8.json'), 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
     json.dump(f7, open(os.path.join(OUTDIR, 'fase7.json'), 'w', encoding='utf-8'), indent=1, ensure_ascii=False)

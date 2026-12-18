@@ -93,9 +93,9 @@ async def home_run(pw, run):
         cards: document.querySelectorAll('#archg [data-arch]').length,
         svgs: [...document.querySelectorAll('#archg [data-arch] svg')].filter(s => s.getBBox().width > 0).length,
         tech: ['#n1', '#npg', '#npgai', '#lobbyb', '#hcamps', '#hpgs'].filter(s => { const e = document.querySelector(s); return e && e.getClientRects().length > 0; }) })""")
-    run.check('home: quattro percorsi (Avventura Rapida, Crea Eroe o Continua, Multigiocatore & Schermo Tavolo, Campagne Pronte & Copioni della Fase 8)',
-              st['v'] == 'home' and len(st['paths']) == 4 and 'Avventura Rapida' in st['paths'][0] and 'Continua' in st['paths'][1]
-              and 'Schermo Tavolo' in st['paths'][2] and 'Campagne Pronte' in st['paths'][3], st)
+    run.check('home: quattro portali (Fase 10: Avventura Rapida, Campagne & PDF, Crea il tuo Eroe, Tavolo & Amici; id e data-path della Fase 4)',
+              st['v'] == 'home' and len(st['paths']) == 4 and 'Avventura Rapida' in st['paths'][0] and 'Campagne & PDF' in st['paths'][1]
+              and 'Crea il tuo Eroe' in st['paths'][2] and 'Tavolo & Amici' in st['paths'][3], st)
     run.check('Avventura Rapida aperta di default, pulsanti tecnici non in primo piano',
               st['sel'] == 'q' and st['open'] == ['q'] and st['tech'] == [], st)
     run.check('galleria con 8 archetipi e avatar SVG in linea visibili', st['cards'] == 8 and st['svgs'] == 8, st)
@@ -126,7 +126,7 @@ async def home_run(pw, run):
     await shot(page, 'f4-01-home-taverna')
     # percorsi
     await page.click('#ptc')
-    run.check('«Crea Eroe o Continua»: creazione guidata, IA, importa e liste salvate',
+    run.check('«Crea il tuo Eroe»: creazione guidata, IA, importa e liste salvate',
               all([await visible(page, s) for s in ('#n1', '#npg', '#npgai', '#hcamps', '#hpgs')]) and not await visible(page, '#archg'))
     await page.click('#ptm')
     run.check('«Multigiocatore»: Ospita stanza, Entra con codice, Collega Schermo Tavolo',
@@ -141,10 +141,10 @@ async def home_run(pw, run):
     await ev(page, "document.querySelector('#lbx').click()")
     await page.click('#hhost')
     await page.wait_for_timeout(200)
-    run.check('«Ospita stanza» senza campagna aperta porta a «Crea Eroe o Continua»',
+    run.check('«Ospita stanza» senza campagna aperta porta a «Crea il tuo Eroe»',
               not await ev(page, "document.querySelector('#lobbyd').open") and await ev(page, "document.querySelector('.paths [aria-selected=true]').dataset.path") == 'c')
     await page.keyboard.press('ArrowLeft')
-    run.check('percorsi navigabili con le frecce (tablist)', await ev(page, "document.querySelector('.paths [aria-selected=true]').dataset.path") == 'q')
+    run.check('percorsi navigabili con le frecce (tablist: dopo «Crea il tuo Eroe» viene «Campagne & PDF»)', await ev(page, "document.querySelector('.paths [aria-selected=true]').dataset.path") == 's')
     await browser.close()
 
 # ======================= 2. Avventura Rapida =======================

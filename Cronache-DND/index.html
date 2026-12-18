@@ -8,36 +8,42 @@
 <meta name="color-scheme" content="dark">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Cronache">
+<meta name="apple-mobile-web-app-title" content="GRIMORIO">
+<meta name="application-name" content="GRIMORIO">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="description" content="Cronache: giocare a D&amp;D 5e con un Narratore IA, direttamente nel browser.">
+<meta name="description" content="GRIMORIO: il tuo tavolo di Dungeons &amp; Dragons 5e, ovunque. Avventure pronte, Narratore IA o senza IA, multigiocatore e Schermo Tavolo, direttamente nel browser.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cronache</title>
+<title>GRIMORIO</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:wght@500;600&family=Figtree:wght@400;600&display=swap">
 <link rel="stylesheet" href="css/theme.css">
 <link rel="stylesheet" href="css/layout.css">
 <link rel="stylesheet" href="css/components.css">
 <script src="js/core/namespace.js"></script>
+<script src="js/core/brand.js"></script>
 <script src="js/ui/theme-customizer.js"></script>
 </head>
 <body data-v="boot">
-<section id="home"><div class="wrap">
+<section id="home"><canvas id="hfx" class="hfx" aria-hidden="true"></canvas><div class="wrap">
  <div class="hero">
   <div>
-   <h1>Cronache</h1>
-   <p class="lead">La tua taverna di Dungeons &amp; Dragons: scegli un eroe, siediti al tavolo e lascia che la storia cominci.</p>
+   <div class="brand"><span class="bcrest" data-brand="crest" data-brand-label="Emblema di GRIMORIO"></span><div class="btxt"><h1 data-brand="name">GRIMORIO</h1><p class="tagl" data-brand="tagline">Il tuo tavolo, ovunque</p></div></div>
+   <p class="lead">Scegli un eroe, apri un'avventura o raduna gli amici: il Narratore ti aspetta al tavolo, con o senza IA.</p>
    <svg class="orn" viewBox="0 0 320 24" role="presentation" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12H112"/><path d="M112 12C122 12 124 5 132 5C138 5 140 10 136 12C133 13.5 130 11 132 9"/><path d="M312 12H208"/><path d="M208 12C198 12 196 5 188 5C182 5 180 10 184 12C187 13.5 190 11 188 9"/><path d="M146 12L160 5L174 12L160 19Z" fill="currentColor" fill-opacity=".16"/><path d="M155 12L160 9L165 12L160 15Z" fill="currentColor" stroke="none"/><circle cx="141" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="179" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="96" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="224" cy="12" r="1.4" fill="currentColor" stroke="none"/></g></svg>
    <div class="cta"><button class="pri" id="cont" hidden></button></div>
    <p id="herr" role="alert" class="errt"></p>
    <small id="hinfo"></small>
   </div>
-  <svg class="d20" viewBox="0 0 200 200" role="img" aria-label="Dado a venti facce"><defs><radialGradient id="d20g" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#d9a441" stop-opacity=".22"/><stop offset=".7" stop-color="#d9a441" stop-opacity=".05"/><stop offset="1" stop-color="#d9a441" stop-opacity="0"/></radialGradient></defs><circle class="halo" cx="100" cy="100" r="104" fill="url(#d20g)"/><path pathLength="1" d="M100 10L178 55L178 145L100 190L22 145L22 55Z M100 52L152 140L48 140Z M100 52L100 10 M100 52L22 55 M100 52L178 55 M152 140L178 55 M152 140L178 145 M152 140L100 190 M48 140L22 55 M48 140L22 145 M48 140L100 190"/><text x="100" y="124" text-anchor="middle">20</text></svg>
+ <div class="hspot" role="complementary" aria-label="Anteprima del Grimorio">
+ <svg class="d20" viewBox="0 0 200 200" role="img" aria-label="Dado a venti facce"><defs><radialGradient id="d20g" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#d9a441" stop-opacity=".22"/><stop offset=".7" stop-color="#d9a441" stop-opacity=".05"/><stop offset="1" stop-color="#d9a441" stop-opacity="0"/></radialGradient></defs><circle class="halo" cx="100" cy="100" r="104" fill="url(#d20g)"/><path pathLength="1" d="M100 10L178 55L178 145L100 190L22 145L22 55Z M100 52L152 140L48 140Z M100 52L100 10 M100 52L22 55 M100 52L178 55 M152 140L178 55 M152 140L178 145 M152 140L100 190 M48 140L22 55 M48 140L22 145 M48 140L100 190"/><text x="100" y="124" text-anchor="middle">20</text></svg>
+   <div id="hfeat" class="hfeat" aria-live="polite"></div>
+  </div>
  </div>
+ <ul class="hfb" aria-label="Cosa trovi nel Grimorio"><li><span aria-hidden="true">🎲</span>Dadi 3D</li><li><span aria-hidden="true">🔊</span>Voce &amp; atmosfere</li><li><span aria-hidden="true">🗺</span>Mappe del mondo e tattiche</li><li><span aria-hidden="true">📜</span>8 avventure gratuite</li><li><span aria-hidden="true">📄</span>Il tuo PDF</li><li><span aria-hidden="true">👥</span>Multigiocatore</li><li><span aria-hidden="true">📺</span>Schermo Tavolo TV</li><li><span aria-hidden="true">✦</span>Con o senza IA</li></ul>
  <div class="paths" role="tablist" aria-label="Come vuoi giocare">
-  <button type="button" role="tab" id="ptq" data-path="q" aria-selected="true" aria-controls="ppq"><span class="pic" aria-hidden="true">⚔</span><b>Avventura Rapida</b><small>Scegli un eroe pronto e gioca in 10 secondi</small></button>
-  <button type="button" role="tab" id="ptc" data-path="c" aria-selected="false" aria-controls="ppc" tabindex="-1"><span class="pic" aria-hidden="true">✒</span><b>Crea Eroe o Continua</b><small>Creazione guidata, campagne e personaggi salvati</small></button>
-  <button type="button" role="tab" id="ptm" data-path="m" aria-selected="false" aria-controls="ppm" tabindex="-1"><span class="pic" aria-hidden="true">🕯</span><b>Multigiocatore &amp; Schermo Tavolo</b><small>Ospita una stanza, entra con un codice o collega la TV</small></button>
-  <button type="button" role="tab" id="pts" data-path="s" aria-selected="false" aria-controls="pps" tabindex="-1"><span class="pic" aria-hidden="true">📜</span><b>Campagne Pronte &amp; Copioni</b><small>Avventure a scene già scritte, narrate fedelmente dall'IA</small></button>
+  <button type="button" role="tab" id="ptq" data-path="q" aria-selected="true" aria-controls="ppq"><span class="pic"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 25L22 10l3-4-4 3L6 24"/><path d="M5 22l5 5M8 27l-3-3"/><path d="M25 25L10 10 7 6l4 3 15 15"/><path d="M27 22l-5 5M24 27l3-3"/></g></svg></span><b>Avventura Rapida</b><small>Scegli un eroe pronto e parti in 10 secondi</small></button>
+  <button type="button" role="tab" id="pts" data-path="s" aria-selected="false" aria-controls="pps" tabindex="-1"><span class="pic"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h15a3 3 0 0 1 0 6H9"/><path d="M9 6a3 3 0 0 0 0 6v14a3 3 0 0 0 3 3h13a3 3 0 0 0 0-6H12"/><path d="M13 15h8M13 19h6"/></g></svg></span><b>Campagne &amp; PDF</b><small>8 avventure gratuite, il tuo libro o il tuo copione</small></button>
+  <button type="button" role="tab" id="ptc" data-path="c" aria-selected="false" aria-controls="ppc" tabindex="-1"><span class="pic"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M26 5C17 7 11 14 9 24l-2 4"/><path d="M26 5c-1 8-6 14-14 17"/><path d="M14 15l5 2M12 19l4 1.5"/></g></svg></span><b>Crea il tuo Eroe</b><small>Creazione guidata con aspetto fisico, o continua una partita</small></button>
+  <button type="button" role="tab" id="ptm" data-path="m" aria-selected="false" aria-controls="ppm" tabindex="-1"><span class="pic"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="4"/><circle cx="22" cy="12" r="3.2"/><path d="M4 26c0-5 3-8 7-8s7 3 7 8"/><path d="M18 20c1-1 2.4-1.6 4-1.6 3.4 0 6 2.6 6 7"/></g></svg></span><b>Tavolo &amp; Amici</b><small>Ospita una stanza, entra con un codice o collega la TV</small></button>
  </div>
  <section class="ppan" id="ppq" data-pp="q" role="tabpanel" aria-labelledby="ptq">
   <div class="qgrid">
@@ -90,12 +96,7 @@
   </div>
  </section>
  <div class="hbar"><button id="sethome">⚙ Impostazioni</button><details class="bdet"><summary>🎵 Atmosfera sonora</summary><div class="ba" id="bhome"></div></details></div>
- <ul class="feat">
-  <li><h3>Schede complete</h3><p>Caratteristiche, abilità, attacchi, incantesimi ed equipaggiamento: il Narratore conosce ogni dettaglio dei vostri personaggi.</p></li>
-  <li><h3>Dadi secondo le regole</h3><p>Modificatori, vantaggio, critici e tiri dei nemici li calcola il programma. Il Narratore racconta soltanto l'esito.</p></li>
-  <li><h3>Tutto viaggia con te</h3><p>Esporta una campagna, un personaggio o un backup completo e importalo su un altro dispositivo.</p></li>
- </ul>
- <p class="foot">Funziona solo sul tuo dispositivo. Le chiavi API restano nel browser e non entrano mai nei file esportati. Regole: D&amp;D 5ª edizione (2014).</p>
+ <p class="foot"><span class="fcrest" data-brand="crest"></span><span><b data-brand="sign">GRIMORIO · Il tuo tavolo, ovunque</b><br>Tutto resta sul tuo dispositivo: le chiavi dell'IA non entrano mai nei file esportati. Regole: D&amp;D 5ª edizione (2014), SRD 5.1.</span></p>
 </div></section>
 
 <div id="play">
@@ -331,6 +332,7 @@
 <script src="js/net/sync.js"></script>
 <script src="js/ui/lobby-ui.js"></script>
 <script src="js/ui/render-table.js"></script>
+<script src="js/ui/home-fx.js"></script>
 <script src="js/ui/onboarding.js"></script>
 <script src="js/ui/tour.js"></script>
 <script src="js/ui/mobile-nav.js"></script>

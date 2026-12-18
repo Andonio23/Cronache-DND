@@ -108,20 +108,24 @@ function pgStaticSheet(character, i) {
   addLine('Ideali', character.ideali, 200);
   addLine('Legami', character.legami, 200);
   addLine('Difetti', character.difetti, 200);
+  /* Aspetto Fisico (Fase 10): entra nel contesto del Narratore fin dal primo turno */
   addLine(
-    'Aspetto',
+    'Aspetto fisico',
     [
       character.eta && character.eta + ' anni',
       character.altezza,
       character.peso,
+      character.corporatura && 'corporatura ' + character.corporatura,
+      character.capelli && 'capelli ' + character.capelli,
       character.occhi && 'occhi ' + character.occhi,
       character.pelle && 'carnagione ' + character.pelle,
-      character.capelli && 'capelli ' + character.capelli,
+      character.cicatrici && 'cicatrici ' + character.cicatrici,
+      character.tratti && 'tratti distintivi ' + character.tratti,
       character.aspetto
     ]
       .filter(Boolean)
       .join(', '),
-    300
+    480
   );
   addLine('Alleati e organizzazioni', character.alleati, 250);
   addLine('Storia', character.storia, 700);

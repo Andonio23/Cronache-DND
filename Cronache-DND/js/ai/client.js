@@ -9,7 +9,7 @@
    ===================================================================================== */
 (function (C) {
 'use strict';
-const { AI, Core, Data } = C;
+const { AI, Core, Data, Events } = C;
 const { LIGHT_MODEL_RE } = Data;
 const { $ } = Core;
 
@@ -149,7 +149,7 @@ function openRouterHeaders(provider, headers) {
   if (/openrouter\.ai/i.test(provider.url || '')) {
     headers['HTTP-Referer'] =
       location.origin && location.origin !== 'null' ? location.origin : 'https://cronache.local';
-    headers['X-Title'] = 'Cronache';
+    headers['X-Title'] = (Core.APP_BRAND && Core.APP_BRAND.name) || 'GRIMORIO';
   }
   return headers;
 }
@@ -291,6 +291,35 @@ async function callModel(provider, model, sys, msgs, opts) {
   }
   return callModelOnce(provider, model, sys, msgs, { ...opts, json: false });
 }
+/* ===== auto-retry silenzioso (Fase 10) =====
+   Un errore di rete o una scadenza transitoria (connessione caduta, 500/502/504, nessuna risposta per troppo tempo)
+   non arriva subito al giocatore: la stessa richiesta riparte UNA volta, dopo una breve pausa, dallo stesso modello.
+   Limiti, chiavi, modelli spariti e risposte vuote seguono le regole di sempre (riserva o errore). */
+const TRANSIENT_HTTP = [500, 502, 504, 520, 522, 524];
+const RETRY_DELAY_MS = 700;
+let retryCount = 0;
+const isTransient = err => {
+  if (!err || err.stopped) return false;
+  const msg = String(err.message || '');
+  if (err.status === 0 && /troppo tempo/i.test(msg)) return true;
+  if (TRANSIENT_HTTP.includes(err.status)) return true;
+  return !err.status && /failed to fetch|networkerror|network error|load failed|network connection|err_network|err_connection/i.test(msg);
+};
+/* testi d'errore per chi gioca: niente nomi di modelli, codici HTTP o gergo tecnico */
+function friendlyError(err) {
+  const msg = String((err && err.message) || err || '');
+  if (!msg) return 'Il Narratore non ha risposto. Riprova tra poco.';
+  if (err && err.stopped) return msg;
+  if (/Solo Libro/.test(msg)) return msg;
+  if (/^Nessun provider attivo/.test(msg)) return 'Il Narratore IA non è ancora collegato: aggiungi una chiave gratuita in Impostazioni (oppure gioca senza IA).';
+  const pause = /riprova tra (\d+) secondi/i.exec(msg);
+  if (pause) return `L'IA ha ricevuto troppe richieste ravvicinate: riprova tra ${pause[1]} secondi. La partita è salvata.`;
+  if (/^Nessun provider ha risposto/.test(msg)) {
+    if (/chiave non valida|senza permessi|credito esaurito/i.test(msg)) return 'Il Narratore IA non accetta la chiave salvata: controllala in Impostazioni → Provider IA. La partita è salvata.';
+    return 'Il Narratore non riesce a raggiungere l\'IA in questo momento. Controlla la connessione e riprova: la partita è salvata.';
+  }
+  return msg;
+}
 async function askAI(sys, msgs, opts = {}) {
   /* «0 IA — Solo Libro» (Fase 9, js/ai/script.js): nessuna richiesta parte verso i provider, anche con una chiave salvata */
   if (AI.bookOnly()) throw new Error('Modalità «0 IA — Solo Libro»: nessuna chiamata all’IA. Cambiala nel Menu ≡ → Regia IA per usare il Narratore IA.');
@@ -314,6 +343,7 @@ async function askAI(sys, msgs, opts = {}) {
     );
   }
   const errs = [];
+  let retried = false;
   for (const provider of okP) {
     let models = providerModels(provider);
     if (opts.background)
@@ -329,14 +359,29 @@ async function askAI(sys, msgs, opts = {}) {
     const avail = live.filter(model => !(COOLDOWN[modelKey(provider, model)] > Date.now()));
     for (const model of avail) {
       opts.onReset && opts.onReset();
-      try {
-        const text = await callModel(provider, model, sys, msgs, {
+      const attempt = () =>
+        callModel(provider, model, sys, msgs, {
           signal: opts.signal,
           onDelta: opts.onDelta,
           onPlan: opts.onPlan,
           temperature: opts.temperature ?? 0.85,
           json: !!opts.json
         });
+      try {
+        let text;
+        try {
+          text = await attempt();
+        } catch (first) {
+          /* un solo nuovo tentativo silenzioso per richiesta, e solo per gli errori di rete transitori */
+          if (retried || opts.signal?.aborted || !isTransient(first)) throw first;
+          retried = true;
+          retryCount++;
+          Events.emit('aiRetry', { provider: provider.name, count: retryCount });
+          await new Promise(resolve => setTimeout(resolve, RETRY_DELAY_MS));
+          if (opts.signal?.aborted) throw first;
+          opts.onReset && opts.onReset();
+          text = await attempt();
+        }
         if (!opts.background) $('#st').textContent = `Risposta da ${provider.name}`;
         return text;
       } catch (err) {
@@ -471,6 +516,11 @@ async function listModels(provider) {
 }
 
 /* ----- esportazione nel namespace ----- */
+Object.defineProperty(AI, 'retryCount', {
+  get: () => retryCount,
+  enumerable: true,
+  configurable: true
+});
 Object.assign(AI, {
   throwHttpError,
   COOLDOWN,
@@ -489,6 +539,8 @@ Object.assign(AI, {
   NO_JSON_MODE,
   callModelOnce,
   callModel,
+  isTransient,
+  friendlyError,
   askAI,
   listModels
 });

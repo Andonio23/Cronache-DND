@@ -377,7 +377,7 @@ async function copilotAsk(question) {
   const chat = master().chat,
     session = Core.game;
   if (!UI.hasProvider()) {
-    sgError = 'Serve un provider IA attivo nelle Impostazioni per usare il Suggeritore.';
+    sgError = 'Serve una chiave IA attiva (Impostazioni) per usare il Suggeritore.';
     renderChat();
     return false;
   }
@@ -450,7 +450,7 @@ async function gobboAsk(extra, isQuestion, direction) {
   if (gobboBusy || !Core.game.started) return false;
   const session = Core.game;
   if (!UI.hasProvider()) {
-    gobboError = 'Serve un provider IA attivo nelle Impostazioni per il Gobbo.';
+    gobboError = 'Serve una chiave IA attiva (Impostazioni) per il Gobbo.';
     renderGobbo();
     return false;
   }

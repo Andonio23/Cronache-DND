@@ -82,8 +82,8 @@ async def taverna_run(pw, run):
             && (s.encounter === null || (s.encounter.map && s.encounter.mapName && s.encounter.foes.every(f => f.n >= 1 && Cronache.Data.BESTIARY.some(b => b.nome === f.key))))),
           chain: m.scenes.every((s, i) => s.nextSceneId === (m.scenes[i + 1] ? m.scenes[i + 1].id : '')),
           clean: JSON.stringify(Cronache.Core.cleanScriptModule(m).scenes) === JSON.stringify(m.scenes) })) })""")
-    run.check('Taverna: quattro percorsi, il quarto è «📜 Campagne Pronte & Copioni»',
-              len(st['paths']) == 4 and 'Campagne Pronte' in st['paths'][3] and st['paths'][3].startswith('📜') and 'Avventura Rapida' in st['paths'][0], st['paths'])
+    run.check('Taverna: quattro portali, il secondo è «Campagne & PDF» (Fase 10, già «📜 Campagne Pronte & Copioni»)',
+              len(st['paths']) == 4 and 'Campagne & PDF' in st['paths'][1] and 'Avventura Rapida' in st['paths'][0], st['paths'])
     titles = [m['title'] for m in st['lib']]
     run.check('libreria: le 8 Storie Pronte della Fase 9 con 4, 4, 5, 5, 6, 6, 5 e 5 scene',
               titles == ["La Tomba dell'Ordine Deliano", 'Una Miscela Molto Potente', 'La Caccia alla Pecora Selvaggia', 'Il Caveau del Maestro',

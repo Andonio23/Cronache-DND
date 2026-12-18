@@ -193,7 +193,7 @@ function editorHtml() {
  ${fieldSelect('Allineamento', 'allineamento', [['', '—'], ...ALIGNMENTS])}${fieldNumber('Punti esperienza', 'pe', 0, 9999999)}${fieldCheck('Ispirazione', 'isp')}</div>
  <p class="hint" data-c="h.razza"></p><button class="lnk" data-act="rtr" id="rtr" hidden>Aggiungi i tratti razziali a Privilegi e tratti</button>
  <p class="hint" data-c="h.classe"></p><p class="hint" data-c="h.bg"></p>
- <h3>Aspetto</h3><div class="fg">${fieldText('Età', 'eta')}${fieldText('Altezza', 'altezza')}${fieldText('Peso', 'peso')}${fieldText('Occhi', 'occhi')}${fieldText('Carnagione', 'pelle')}${fieldText('Capelli', 'capelli')}</div>${fieldArea("Descrizione dell'aspetto", 'aspetto', 3)}
+ <h3>Aspetto Fisico</h3><p class="hint">Come appare il tuo eroe: il Narratore lo descrive così fin dalla prima scena.</p><div class="fg">${fieldText('Capelli', 'capelli', 'placeholder="es. neri, raccolti in una treccia"')}${fieldText('Occhi', 'occhi', 'placeholder="es. grigi come l\'acciaio"')}${fieldText('Corporatura', 'corporatura', 'placeholder="es. snello e nervoso"')}${fieldText('Cicatrici', 'cicatrici', 'placeholder="es. una sul sopracciglio sinistro"')}${fieldText('Tratti distintivi', 'tratti', 'placeholder="es. tatuaggio runico sul polso"')}${fieldText('Carnagione', 'pelle')}${fieldText('Età', 'eta')}${fieldText('Altezza', 'altezza')}${fieldText('Peso', 'peso')}</div>${fieldArea("Descrizione dell'aspetto", 'aspetto', 3)}
 </div>
 <div data-et="car" hidden>
  <p class="hint">Inserisci i punteggi finali, già con i bonus razziali. Matrice standard: 15, 14, 13, 12, 10, 8.</p>
