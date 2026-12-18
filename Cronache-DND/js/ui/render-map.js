@@ -1583,12 +1583,6 @@ function onKey(event) {
       }, 0)
     );
   }
-  const topButton = $('#mapb');
-  if (topButton)
-    topButton.addEventListener('click', () => {
-      if (mapTabSelected() && !mobileQuery.matches) setExpanded(!expanded);
-      else mapOpen(true, topButton);
-    });
   /* larghezza scelta a mano per la barra laterale: la vista espansa della mappa le cede il passo */
   Events.on('asideResize', () => {
     if (expanded && !mobileQuery.matches) setExpanded(false);

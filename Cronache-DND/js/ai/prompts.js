@@ -280,7 +280,6 @@ function systemPromptDynamic() {
   lines.push('=== FINE STATO ATTUALE ===');
   return lines.join('\n\n');
 }
-const systemPrompt = () => systemPromptStatic() + '\n\n' + systemPromptDynamic();
 function buildMessages(extra, dyn) {
   const messages = [],
     add = (role, text) => {
@@ -323,7 +322,6 @@ Object.assign(AI, {
   pgSummary,
   systemPromptStatic,
   systemPromptDynamic,
-  systemPrompt,
   buildMessages
 });
 })(window.Cronache);

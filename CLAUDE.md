@@ -290,7 +290,8 @@ prima di passare al checkpoint successivo.
   di preferenza usano il prefisso `grimorio_` (`grimorio_dadi3d`, `grimorio_suono`, `grimorio_scena`).
 - **Nessuna risorsa esterna**: grafica solo Canvas/SVG/gradienti CSS, audio solo Web Audio API sintetizzato, niente font,
   immagini o suoni scaricati. Ogni animazione rispetta `prefers-reduced-motion` (versione ferma) e si sospende con la scheda
-  nascosta (`visibilitychange`) o fuori vista (`IntersectionObserver`).
+  nascosta (`visibilitychange`) o fuori vista (`IntersectionObserver`). I canvas leggono i colori del tema solo con
+  `Core.themeRgb` (con `Core.mixRgb` / `Core.rgbaCss`, `js/core/utils.js`).
 - **Home cinematografica** (`js/ui/home-fx.js`, 10A): 4 portali sulla Taverna, Storia in evidenza `#hfeat`. **Auto-retry
   silenzioso** in `AI.askAI` (`AI.isTransient`, `AI.retryCount`, `AI.friendlyError`): mai messaggi tecnici al giocatore.
 - **Dadi 3D** (`js/ui/dice-3d.js`, `UI.Dice3D`, overlay `#d3d`, interruttore `#d3dt` nel Menu ≡ → Impostazioni): poliedri

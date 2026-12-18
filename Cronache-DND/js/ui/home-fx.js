@@ -9,7 +9,7 @@
 (function (C) {
 'use strict';
 const { Core, Events, UI } = C;
-const { $, prefersReducedMotion } = Core;
+const { $, prefersReducedMotion, themeRgb } = Core;
 
 const canvas = $('#hfx'),
   ctx = canvas ? canvas.getContext('2d') : null;
@@ -24,16 +24,8 @@ let raf = 0,
 
 /* colori del tema: variabili CSS lette dal documento, convertite dal browser in rgb() */
 function readPalette() {
-  const probe = document.createElement('i');
-  probe.style.display = 'none';
-  document.body.appendChild(probe);
-  const read = name => {
-    probe.style.color = `var(${name})`;
-    const match = /rgba?\(([^)]+)\)/.exec(getComputedStyle(probe).color);
-    return match ? match[1].split(',').slice(0, 3).map(value => +value) : [217, 164, 65];
-  };
-  palette = { acc: read('--acc'), gold: read('--gold2'), deep: read('--gold3') };
-  probe.remove();
+  const fallback = [217, 164, 65];
+  palette = themeRgb({ acc: ['--acc', fallback], gold: ['--gold2', fallback], deep: ['--gold3', fallback] });
 }
 const rgba = (rgb, alpha) => `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${alpha.toFixed(3)})`;
 

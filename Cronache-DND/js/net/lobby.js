@@ -11,7 +11,7 @@
 (function (C) {
 'use strict';
 const { Core, Engine, Events, Net, UI } = C;
-const { clampStr, isValidId, newId, normText } = Core;
+const { clampStr, isValidId, normText } = Core;
 
 const SESSION_KEY = 'cronache_lobby';
 const MAX_DEVICES = 12;

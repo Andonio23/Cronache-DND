@@ -69,6 +69,24 @@ const emitState = () => {
   Events.emit('state');
 };
 
+/* colori del tema per i canvas (dadi 3D, palco della scena, Home): spec = { chiave: [variabile CSS, ripiego] };
+   il browser risolve var() e color-mix() e restituisce [r, g, b]. Va chiamata a pagina caricata (serve document.body). */
+function themeRgb(spec) {
+  const probe = document.createElement('i');
+  probe.style.display = 'none';
+  document.body.appendChild(probe);
+  const out = {};
+  for (const [key, [name, fallback]] of Object.entries(spec)) {
+    probe.style.color = `var(${name})`;
+    const m = /rgba?\(([^)]+)\)/.exec(getComputedStyle(probe).color);
+    out[key] = m ? m[1].split(',').slice(0, 3).map(Number) : fallback;
+  }
+  probe.remove();
+  return out;
+}
+const mixRgb = (a, b, t) => a.map((x, i) => Math.round(x + (b[i] - x) * t)),
+  rgbaCss = (rgb, alpha = 1) => `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${alpha})`;
+
 const getPath = (obj, path) => path.split('.').reduce((acc, key) => (acc == null ? acc : acc[key]), obj);
 const setPath = (obj, path, value) => {
   const parts = path.split('.'),
@@ -97,6 +115,9 @@ Object.assign(Core, {
   newId,
   clone,
   emitState,
+  themeRgb,
+  mixRgb,
+  rgbaCss,
   getPath,
   setPath
 });

@@ -1023,12 +1023,6 @@ document.addEventListener('click', event => {
 });
 $('#go').onclick = () => (UI.busy ? UI.abortGeneration() : UI.sendAction());
 $('#flush').onclick = UI.flushGroupTurn;
-$('#cbb').onclick = () => {
-  UI.mapOnTab('a');
-  $$('aside [data-p]').forEach(elem => (elem.hidden = elem.dataset.p !== 'a'));
-  $$('[data-t]').forEach(elem => elem.setAttribute('aria-selected', elem.dataset.t === 'a'));
-  Drawer.open('sb', $('#cbb'));
-};
 /* ▾ della barra dello scontro: mostra o nasconde ordine d'iniziativa, Reazione e Chiudi scontro */
 document.addEventListener('click', event => {
   if (!event.target.closest?.('#cbn [data-cbx]')) return;

@@ -16,7 +16,7 @@
 (function (C) {
 'use strict';
 const { Core, Engine, Events, Media, UI } = C;
-const { $, prefersReducedMotion, store, wait } = Core;
+const { $, mixRgb: mix, prefersReducedMotion, rgbaCss: css, signed, store, themeRgb, wait } = Core;
 
 const PREF_KEY = 'grimorio_dadi3d';
 let pref = store.get(PREF_KEY) !== '0';
@@ -130,27 +130,16 @@ const randomAxis = () => norm([Math.random() - 0.5, Math.random() - 0.5, Math.ra
 /* ================= colori dal tema ================= */
 let palette = null;
 function readPalette() {
-  const probe = document.createElement('i');
-  probe.style.display = 'none';
-  document.body.appendChild(probe);
-  const read = (name, fallback) => {
-    probe.style.color = `var(${name})`;
-    const m = /rgba?\(([^)]+)\)/.exec(getComputedStyle(probe).color);
-    return m ? m[1].split(',').slice(0, 3).map(Number) : fallback;
-  };
-  palette = {
-    acc: read('--acc', [217, 164, 65]),
-    gold: read('--gold2', [240, 207, 134]),
-    deep: read('--gold3', [156, 111, 34]),
-    panel: read('--panel2', [15, 19, 23]),
-    ink: read('--ink', [232, 229, 219]),
-    bad: read('--bad', [201, 96, 79])
-  };
-  probe.remove();
+  palette = themeRgb({
+    acc: ['--acc', [217, 164, 65]],
+    gold: ['--gold2', [240, 207, 134]],
+    deep: ['--gold3', [156, 111, 34]],
+    panel: ['--panel2', [15, 19, 23]],
+    ink: ['--ink', [232, 229, 219]],
+    bad: ['--bad', [201, 96, 79]]
+  });
 }
 Events.on('themeChange', () => (palette = null));
-const mix = (a, b, t) => a.map((x, i) => Math.round(x + (b[i] - x) * t));
-const css = (rgb, alpha = 1) => `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${alpha})`;
 
 /* ================= overlay ================= */
 const box = $('#d3d');
@@ -232,7 +221,6 @@ function drawSparks(dt) {
 }
 
 /* ================= sequenza teatrale ================= */
-const signed = value => (value < 0 ? '−' : '+') + Math.abs(value);
 /* passi della seconda battuta e verdetto della terza, calcolati prima di lanciare: sono il «copione» del tiro */
 function script(dice, info, res) {
   const live = dice.filter(d => !d.x);

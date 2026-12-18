@@ -210,7 +210,6 @@ function cleanMap(raw) {
   });
   return map;
 }
-const mapActive = () => Core.game.map || null;
 function mapTouch(map) {
   if (map) map.rev = (map.rev || 0) + 1;
 }
@@ -972,7 +971,6 @@ Object.assign(Engine, {
   mapParseSpeed,
   mapParseAttrs,
   cleanMap,
-  mapActive,
   mapTouch,
   mapTerrain,
   mapOccupancy,

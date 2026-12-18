@@ -847,17 +847,11 @@ async function loadCampaign(id) {
     return null;
   }
 }
-let rosterSaveTimer;
 function saveRoster() {
-  clearTimeout(rosterSaveTimer);
   roster.forEach((character, i) => Core.storage.put('pgs', character.id, { ...character, _o: i }));
   for (const id of knownRosterIds) if (!roster.some(character => character.id === id)) Core.storage.del('pgs', id);
   knownRosterIds = new Set(roster.map(character => character.id));
 }
-const saveRosterSoon = () => {
-  clearTimeout(rosterSaveTimer);
-  rosterSaveTimer = setTimeout(saveRoster, 400);
-};
 async function boot() {
   try {
     await Core.storage.open();
@@ -1048,7 +1042,6 @@ Object.assign(Core, {
   cleanIndex,
   loadCampaign,
   saveRoster,
-  saveRosterSoon,
   boot,
   cleanEndpoint,
   normalizeModelList,
@@ -1095,14 +1088,6 @@ Object.defineProperty(Core, 'providers', {
   get: () => providers,
   set: value => {
     providers = value;
-  },
-  enumerable: true,
-  configurable: true
-});
-Object.defineProperty(Core, 'rosterSaveTimer', {
-  get: () => rosterSaveTimer,
-  set: value => {
-    rosterSaveTimer = value;
   },
   enumerable: true,
   configurable: true

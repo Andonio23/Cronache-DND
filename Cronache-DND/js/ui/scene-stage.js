@@ -16,7 +16,7 @@
 (function (C) {
 'use strict';
 const { AI, Core, Events, UI } = C;
-const { $, escapeHtml, normText, prefersReducedMotion, store } = Core;
+const { $, mixRgb: mix, normText, prefersReducedMotion, rgbaCss: rgba, store, themeRgb } = Core;
 
 const KEY = 'grimorio_scena';
 const BIOMES = [
@@ -85,36 +85,25 @@ let frames = 0,
 /* ================= colori dal tema ================= */
 let pal = null;
 function readPalette() {
-  const probe = document.createElement('i');
-  probe.style.display = 'none';
-  document.body.appendChild(probe);
-  const read = (name, fallback) => {
-    probe.style.color = `var(${name})`;
-    const m = /rgba?\(([^)]+)\)/.exec(getComputedStyle(probe).color);
-    return m ? m[1].split(',').slice(0, 3).map(Number) : fallback;
-  };
-  pal = {
-    bg: read('--bg', [11, 13, 16]),
-    panel: read('--panel', [20, 24, 29]),
-    panel2: read('--panel2', [15, 19, 23]),
-    acc: read('--acc', [217, 164, 65]),
-    gold: read('--gold2', [240, 207, 134]),
-    deep: read('--gold3', [156, 111, 34]),
-    ink: read('--ink', [232, 229, 219]),
-    mute: read('--mute', [150, 150, 140]),
-    bad: read('--bad', [201, 96, 79]),
-    ok: read('--ok', [111, 170, 120]),
-    shade: read('--shade', [0, 0, 0]),
-    light: read('--light', [255, 255, 255])
-  };
-  probe.remove();
+  pal = themeRgb({
+    bg: ['--bg', [11, 13, 16]],
+    panel: ['--panel', [20, 24, 29]],
+    panel2: ['--panel2', [15, 19, 23]],
+    acc: ['--acc', [217, 164, 65]],
+    gold: ['--gold2', [240, 207, 134]],
+    deep: ['--gold3', [156, 111, 34]],
+    ink: ['--ink', [232, 229, 219]],
+    mute: ['--mute', [150, 150, 140]],
+    bad: ['--bad', [201, 96, 79]],
+    ok: ['--ok', [111, 170, 120]],
+    shade: ['--shade', [0, 0, 0]],
+    light: ['--light', [255, 255, 255]]
+  });
 }
 Events.on('themeChange', () => {
   pal = null;
   paintOnce();
 });
-const mix = (a, b, t) => a.map((x, i) => Math.round(x + (b[i] - x) * t));
-const rgba = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 /* tinta di ogni bioma: [cielo alto, cielo basso, luce, sagome] come miscele dei colori del tema */
 function tint(biome, hour) {
   const night = hour === 'notte',
